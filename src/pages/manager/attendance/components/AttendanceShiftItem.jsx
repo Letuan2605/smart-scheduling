@@ -1,7 +1,7 @@
 import Button from "../../../../components/Button";
 import { toMin, fmtDuration, schedParts, dayLabel } from "../attendanceData";
 import { DayBar } from "./AttendanceDayBar";
-import { PlainStatus } from "../AttendanceDetailModal";
+import { PlainStatus } from "./AttendanceStatusBadge";
 
 /**
  * Hiển thị một ca làm việc trong chi tiết chấm công của nhân viên
