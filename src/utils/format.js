@@ -10,6 +10,7 @@ export const formatDate = (d) => {
   const date = new Date(d);
   return isNaN(date) ? String(d) : `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
 };
+export const fmtDate = formatDate;
 
 export const formatTime = (d) =>
   new Date(d).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
