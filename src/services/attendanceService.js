@@ -1,10 +1,13 @@
 import httpClient from "./httpClient";
 import { buildAttendance, adjustRecord, recordHistory } from "../mocks/attendanceRecon";
+import { subscribe as dbSubscribe } from "../mocks/db";
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
 
 // FR11 - check-in/out và chỉnh chấm công
-// TODO: kiểm tra lại đường dẫn API với Backend (Laravel)
+// Toàn bộ đọc/ghi mock đều đi qua src/mocks/db.js (Single Source of Truth)
+
+export const subscribeAttendance = (listener) => dbSubscribe(listener);
 
 // ---------- Staff (US23) - giữ nguyên như cũ ----------
 export const checkIn = (data) => httpClient.post("/attendance/check-in", data).then((r) => r.data);

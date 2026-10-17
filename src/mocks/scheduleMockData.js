@@ -10,72 +10,21 @@ import {
   startOfDay,
 } from "./workHours";
 
-// 1. DANH SÁCH 5 NHÂN VIÊN CHUẨN CỦA QUÁN (ĐỒNG BỘ VỚI WORKHOURS & EMPLOYEE LIST)
-export const employeeRoster = [
-  {
-    id: "NV001",
-    name: "Nguyễn Văn An",
-    role: "Phục vụ",
-    roleTag: "Shift_Leader",
-    phone: "0905123456",
-    birthDate: "2002-05-12",
-    email: "nguyenvanan@gmail.com",
-    avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&h=100&fit=crop&crop=faces",
-    contract: "Toàn thời gian",
-    hourlyWage: 35000,
-  },
-  {
-    id: "NV002",
-    name: "Trần Thị Bích",
-    role: "Pha chế",
-    roleTag: "Barista",
-    phone: "0905123457",
-    birthDate: "2001-08-20",
-    email: "tranthibich@gmail.com",
-    avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop&crop=faces",
-    contract: "Toàn thời gian",
-    hourlyWage: 30000,
-  },
-  {
-    id: "NV003",
-    name: "Lê Minh Cường",
-    role: "Thu ngân",
-    roleTag: "Cashier",
-    phone: "0905123458",
-    birthDate: "2003-01-15",
-    email: "leminhcuong@gmail.com",
-    avatar: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=100&h=100&fit=crop&crop=faces",
-    contract: "Bán thời gian",
-    hourlyWage: 28000,
-  },
-  {
-    id: "NV004",
-    name: "Phạm Thị Dung",
-    role: "Pha chế",
-    roleTag: "Barista",
-    phone: "0905123459",
-    birthDate: "2002-11-03",
-    email: "phamthidung@gmail.com",
-    avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&h=100&fit=crop&crop=faces",
-    contract: "Bán thời gian",
-    hourlyWage: 30000,
-  },
-  {
-    id: "NV005",
-    name: "Hoàng Văn Nam",
-    role: "Thu ngân",
-    roleTag: "Cashier",
-    phone: "0905123460",
-    birthDate: "2001-06-25",
-    email: "hoangvannam@gmail.com",
-    avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop&crop=faces",
-    contract: "Bán thời gian",
-    hourlyWage: 28000,
-  },
-];
+import {
+  liveEmployeeRoster,
+  getEmployeeById as dbGetEmployeeById,
+  getSavedSchedules as dbGetSavedSchedules,
+  saveSchedules as dbSaveSchedules,
+  confirmSchedule as dbConfirmSchedule,
+  isScheduleConfirmed as dbIsScheduleConfirmed,
+} from "./db";
+
+// 1. DANH SÁCH NHÂN VIÊN (ĐỒNG BỘ 100% TỪ DB - SINGLE SOURCE OF TRUTH)
+export const employeeRoster = liveEmployeeRoster;
 
 // Helper lấy nhân viên theo ID
-export const getEmployeeById = (id) => employeeRoster.find((e) => e.id === id) || null;
+export const getEmployeeById = (id) => dbGetEmployeeById(id);
+
 
 // 2. TÍNH TOÁN 7 NGÀY TRONG TUẦN HIỆN TẠI (ĐỒNG BỘ ĐỘNG VỚI WORKHOURS)
 export const getWeekDays = (baseDate = new Date()) => {
@@ -496,29 +445,14 @@ export const generateInitialSchedules = () => {
   return sched;
 };
 
-// 7. LƯU TRỮ VÀ ĐỒNG BỘ LOCAL STORAGE
-const SCHEDULE_STORAGE_KEY = "smart_scheduling_saved_schedules";
+// 7. LƯU TRỮ VÀ ĐỒNG BỘ QUA DB (SINGLE SOURCE OF TRUTH)
+export const getSavedSchedules = () => dbGetSavedSchedules();
+export const saveSchedules = (schedules) => dbSaveSchedules(schedules);
+export const confirmSchedule = (schedules) => dbConfirmSchedule(schedules);
+export const isScheduleConfirmed = () => dbIsScheduleConfirmed();
+
 const TEMPLATE_STORAGE_KEY = "smart_scheduling_shift_templates";
 
-export const getSavedSchedules = () => {
-  try {
-    const raw = localStorage.getItem(SCHEDULE_STORAGE_KEY);
-    if (raw) {
-      return JSON.parse(raw);
-    }
-  } catch (err) {
-    console.error("Failed to load schedules from localStorage:", err);
-  }
-  return generateInitialSchedules();
-};
-
-export const saveSchedules = (schedules) => {
-  try {
-    localStorage.setItem(SCHEDULE_STORAGE_KEY, JSON.stringify(schedules));
-  } catch (err) {
-    console.error("Failed to save schedules to localStorage:", err);
-  }
-};
 
 export const getSavedTemplates = () => {
   try {

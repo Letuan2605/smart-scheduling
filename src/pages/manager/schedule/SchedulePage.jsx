@@ -23,6 +23,8 @@ import {
   initialShiftDemands,
   getSavedSchedules,
   saveSchedules,
+  confirmSchedule,
+  isScheduleConfirmed,
   getShiftInfo,
   mergeConfigConstraints,
   mergeConfigShifts,
@@ -71,7 +73,7 @@ export default function SchedulePage() {
   const [selectedShiftKey, setSelectedShiftKey] = useState("morning_T3");
 
   // Trạng thái xác nhận lịch tuần
-  const [isScheduleConfirmed, setIsScheduleConfirmed] = useState(false);
+  const [isConfirmedState, setIsConfirmedState] = useState(isScheduleConfirmed);
 
   // State tạm trong modal chỉnh sửa
   const [editEmployeesList, setEditEmployeesList] = useState([]);
@@ -96,6 +98,10 @@ export default function SchedulePage() {
 
   // Mở modal chỉnh sửa ca
   const handleOpenEditModal = () => {
+    if (isConfirmedState) {
+      alert("Lịch tuần này đã được xác nhận chính thức, không thể chỉnh sửa.");
+      return;
+    }
     const current = schedules[selectedShiftKey]?.assigned || [];
     setEditEmployeesList([...current]);
     setShowAddEmployeeDropdown(false);
@@ -176,6 +182,11 @@ export default function SchedulePage() {
   };
 
   const handleSaveEditShift = () => {
+    if (isConfirmedState) {
+      alert("Lịch tuần này đã được xác nhận chính thức, không thể chỉnh sửa.");
+      setActiveModal(null);
+      return;
+    }
     setSchedules((prev) => {
       const next = {
         ...prev,
@@ -191,7 +202,8 @@ export default function SchedulePage() {
   };
 
   const handleConfirmSchedule = () => {
-    setIsScheduleConfirmed(true);
+    confirmSchedule(schedules);
+    setIsConfirmedState(true);
     setActiveModal(null);
   };
 
@@ -275,10 +287,10 @@ export default function SchedulePage() {
     {
       key: "status",
       icon: <Check size={18} />,
-      color: isScheduleConfirmed ? "#16a34a" : "#059669",
+      color: isConfirmedState ? "#16a34a" : "#059669",
       label: "Trạng thái",
-      value: isScheduleConfirmed ? "Đã xác nhận" : "Hoàn tất",
-      note: isScheduleConfirmed ? "Chính thức" : "Bản nháp",
+      value: isConfirmedState ? "Đã xác nhận" : "Hoàn tất",
+      note: isConfirmedState ? "Chính thức" : "Bản nháp",
     },
   ];
 
@@ -324,18 +336,36 @@ export default function SchedulePage() {
           {/* Xác nhận lịch */}
           <button
             type="button"
-            onClick={() => setActiveModal("confirmSchedule")}
-            className="flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 active:scale-[0.98]"
+            onClick={() => {
+              if (isConfirmedState) {
+                alert("Lịch tuần này đã được xác nhận chính thức.");
+                return;
+              }
+              setActiveModal("confirmSchedule");
+            }}
+            disabled={isConfirmedState}
+            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold text-white shadow-xs transition ${
+              isConfirmedState ? "bg-slate-400 cursor-not-allowed" : "bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98]"
+            }`}
           >
             <FileCheck2 size={16} />
-            <span>Xác nhận lịch</span>
+            <span>{isConfirmedState ? "Đã xác nhận" : "Xác nhận lịch"}</span>
           </button>
 
           {/* Tạo lịch bằng OR-Tools */}
           <button
             type="button"
-            onClick={() => setActiveModal("createSchedule")}
-            className="flex items-center gap-2 rounded-xl bg-[#3F62C4] px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-[#3452A8] active:scale-[0.98]"
+            onClick={() => {
+              if (isConfirmedState) {
+                alert("Lịch tuần này đã được xác nhận chính thức, không thể tạo lại.");
+                return;
+              }
+              setActiveModal("createSchedule");
+            }}
+            disabled={isConfirmedState}
+            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-xs transition ${
+              isConfirmedState ? "bg-slate-400 cursor-not-allowed" : "bg-[#3F62C4] hover:bg-[#3452A8] active:scale-[0.98]"
+            }`}
           >
             <Cpu size={16} />
             <span>Tạo lịch bằng OR-Tools</span>

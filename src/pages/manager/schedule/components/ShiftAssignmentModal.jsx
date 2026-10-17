@@ -8,6 +8,7 @@ import Button from "../../../../components/Button";
 export default function ShiftAssignmentModal({
   modalData,
   employeeRoster,
+  isConfirmed = false,
   onClose,
   onSave,
   onGoToOpenShift,
@@ -111,15 +112,16 @@ export default function ShiftAssignmentModal({
             </h4>
 
             {/* Nút thêm nhân viên */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setShowAddDropdown((v) => !v)}
-                className="flex items-center gap-1 text-xs font-semibold text-[#3F62C4] hover:text-[#3452A8]"
-              >
-                <Plus size={14} />
-                <span>Thêm nhân viên</span>
-              </button>
+            {!isConfirmed && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowAddDropdown((v) => !v)}
+                  className="flex items-center gap-1 text-xs font-semibold text-[#3F62C4] hover:text-[#3452A8]"
+                >
+                  <Plus size={14} />
+                  <span>Thêm nhân viên</span>
+                </button>
 
               {showAddDropdown && (
                 <div className="absolute right-0 top-6 z-30 max-h-56 w-64 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
@@ -153,7 +155,8 @@ export default function ShiftAssignmentModal({
                 </div>
               )}
             </div>
-          </div>
+          )}
+        </div>
 
           <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
             {editList.length === 0 ? (
@@ -193,14 +196,16 @@ export default function ShiftAssignmentModal({
                       {emp.role}
                     </span>
 
-                    <button
-                      type="button"
-                      onClick={() => handleRemove(emp.id)}
-                      className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                      title="Xóa khỏi ca"
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                    {!isConfirmed && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemove(emp.id)}
+                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        title="Xóa khỏi ca"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))
@@ -211,10 +216,15 @@ export default function ShiftAssignmentModal({
         {/* Modal Actions */}
         <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
           <Button type="button" variant="outline" size="md" onClick={onClose}>
-            Hủy
+            {isConfirmed ? "Đóng" : "Hủy"}
           </Button>
-          <Button type="button" size="md" onClick={handleConfirmSave}>
-            Lưu thay đổi
+          <Button
+            type="button"
+            size="md"
+            disabled={isConfirmed}
+            onClick={handleConfirmSave}
+          >
+            {isConfirmed ? "Lịch đã xác nhận" : "Lưu thay đổi"}
           </Button>
         </div>
       </div>

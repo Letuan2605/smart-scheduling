@@ -14,6 +14,8 @@ export {
   generateInitialSchedules,
   getSavedSchedules,
   saveSchedules,
+  confirmSchedule,
+  isScheduleConfirmed,
   getShiftInfo,
   roleBadgeClass,
   mergeConfigConstraints,

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { Clock, CheckCircle2, TrendingUp, Moon } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
-import { getEmployeeOptions, getWorkHoursSummary } from "../../../services/workHoursService";
+import { getEmployeeOptions, getWorkHoursSummary, subscribeWorkHours } from "../../../services/workHoursService";
 import { getEmployeeById } from "../../../mocks/scheduleMockData";
 import Loading from "../../../components/Loading";
 import ErrorMessage from "../../../components/ErrorMessage";
@@ -80,10 +80,20 @@ export default function WorkHoursPage() {
     return "";
   }, [period, fromDate, toDate]);
 
+  const [refreshKey, setRefreshKey] = useState(0);
+
   useEffect(() => {
     getEmployeeOptions()
       .then(setOptions)
       .catch(() => setOptions({ employees: [], roleTags: [] }));
+
+    const unsub = subscribeWorkHours(() => {
+      getEmployeeOptions()
+        .then(setOptions)
+        .catch(() => {});
+      setRefreshKey((k) => k + 1);
+    });
+    return unsub;
   }, []);
 
   useEffect(() => {
@@ -109,7 +119,7 @@ export default function WorkHoursPage() {
     return () => {
       cancelled = true;
     };
-  }, [period, fromDate, toDate, employeeId, roleTag, rangeError]);
+  }, [period, fromDate, toDate, employeeId, roleTag, rangeError, refreshKey]);
 
   const employeeMap = useMemo(() => {
     const map = {};

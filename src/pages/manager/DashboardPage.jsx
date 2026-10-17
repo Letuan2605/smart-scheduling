@@ -4,7 +4,7 @@ import * as XLSX from "xlsx";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Clock, Wallet, AlarmClock, UserX, Users } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { getDashboardStats } from "../../services/dashboardService";
+import { getDashboardStats, subscribeDashboard } from "../../services/dashboardService";
 import { getEmployeeOptions } from "../../services/workHoursService";
 import Loading from "../../components/Loading";
 import ErrorMessage from "../../components/ErrorMessage";
@@ -126,10 +126,20 @@ export default function DashboardPage() {
     return "";
   }, [period, fromDate, toDate]);
 
+  const [refreshKey, setRefreshKey] = useState(0);
+
   useEffect(() => {
     getEmployeeOptions()
       .then((o) => setRoleTags(o.roleTags))
       .catch(() => setRoleTags([]));
+
+    const unsub = subscribeDashboard(() => {
+      getEmployeeOptions()
+        .then((o) => setRoleTags(o.roleTags))
+        .catch(() => {});
+      setRefreshKey((k) => k + 1);
+    });
+    return unsub;
   }, []);
 
   useEffect(() => {
@@ -151,7 +161,7 @@ export default function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [period, fromDate, toDate, roleTag, shiftName, rangeError]);
+  }, [period, fromDate, toDate, roleTag, shiftName, rangeError, refreshKey]);
 
   // US28 - Xuất Excel: số liệu các thẻ + dữ liệu đằng sau biểu đồ
   const handleExportExcel = () => {

@@ -21,6 +21,7 @@ import {
   DAILY_SHIFT_REQUIREMENTS,
   getSavedSchedules,
   saveSchedules,
+  isScheduleConfirmed,
   WEEK_LABEL,
 } from "./scheduleShared";
 import CreatedScheduleGridView from "./components/CreatedScheduleGridView";
@@ -90,6 +91,11 @@ export default function CreatedSchedulePage() {
 
   // Save changes from modal
   const handleSaveModal = (shiftKey, updatedList) => {
+    if (isScheduleConfirmed()) {
+      showToast("Lịch tuần này đã được xác nhận chính thức, không thể sửa đổi.");
+      handleCloseModal();
+      return;
+    }
     const updated = {
       ...schedules,
       [shiftKey]: {
@@ -474,6 +480,7 @@ export default function CreatedSchedulePage() {
           key={activeModalShiftKey || "none"}
           modalData={modalData}
           employeeRoster={employeeRoster}
+          isConfirmed={isScheduleConfirmed()}
           onClose={handleCloseModal}
           onSave={handleSaveModal}
           onGoToOpenShift={handleGoToOpenShift}

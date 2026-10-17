@@ -9,6 +9,8 @@ import {
   generateInitialSchedules,
   getSavedSchedules,
   saveSchedules,
+  confirmSchedule,
+  isScheduleConfirmed,
   getShiftInfo,
   roleBadgeClass,
   mergeConfigConstraints,
@@ -25,6 +27,8 @@ export {
   generateInitialSchedules,
   getSavedSchedules,
   saveSchedules,
+  confirmSchedule,
+  isScheduleConfirmed,
   getShiftInfo,
   roleBadgeClass,
   mergeConfigConstraints,
@@ -58,6 +62,6 @@ export async function saveScheduleDraft(schedules) {
 /** Công bố lịch làm việc chính thức (Official) */
 export async function publishSchedule(schedules) {
   await delay(400);
-  saveSchedules(schedules);
+  confirmSchedule(schedules);
   return { ok: true, status: "OFFICIAL", schedules };
 }

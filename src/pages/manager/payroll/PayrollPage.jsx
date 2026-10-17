@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
-import { getPayrollSummary } from "../../../services/payrollService";
+import { getPayrollSummary, subscribePayroll } from "../../../services/payrollService";
 import { computeTotals, PAYROLL_COLUMNS } from "../../../mocks/payroll";
 import Loading from "../../../components/Loading";
 import ErrorMessage from "../../../components/ErrorMessage";
@@ -102,6 +102,15 @@ export default function PayrollPage() {
     return { period: "range", from: fromDate, to: toDate };
   }, [period, month, fromDate, toDate]);
 
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    const unsub = subscribePayroll(() => {
+      setRefreshKey((k) => k + 1);
+    });
+    return unsub;
+  }, []);
+
   // Mở trang / đổi kỳ đều tính lại từ dữ liệu chấm công mới nhất
   useEffect(() => {
     if (rangeError) {
@@ -127,7 +136,7 @@ export default function PayrollPage() {
     return () => {
       cancelled = true;
     };
-  }, [query, rangeError]);
+  }, [query, rangeError, refreshKey]);
 
   const calculated = !!data;
 

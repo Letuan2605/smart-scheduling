@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { useAuth } from "../../../context/AuthContext";
 import { getEmployeeOptions } from "../../../services/workHoursService";
-import { getAttendanceRecords } from "../../../services/attendanceService";
+import { getAttendanceRecords, subscribeAttendance } from "../../../services/attendanceService";
 import Loading from "../../../components/Loading";
 import ErrorMessage from "../../../components/ErrorMessage";
 import AttendanceGrid from "../../../components/AttendanceGrid";
@@ -123,9 +123,17 @@ export default function AttendancePage() {
   }, [period, fromDate, toDate]);
 
   useEffect(() => {
-    getEmployeeOptions()
-      .then((o) => setEmployees(o.employees))
-      .catch(() => setEmployees([]));
+    const fetchOptions = () => {
+      getEmployeeOptions()
+        .then((o) => setEmployees(o.employees))
+        .catch(() => setEmployees([]));
+    };
+    fetchOptions();
+    const unsub = subscribeAttendance(() => {
+      fetchOptions();
+      setRefreshKey((k) => k + 1);
+    });
+    return unsub;
   }, []);
 
   useEffect(() => {

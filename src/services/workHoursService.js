@@ -1,10 +1,13 @@
 import httpClient from "./httpClient";
 import { mockEmployees, mockRoleTags, buildSummary, buildDetail } from "../mocks/workHours";
+import { subscribe as dbSubscribe } from "../mocks/db";
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
 
 // US13 - Tổng hợp giờ làm (Manager)
-// TODO: kiểm tra lại đường dẫn API và tên tham số với Backend (Laravel)
+// Toàn bộ đọc/ghi mock đều đi qua src/mocks/db.js (Single Source of Truth)
+
+export const subscribeWorkHours = (listener) => dbSubscribe(listener);
 
 // Danh sách nhân viên + Role_Tag để đổ vào 2 bộ lọc
 export async function getEmployeeOptions() {
