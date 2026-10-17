@@ -1,5 +1,5 @@
 import { Users, Building, Calendar, Check } from "lucide-react";
-import { useState, useMemo, useEffect } from "react";
+import { createElement, useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { getShiftConfig } from "../../../../services/shiftConfigService";
 import {
@@ -213,7 +213,7 @@ export function useScheduleManagement() {
     () => [
       {
         key: "employees",
-        icon: <Users size={18} />,
+        icon: createElement(Users, { size: 18 }),
         color: "#3F62C4",
         label: "Nhân viên",
         value: String(employeeRoster.length),
@@ -221,7 +221,7 @@ export function useScheduleManagement() {
       },
       {
         key: "shifts",
-        icon: <Building size={18} />,
+        icon: createElement(Building, { size: 18 }),
         color: "#9333ea",
         label: "Ca làm việc",
         value: "21",
@@ -229,7 +229,7 @@ export function useScheduleManagement() {
       },
       {
         key: "days",
-        icon: <Calendar size={18} />,
+        icon: createElement(Calendar, { size: 18 }),
         color: "#0284c7",
         label: "Ngày",
         value: "7",
@@ -237,7 +237,7 @@ export function useScheduleManagement() {
       },
       {
         key: "assigned",
-        icon: <Users size={18} />,
+        icon: createElement(Users, { size: 18 }),
         color: "#4f46e5",
         label: "Được phân công",
         value: uniqueEmployeesCount,
@@ -245,7 +245,7 @@ export function useScheduleManagement() {
       },
       {
         key: "status",
-        icon: <Check size={18} />,
+        icon: createElement(Check, { size: 18 }),
         color: isConfirmedState ? "#16a34a" : "#059669",
         label: "Trạng thái",
         value: isConfirmedState ? "Đã xác nhận" : "Hoàn tất",

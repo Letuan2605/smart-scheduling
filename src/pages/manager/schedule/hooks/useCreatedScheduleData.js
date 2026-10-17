@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { createElement, useState, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Building, Users, Clock, CheckCircle2, AlertTriangle } from "lucide-react";
 import {
@@ -206,7 +206,7 @@ export function useCreatedScheduleData({ showToast }) {
     () => [
       {
         key: "shifts",
-        icon: <Building size={18} />,
+        icon: createElement(Building, { size: 18 }),
         color: "#3F62C4",
         label: "Tổng số ca tuần",
         value: "21",
@@ -214,7 +214,7 @@ export function useCreatedScheduleData({ showToast }) {
       },
       {
         key: "employees",
-        icon: <Users size={18} />,
+        icon: createElement(Users, { size: 18 }),
         color: "#9333ea",
         label: "Nhân sự tham gia",
         value: `${stats.uniqueEmployees.size} / ${employeeRoster.length}`,
@@ -222,7 +222,7 @@ export function useCreatedScheduleData({ showToast }) {
       },
       {
         key: "hours",
-        icon: <Clock size={18} />,
+        icon: createElement(Clock, { size: 18 }),
         color: "#0284c7",
         label: "Tổng giờ phân công",
         value: `${stats.totalAssignedHours}g`,
@@ -230,7 +230,7 @@ export function useCreatedScheduleData({ showToast }) {
       },
       {
         key: "fillRate",
-        icon: <CheckCircle2 size={18} />,
+        icon: createElement(CheckCircle2, { size: 18 }),
         color: "#16a34a",
         label: "Tỷ lệ lấp đầy ca",
         value: `${stats.fillRate}%`,
@@ -238,7 +238,7 @@ export function useCreatedScheduleData({ showToast }) {
       },
       {
         key: "deficient",
-        icon: <AlertTriangle size={18} />,
+        icon: createElement(AlertTriangle, { size: 18 }),
         color: stats.deficientShiftsCount > 0 ? "#e11d48" : "#059669",
         label: "Ca cần bổ sung",
         value: stats.deficientShiftsCount,
