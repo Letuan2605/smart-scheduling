@@ -20,7 +20,7 @@ import {
   buildWorkHoursSummary,
   buildWorkHoursDetail,
   listShifts,
-} from "./db";
+} from "./db.js";
 
 // US13 / US21 / US24 - Đồng bộ 100% dữ liệu qua db.js (Single Source of Truth)
 export const mockEmployees = liveEmployeeRoster;

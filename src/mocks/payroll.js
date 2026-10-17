@@ -7,7 +7,7 @@ import {
   computeTotals as dbComputeTotals,
   computeEmployeeDetail as dbComputeEmployeeDetail,
   payrollTotal as dbPayrollTotal,
-} from "./db";
+} from "./db.js";
 
 // Proxy đọc mức lương giờ trực tiếp từ danh sách nhân viên trong DB
 export const HOURLY_WAGE = new Proxy({}, {
