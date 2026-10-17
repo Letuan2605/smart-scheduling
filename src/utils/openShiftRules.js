@@ -43,7 +43,8 @@ export const overlaps = (a, b) => a.date === b.date && a.startTime < b.endTime &
 
 // ---------- người nhận ca ----------
 // s.claims = [{ id, employeeId, name, phone, claimedAt }] theo thứ tự nhận (người đầu tiên ở trước)
-export const isClaimedBy = (s, employeeId) => s.claims.some((c) => c.employeeId === employeeId);
+export const isClaimedBy = (s, employeeId) => (s.claims || []).some((c) => c.employeeId === employeeId);
+export const approvedOf = (s) => s?.claims || s?.registrations?.filter((r) => r.status === "approved") || [];
 
 // ---------- trạng thái ----------
 export function statusOf(s, now = new Date()) {

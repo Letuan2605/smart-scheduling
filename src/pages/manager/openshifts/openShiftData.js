@@ -10,6 +10,13 @@ export const STATUS = {
   cancelled: { label: "Đã hủy", hex: "#f43f5e" },
 };
 
+export const REG_STATUS = {
+  pending: { label: "Chờ duyệt", hex: "#f59e0b" },
+  approved: { label: "Đã duyệt", hex: "#10b981" },
+  rejected: { label: "Đã từ chối", hex: "#f43f5e" },
+  claimed: { label: "Đã nhận ca", hex: "#10b981" },
+};
+
 export const TABS = [["all", "Tất cả"], ...Object.entries(STATUS).map(([k, v]) => [k, v.label])];
 export const PAGE_SIZES = [7, 10, 20];
 
