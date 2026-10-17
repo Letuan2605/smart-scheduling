@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { RotateCcw, Save } from "lucide-react";
-import Button from "../../../components/Button";
-import { CATEGORY, initialConstraints, constraintWarnings } from "./Shiftconfigdata";
+import Button from "../../../../components/Button";
+import { CATEGORY, initialConstraints, constraintWarnings } from "../shiftConfigData";
 
 // Tab "Ràng buộc": chỉnh nháp, bấm "Lưu cấu hình" mới áp dụng.
 // Ràng buộc bắt buộc (cứng) luôn được áp dụng, chỉ chỉnh được giá trị; ràng buộc ưu tiên (mềm) bật/tắt được.
