@@ -1,0 +1,243 @@
+import { useState, useEffect, useMemo } from "react";
+import {
+  getEmployees,
+  createEmployee,
+  updateEmployee,
+  subscribeEmployees,
+} from "../../../../services/employeeService";
+
+/**
+ * Hook quản lý danh sách và nghiệp vụ CRUD nhân viên (US10 / US11)
+ */
+export function useEmployeeList() {
+  const [employees, setEmployees] = useState([]);
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadData = () => {
+      getEmployees()
+        .then((data) => {
+          if (isMounted) setEmployees(data || []);
+        })
+        .catch((err) => console.error("Lỗi tải danh sách nhân viên:", err));
+    };
+
+    loadData();
+    const unsub = subscribeEmployees(loadData);
+    return () => {
+      isMounted = false;
+      unsub();
+    };
+  }, []);
+
+  // Bộ lọc
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [contractFilter, setContractFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+
+  // Modal state: null | "add" | "edit" | "account" | "success" | "delete"
+  const [modal, setModal] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [form, setForm] = useState({});
+  const [error, setError] = useState("");
+  const [created, setCreated] = useState(null);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const t = setTimeout(() => setNotice(""), 4000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  const keyword = search.toLowerCase().trim();
+  const baseFiltered = useMemo(
+    () =>
+      employees.filter(
+        (e) =>
+          (!keyword || e.name.toLowerCase().includes(keyword) || e.id.toLowerCase().includes(keyword)) &&
+          (!roleFilter || e.role === roleFilter) &&
+          (!contractFilter || e.contract === contractFilter)
+      ),
+    [employees, keyword, roleFilter, contractFilter]
+  );
+
+  const rows = useMemo(
+    () => baseFiltered.filter((e) => !statusFilter || e.status === statusFilter),
+    [baseFiltered, statusFilter]
+  );
+
+  const countOf = (s) => (s ? baseFiltered.filter((e) => e.status === s).length : baseFiltered.length);
+  const canClear = search || roleFilter || contractFilter || statusFilter;
+
+  const resetFilters = () => {
+    setSearch("");
+    setRoleFilter("");
+    setContractFilter("");
+    setStatusFilter("");
+  };
+
+  const openModal = (type, emp = null) => {
+    setSelected(emp);
+    setError("");
+    setForm(
+      emp
+        ? {
+            ...emp,
+            email: emp.account?.email || "",
+            password: emp.account?.password || "",
+            hourlyWage: emp.hourlyWage ?? 28000,
+            changePasswordFirstLogin: true,
+          }
+        : {}
+    );
+    setModal(type);
+  };
+
+  const closeModal = () => {
+    setModal(null);
+    setSelected(null);
+    setError("");
+  };
+
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    setForm((f) => ({ ...f, [name]: type === "checkbox" ? checked : value }));
+  };
+
+  const isEmailTaken = (email, exceptId) =>
+    employees.some(
+      (e) => e.id !== exceptId && e.account?.email?.toLowerCase() === email.trim().toLowerCase()
+    );
+
+  const handleAdd = async (emp) => {
+    try {
+      const added = await createEmployee(emp);
+      if (emp.account) {
+        setCreated({ name: added.name, email: emp.account.email });
+        setModal("success");
+      } else {
+        setNotice(`Đã thêm nhân viên ${added.name}.`);
+      }
+    } catch (err) {
+      setError(err.message || "Lỗi khi thêm nhân viên.");
+    }
+  };
+
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+    const hasAccount = !!selected.account;
+    if (!form.name?.trim()) return setError("Vui lòng nhập họ và tên.");
+    if (!form.phone?.trim()) return setError("Vui lòng nhập số điện thoại.");
+    if (hasAccount && !form.email?.trim()) return setError("Vui lòng nhập email đăng nhập.");
+    if (hasAccount && isEmailTaken(form.email, selected.id))
+      return setError("Email này đã được dùng cho tài khoản khác.");
+    if (hasAccount && !form.password?.trim()) return setError("Mật khẩu không được để trống.");
+
+    const updatedWage = form.hourlyWage ? Number(form.hourlyWage) : selected.hourlyWage || 28000;
+
+    try {
+      await updateEmployee(selected.id, {
+        ...selected,
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        birthDate: form.birthDate,
+        contract: form.contract,
+        role: form.role,
+        hourlyWage: updatedWage,
+        account: hasAccount ? { ...selected.account, email: form.email.trim(), password: form.password } : null,
+      });
+      setNotice(`Đã lưu thay đổi cho ${form.name.trim()}.`);
+      closeModal();
+    } catch (err) {
+      setError(err.message || "Lỗi khi cập nhật nhân viên.");
+    }
+  };
+
+  const handleCreateAccount = async (e) => {
+    e.preventDefault();
+    if (!form.email?.trim()) return setError("Vui lòng nhập email đăng nhập.");
+    if (isEmailTaken(form.email)) return setError("Email này đã được dùng cho tài khoản khác.");
+    if (!form.password?.trim()) return setError("Vui lòng nhập mật khẩu.");
+
+    try {
+      await updateEmployee(selected.id, {
+        account: { email: form.email.trim(), password: form.password, status: "active" },
+      });
+      setCreated({ name: selected.name, email: form.email.trim() });
+      setSelected(null);
+      setModal("success");
+    } catch (err) {
+      setError(err.message || "Lỗi khi cấp tài khoản.");
+    }
+  };
+
+  const toggleAccount = async (emp) => {
+    const locked = emp.account?.status === "locked";
+    try {
+      await updateEmployee(emp.id, {
+        account: emp.account ? { ...emp.account, status: locked ? "active" : "locked" } : null,
+      });
+      setNotice(`Đã ${locked ? "mở khóa" : "khóa"} tài khoản của ${emp.name}.`);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const confirmDelete = async () => {
+    try {
+      await updateEmployee(selected.id, {
+        status: "Nghỉ việc",
+        account: selected.account && { ...selected.account, status: "locked" },
+      });
+      setNotice(`Đã chuyển ${selected.name} sang trạng thái nghỉ việc.`);
+      closeModal();
+    } catch (err) {
+      setError(err.message || "Lỗi khi cho nghỉ việc.");
+    }
+  };
+
+  const menuItems = (emp) => [
+    { label: "Sửa thông tin", onClick: () => openModal("edit", emp) },
+    emp.account
+      ? {
+          label: emp.account.status === "locked" ? "Mở khóa tài khoản" : "Khóa tài khoản",
+          onClick: () => toggleAccount(emp),
+        }
+      : { label: "Cấp tài khoản", onClick: () => openModal("account", emp) },
+    ...(emp.status !== "Nghỉ việc"
+      ? [{ label: "Cho nghỉ việc", danger: true, onClick: () => openModal("delete", emp) }]
+      : []),
+  ];
+
+  return {
+    employees,
+    search,
+    setSearch,
+    roleFilter,
+    setRoleFilter,
+    contractFilter,
+    setContractFilter,
+    statusFilter,
+    setStatusFilter,
+    rows,
+    countOf,
+    canClear,
+    resetFilters,
+    modal,
+    selected,
+    form,
+    error,
+    created,
+    notice,
+    openModal,
+    closeModal,
+    handleChange,
+    isEmailTaken,
+    handleAdd,
+    handleUpdate,
+    handleCreateAccount,
+    confirmDelete,
+    menuItems,
+  };
+}

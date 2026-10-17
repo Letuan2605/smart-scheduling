@@ -1,239 +1,82 @@
-import { useEffect, useMemo, useState } from "react";
-import Modal from "../../../components/Modal";
+import { useEffect } from "react";
 import Button from "../../../components/Button";
 import { PageCard, Pagination, SearchInput, Alert } from "../../../components/PageKit";
 import { inputClass } from "../../../components/FilterBar";
-import { RowActions } from "../../../components/Tablekit";
 import AddEmployeeModal from "./AddEmployeeModal";
-import { EmployeeFields, Field, FormError, PasswordInput, fieldClass, ROLES, CONTRACTS } from "./employeeShared";
-import {
-  getEmployees,
-  createEmployee,
-  updateEmployee,
-  subscribeEmployees,
-} from "../../../services/employeeService";
+import EditEmployeeModal from "./components/EditEmployeeModal";
+import { GrantAccountModal, AccountSuccessModal } from "./components/AccountModals";
+import TerminateEmployeeModal from "./components/TerminateEmployeeModal";
+import EmployeeTable from "./components/EmployeeTable";
+import { ROLES, CONTRACTS } from "./employeeShared";
+import { STATUSES, PAGE_SIZES } from "./employeeData";
+import { useEmployeeList } from "./hooks/useEmployeeList";
+import { usePagination } from "../../../hooks/usePagination";
 
-// Quản lý nhân viên - Bố cục đồng bộ với trang Tổng hợp chấm công và các trang Manager.
-// Dữ liệu đọc/ghi trực tiếp qua employeeService -> db.js (Single Source of Truth).
-// Mọi thay đổi ở đây (thêm nhân viên, đổi lương giờ, cập nhật vai trò) lập tức
-// phản ánh sang Tạo lịch tự động, Chấm công, Giờ làm, Bảng lương, Dashboard.
-
-const STATUSES = ["Đang làm việc", "Nghỉ phép", "Nghỉ việc"];
-const STATUS_HEX = { "Đang làm việc": "#10b981", "Nghỉ phép": "#f59e0b", "Nghỉ việc": "#94a3b8" };
-const PAGE_SIZES = [7, 10, 20];
-
-const initialsOf = (name = "") => {
-  const p = name.trim().split(/\s+/);
-  return (p.length > 1 ? p[p.length - 2][0] + p[p.length - 1][0] : p[0]?.[0] || "?").toUpperCase();
-};
-const fmtBirth = (iso) => (iso ? iso.split("-").reverse().join("/") : "—");
-
-// Huy hiệu: nền màu nhạt + chấm màu
-function Pill({ hex, children }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-medium text-slate-800" style={{ backgroundColor: `${hex}1f` }}>
-      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: hex }} />
-      {children}
-    </span>
-  );
-}
-
+/**
+ * Quản lý nhân viên (US10 / US11)
+ */
 export default function EmployeeListPage() {
-  const [employees, setEmployees] = useState([]);
+  const {
+    employees,
+    search,
+    setSearch,
+    roleFilter,
+    setRoleFilter,
+    contractFilter,
+    setContractFilter,
+    statusFilter,
+    setStatusFilter,
+    rows,
+    countOf,
+    canClear,
+    resetFilters,
+    modal,
+    selected,
+    form,
+    error,
+    created,
+    notice,
+    openModal,
+    closeModal,
+    handleChange,
+    isEmailTaken,
+    handleAdd,
+    handleUpdate,
+    handleCreateAccount,
+    confirmDelete,
+    menuItems,
+  } = useEmployeeList();
 
-  // Tải dữ liệu từ employeeService và đăng ký lắng nghe thay đổi
+  const {
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    pageCount,
+    pagedItems: pageRows,
+    resetPage,
+  } = usePagination(rows, 7);
+
+  // Về trang 1 khi đổi bộ lọc
   useEffect(() => {
-    let isMounted = true;
-    const loadData = () => {
-      getEmployees()
-        .then((data) => {
-          if (isMounted) setEmployees(data || []);
-        })
-        .catch((err) => console.error("Lỗi tải danh sách nhân viên:", err));
-    };
+    resetPage();
+  }, [search, roleFilter, contractFilter, statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    loadData();
-    const unsub = subscribeEmployees(loadData);
-    return () => {
-      isMounted = false;
-      unsub();
-    };
-  }, []);
-
-  // Bộ lọc + phân trang
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("");
-  const [contractFilter, setContractFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(7);
-
-  // Hộp thoại đang mở: null | "add" | "edit" | "account" | "success" | "delete"
-  const [modal, setModal] = useState(null);
-  const [selected, setSelected] = useState(null);
-  const [form, setForm] = useState({});
-  const [error, setError] = useState("");
-  const [created, setCreated] = useState(null); // tài khoản vừa cấp
-  const [notice, setNotice] = useState("");
-
-  useEffect(() => {
-    if (!notice) return undefined;
-    const t = setTimeout(() => setNotice(""), 4000);
-    return () => clearTimeout(t);
-  }, [notice]);
-
-  // ---------- Lọc ----------
-  const keyword = search.toLowerCase().trim();
-  const baseFiltered = useMemo(
-    () =>
-      employees.filter(
-        (e) =>
-          (!keyword || e.name.toLowerCase().includes(keyword) || e.id.toLowerCase().includes(keyword)) &&
-          (!roleFilter || e.role === roleFilter) &&
-          (!contractFilter || e.contract === contractFilter)
-      ),
-    [employees, keyword, roleFilter, contractFilter]
-  );
-  const rows = baseFiltered.filter((e) => !statusFilter || e.status === statusFilter);
-  const countOf = (s) => (s ? baseFiltered.filter((e) => e.status === s).length : baseFiltered.length);
-
-  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
-  const safePage = Math.min(page, pageCount);
-  const pageRows = rows.slice((safePage - 1) * pageSize, safePage * pageSize);
-  const canClear = search || roleFilter || contractFilter || statusFilter;
-
-  // ---------- Hộp thoại ----------
-  const openModal = (type, emp = null) => {
-    setSelected(emp);
-    setError("");
-    setForm(
-      emp
-        ? {
-            ...emp,
-            email: emp.account?.email || "",
-            password: emp.account?.password || "",
-            hourlyWage: emp.hourlyWage ?? 28000,
-            changePasswordFirstLogin: true,
-          }
-        : {}
-    );
-    setModal(type);
-  };
-  const closeModal = () => {
-    setModal(null);
-    setSelected(null);
-    setError("");
-  };
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setForm((f) => ({ ...f, [name]: type === "checkbox" ? checked : value }));
-  };
-
-  const isEmailTaken = (email, exceptId) =>
-    employees.some((e) => e.id !== exceptId && e.account?.email?.toLowerCase() === email.trim().toLowerCase());
-
-  // ---------- Thao tác ----------
-  const handleAdd = async (emp) => {
-    try {
-      const added = await createEmployee(emp);
-      if (emp.account) {
-        setCreated({ name: added.name, email: emp.account.email });
-        setModal("success");
-      } else {
-        setNotice(`Đã thêm nhân viên ${added.name}.`);
-      }
-    } catch (err) {
-      setError(err.message || "Lỗi khi thêm nhân viên.");
-    }
-  };
-
-  const handleUpdate = async (e) => {
-    e.preventDefault();
-    const hasAccount = !!selected.account;
-    if (!form.name?.trim()) return setError("Vui lòng nhập họ và tên.");
-    if (!form.phone?.trim()) return setError("Vui lòng nhập số điện thoại.");
-    if (hasAccount && !form.email?.trim()) return setError("Vui lòng nhập email đăng nhập.");
-    if (hasAccount && isEmailTaken(form.email, selected.id)) return setError("Email này đã được dùng cho tài khoản khác.");
-    if (hasAccount && !form.password?.trim()) return setError("Mật khẩu không được để trống.");
-
-    const updatedWage = form.hourlyWage ? Number(form.hourlyWage) : (selected.hourlyWage || 28000);
-
-    try {
-      await updateEmployee(selected.id, {
-        ...selected,
-        name: form.name.trim(),
-        phone: form.phone.trim(),
-        birthDate: form.birthDate,
-        contract: form.contract,
-        role: form.role,
-        hourlyWage: updatedWage,
-        account: hasAccount ? { ...selected.account, email: form.email.trim(), password: form.password } : null,
-      });
-      setNotice(`Đã lưu thay đổi cho ${form.name.trim()}.`);
-      closeModal();
-    } catch (err) {
-      setError(err.message || "Lỗi khi cập nhật nhân viên.");
-    }
-  };
-
-  const handleCreateAccount = async (e) => {
-    e.preventDefault();
-    if (!form.email?.trim()) return setError("Vui lòng nhập email đăng nhập.");
-    if (isEmailTaken(form.email)) return setError("Email này đã được dùng cho tài khoản khác.");
-    if (!form.password?.trim()) return setError("Vui lòng nhập mật khẩu.");
-
-    try {
-      await updateEmployee(selected.id, {
-        account: { email: form.email.trim(), password: form.password, status: "active" },
-      });
-      setCreated({ name: selected.name, email: form.email.trim() });
-      setSelected(null);
-      setModal("success");
-    } catch (err) {
-      setError(err.message || "Lỗi khi cấp tài khoản.");
-    }
-  };
-
-  const toggleAccount = async (emp) => {
-    const locked = emp.account?.status === "locked";
-    try {
-      await updateEmployee(emp.id, {
-        account: emp.account ? { ...emp.account, status: locked ? "active" : "locked" } : null,
-      });
-      setNotice(`Đã ${locked ? "mở khóa" : "khóa"} tài khoản của ${emp.name}.`);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  // "Xóa" = cho nghỉ việc + khóa tài khoản, vẫn giữ dữ liệu lịch sử
-  const confirmDelete = async () => {
-    try {
-      await updateEmployee(selected.id, {
-        status: "Nghỉ việc",
-        account: selected.account && { ...selected.account, status: "locked" },
-      });
-      setNotice(`Đã chuyển ${selected.name} sang trạng thái nghỉ việc.`);
-      closeModal();
-    } catch (err) {
-      setError(err.message || "Lỗi khi cho nghỉ việc.");
-    }
-  };
-
-  const menuItems = (emp) => [
-    { label: "Sửa thông tin", onClick: () => openModal("edit", emp) },
-    emp.account
-      ? { label: emp.account.status === "locked" ? "Mở khóa tài khoản" : "Khóa tài khoản", onClick: () => toggleAccount(emp) }
-      : { label: "Cấp tài khoản", onClick: () => openModal("account", emp) },
-    ...(emp.status !== "Nghỉ việc" ? [{ label: "Cho nghỉ việc", danger: true, onClick: () => openModal("delete", emp) }] : []),
-  ];
-
-  const th = "px-4 py-3 text-left text-[13px] font-semibold text-slate-600";
   const select = (label, value, set, allLabel, options, width) => (
     <div className={width}>
-      <select aria-label={label} value={value} onChange={(e) => set(e.target.value)} className={inputClass}>
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(e) => {
+          set(e.target.value);
+          resetPage();
+        }}
+        className={inputClass}
+      >
         <option value="">{allLabel}</option>
-        {options.map((o) => <option key={o}>{o}</option>)}
+        {options.map((o) => (
+          <option key={o}>{o}</option>
+        ))}
       </select>
     </div>
   );
@@ -259,7 +102,10 @@ export default function EmployeeListPage() {
                 key={s}
                 type="button"
                 aria-pressed={statusFilter === s}
-                onClick={() => { setStatusFilter(s); setPage(1); }}
+                onClick={() => {
+                  setStatusFilter(s);
+                  resetPage();
+                }}
                 className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors ${
                   statusFilter === s ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"
                 }`}
@@ -273,13 +119,24 @@ export default function EmployeeListPage() {
           <div className="flex flex-wrap items-center gap-2">
             <SearchInput
               value={search}
-              onChange={(val) => { setSearch(val); setPage(1); }}
+              onChange={(val) => {
+                setSearch(val);
+                resetPage();
+              }}
               placeholder="Tìm tên hoặc mã nhân viên..."
             />
-            {select("Vai trò", roleFilter, (v) => { setRoleFilter(v); setPage(1); }, "Tất cả vai trò", ROLES, "w-40")}
-            {select("Loại hợp đồng", contractFilter, (v) => { setContractFilter(v); setPage(1); }, "Tất cả hợp đồng", CONTRACTS, "w-44")}
+            {select("Vai trò", roleFilter, setRoleFilter, "Tất cả vai trò", ROLES, "w-40")}
+            {select("Loại hợp đồng", contractFilter, setContractFilter, "Tất cả hợp đồng", CONTRACTS, "w-44")}
             {canClear && (
-              <Button type="button" variant="ghost" size="lg" onClick={() => { setSearch(""); setRoleFilter(""); setContractFilter(""); setStatusFilter(""); setPage(1); }}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                onClick={() => {
+                  resetFilters();
+                  resetPage();
+                }}
+              >
                 Xóa bộ lọc
               </Button>
             )}
@@ -290,66 +147,19 @@ export default function EmployeeListPage() {
         {rows.length === 0 ? (
           <p className="py-10 text-center text-[15px] text-slate-500">Không có nhân viên phù hợp với bộ lọc hiện tại.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-[14px]">
-              <thead>
-                <tr className="bg-slate-50">
-                  <th className={`${th} rounded-l-lg`}>Nhân viên</th>
-                  <th className={th}>Vai trò</th>
-                  <th className={th}>Loại hợp đồng</th>
-                  <th className={th}>Ngày sinh</th>
-                  <th className={th}>Tài khoản</th>
-                  <th className={th}>Trạng thái</th>
-                  <th className={`${th} rounded-r-lg`} />
-                </tr>
-              </thead>
-              <tbody>
-                {pageRows.map((emp) => {
-                  const locked = emp.account?.status === "locked";
-                  return (
-                    <tr key={emp.id} onClick={() => openModal("edit", emp)} className="cursor-pointer border-b border-slate-100 text-slate-900 transition-colors last:border-0 hover:bg-slate-50">
-                      <td className="px-4 py-3.5">
-                        <span className="flex items-center gap-3">
-                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-[12px] font-semibold text-slate-600">{initialsOf(emp.name)}</span>
-                          <span>
-                            <span className="block font-medium">{emp.name}</span>
-                            <span className="block text-[12px] text-slate-500">{emp.id} • {emp.phone}</span>
-                          </span>
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5">{emp.role}</td>
-                      <td className="whitespace-nowrap px-4 py-3.5">{emp.contract}</td>
-                      <td className="whitespace-nowrap px-4 py-3.5 tabular-nums">{fmtBirth(emp.birthDate)}</td>
-                      <td className="px-4 py-3.5">
-                        {emp.account ? (
-                          <>
-                            <Pill hex={locked ? "#f43f5e" : "#10b981"}>{locked ? "Đã khóa" : "Đã cấp"}</Pill>
-                            <span className="mt-1 block text-[12px] text-slate-500">{emp.account.email}</span>
-                          </>
-                        ) : (
-                          <span className="text-slate-400">Chưa cấp</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5"><Pill hex={STATUS_HEX[emp.status]}>{emp.status}</Pill></td>
-                      <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                        <RowActions
-                          label={`Thao tác với ${emp.name}`}
-                          items={menuItems(emp)}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <EmployeeTable
+            pageRows={pageRows}
+            onRowClick={(emp) => openModal("edit", emp)}
+            menuItems={menuItems}
+          />
         )}
 
         {/* PHÂN TRANG */}
         {rows.length > 0 && (
           <Pagination
-            page={safePage}
+            page={page}
             pageSize={pageSize}
+            pageCount={pageCount}
             total={rows.length}
             unit="nhân viên"
             onPage={setPage}
@@ -359,7 +169,7 @@ export default function EmployeeListPage() {
         )}
       </PageCard>
 
-      {/* THÊM NHÂN VIÊN (component riêng) */}
+      {/* THÊM NHÂN VIÊN */}
       <AddEmployeeModal
         open={modal === "add"}
         nextId={`NV${String(employees.length + 1).padStart(3, "0")}`}
@@ -369,80 +179,41 @@ export default function EmployeeListPage() {
       />
 
       {/* SỬA NHÂN VIÊN */}
-      <Modal open={modal === "edit"} title="Sửa nhân viên" onClose={closeModal}>
-        <form onSubmit={handleUpdate} className="max-h-[75vh] overflow-y-auto pr-1">
-          <FormError message={error} />
-          <EmployeeFields form={form} onChange={handleChange} />
-          {selected?.account && (
-            <div className="mt-6 space-y-4 border-t border-slate-200 pt-5">
-              <h4 className="text-[14px] font-semibold text-slate-900">Tài khoản đăng nhập</h4>
-              <Field label="Email đăng nhập">
-                <input type="email" name="email" value={form.email || ""} onChange={handleChange} className={fieldClass} />
-              </Field>
-              <Field label="Mật khẩu">
-                <PasswordInput name="password" value={form.password || ""} onChange={handleChange} placeholder="Để trống nếu không đổi" />
-              </Field>
-            </div>
-          )}
-          <div className="mt-6 flex justify-end gap-2 border-t border-slate-200 pt-4">
-            <Button type="button" variant="outline" size="lg" onClick={closeModal}>Hủy</Button>
-            <Button type="submit">Lưu thay đổi</Button>
-          </div>
-        </form>
-      </Modal>
+      <EditEmployeeModal
+        open={modal === "edit"}
+        selected={selected}
+        form={form}
+        onChange={handleChange}
+        error={error}
+        onClose={closeModal}
+        onSubmit={handleUpdate}
+      />
 
       {/* CẤP TÀI KHOẢN */}
-      <Modal open={modal === "account"} title={`Cấp tài khoản cho ${selected?.name || ""}`} onClose={closeModal}>
-        <form onSubmit={handleCreateAccount} className="space-y-4">
-          <FormError message={error} />
-          <p className="text-[13px] text-slate-600">Nhân viên sẽ dùng email và mật khẩu này để đăng nhập vào hệ thống.</p>
-          <Field label="Email đăng nhập *">
-            <input type="email" name="email" value={form.email || ""} onChange={handleChange} placeholder="nhanvien@gmail.com" className={fieldClass} />
-          </Field>
-          <Field label="Mật khẩu *">
-            <PasswordInput name="password" value={form.password || ""} onChange={handleChange} placeholder="Nhập mật khẩu" />
-          </Field>
-          <label className="flex cursor-pointer items-center gap-2">
-            <input type="checkbox" name="changePasswordFirstLogin" checked={!!form.changePasswordFirstLogin} onChange={handleChange} className="h-4 w-4" />
-            <span className="text-[13px] text-slate-600">Yêu cầu đổi mật khẩu khi đăng nhập lần đầu</span>
-          </label>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" size="lg" onClick={closeModal}>Hủy</Button>
-            <Button type="submit">Cấp tài khoản</Button>
-          </div>
-        </form>
-      </Modal>
+      <GrantAccountModal
+        open={modal === "account"}
+        selected={selected}
+        form={form}
+        onChange={handleChange}
+        error={error}
+        onClose={closeModal}
+        onSubmit={handleCreateAccount}
+      />
 
       {/* CẤP TÀI KHOẢN THÀNH CÔNG */}
-      <Modal open={modal === "success"} title="Cấp tài khoản thành công" onClose={closeModal}>
-        <div className="space-y-4">
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-[14px] text-emerald-900">
-            Tài khoản đã được tạo. Hãy gửi email và mật khẩu cho nhân viên.
-          </div>
-          <div className="rounded-xl border border-slate-200 p-4 text-[14px]">
-            <p className="text-[12px] text-slate-500">Nhân viên</p>
-            <p className="font-medium text-slate-900">{created?.name}</p>
-            <p className="mt-3 text-[12px] text-slate-500">Email đăng nhập</p>
-            <p className="text-slate-800">{created?.email}</p>
-          </div>
-          <div className="flex justify-end">
-            <Button type="button" onClick={closeModal}>Đã hiểu</Button>
-          </div>
-        </div>
-      </Modal>
+      <AccountSuccessModal
+        open={modal === "success"}
+        created={created}
+        onClose={closeModal}
+      />
 
       {/* XÁC NHẬN CHO NGHỈ VIỆC */}
-      <Modal open={modal === "delete"} title="Cho nhân viên nghỉ việc" onClose={closeModal}>
-        <div className="space-y-4">
-          <p className="text-[14px] text-slate-700">
-            Bạn có chắc muốn cho <b className="text-slate-900">{selected?.name}</b> nghỉ việc? Tài khoản sẽ bị khóa, dữ liệu lịch sử vẫn được giữ lại.
-          </p>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="lg" onClick={closeModal}>Hủy</Button>
-            <Button type="button" onClick={confirmDelete}>Xác nhận</Button>
-          </div>
-        </div>
-      </Modal>
+      <TerminateEmployeeModal
+        open={modal === "delete"}
+        selected={selected}
+        onClose={closeModal}
+        onConfirm={confirmDelete}
+      />
     </>
   );
 }
