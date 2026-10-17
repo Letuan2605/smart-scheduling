@@ -22,6 +22,22 @@ export const STATUS_META = {
   rejected: { label: "Đã từ chối", hex: "#f43f5e" },
 };
 
+export const STATUS = {
+  pending: { label: "Chờ duyệt", hex: "#f59e0b" },
+  approved: { label: "Đã duyệt, cần người thay", hex: "#0ea5e9" },
+  replacement_pending: { label: "Chờ người thay xác nhận", hex: "#8b5cf6" },
+  replacement_confirmed: { label: "Đã có người thay", hex: "#10b981" },
+  rejected: { label: "Đã từ chối", hex: "#f43f5e" },
+};
+
+const ROLE_LABEL = { Barista: "Pha chế", Cashier: "Thu ngân", Shift_Leader: "Quản lý ca" };
+export const roleLabel = (tag) => ROLE_LABEL[tag] ?? String(tag ?? "").replace(/_/g, " ");
+
+export const LEAVE_TYPES = { emergency: "Nghỉ ốm đột xuất", planned: "Nghỉ việc cá nhân" };
+
+export const outlineBtn =
+  "rounded-md border border-slate-300 bg-white px-3 py-1.5 text-[14px] font-medium text-slate-900 hover:bg-slate-50";
+
 export const ROLE_OPTIONS = [
   { value: "Barista", label: "Pha chế" },
   { value: "Cashier", label: "Thu ngân" },

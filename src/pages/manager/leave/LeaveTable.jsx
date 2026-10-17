@@ -1,6 +1,5 @@
 import { RowActions, StatusPill } from "../../../components/TableKit";
-import { roleLabel } from "./LeaveModals";
-import { STATUS_META, initialsOf } from "./leaveShared";
+import { STATUS_META, initialsOf, roleLabel } from "./leaveShared";
 
 const th = "px-4 py-3 text-left text-[13px] font-semibold text-slate-600";
 
