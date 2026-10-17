@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Plus, Trash2, AlertTriangle, UserPlus, CalendarDays } from "lucide-react";
+import { Plus, AlertTriangle, UserPlus, CalendarDays } from "lucide-react";
 import Modal from "../../../../components/Modal";
 import Button from "../../../../components/Button";
+import ShiftEmployeeRow from "./ShiftEmployeeRow";
 
 // Hộp thoại xem chi tiết ca và điều chỉnh phân công nhân sự trong ca
 
@@ -165,49 +166,12 @@ export default function ShiftAssignmentModal({
               </div>
             ) : (
               editList.map((emp) => (
-                <div
+                <ShiftEmployeeRow
                   key={emp.id}
-                  className="flex items-center justify-between p-2.5 hover:bg-slate-50"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <img
-                      src={emp.avatar}
-                      alt={emp.name}
-                      className="h-7 w-7 rounded-full object-cover"
-                    />
-                    <div>
-                      <div className="text-xs font-semibold text-slate-800">{emp.name}</div>
-                      <div className="text-[11px] text-slate-400">
-                        {emp.id} • {emp.phone || "09xxxx"}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
-                        emp.role === "Phục vụ"
-                          ? "bg-[#E8EEFB] text-[#3452A8]"
-                          : emp.role === "Pha chế"
-                          ? "bg-amber-50 text-amber-700"
-                          : "bg-purple-50 text-purple-700"
-                      }`}
-                    >
-                      {emp.role}
-                    </span>
-
-                    {!isConfirmed && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemove(emp.id)}
-                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                        title="Xóa khỏi ca"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    )}
-                  </div>
-                </div>
+                  emp={emp}
+                  isConfirmed={isConfirmed}
+                  onRemove={handleRemove}
+                />
               ))
             )}
           </div>

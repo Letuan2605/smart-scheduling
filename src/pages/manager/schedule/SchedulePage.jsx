@@ -1,33 +1,17 @@
-import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Calendar,
   ChevronLeft,
   ChevronRight,
   Cpu,
-  Users,
-  Building,
-  Check,
   CalendarDays,
   FileCheck2,
 } from "lucide-react";
 
 import { PageCard, StatStrip } from "../../../components/PageKit";
-import { getShiftConfig } from "../../../services/shiftConfigService";
 import {
   SCHEDULE_TABS,
   WEEK_LABEL,
-  employeeRoster,
-  initialDays,
-  initialConstraints,
-  initialShiftDemands,
-  getSavedSchedules,
-  saveSchedules,
-  confirmSchedule,
-  isScheduleConfirmed,
-  getShiftInfo,
-  mergeConfigConstraints,
-  mergeConfigShifts,
 } from "./scheduleShared";
 
 import ScheduleConstraintsCard from "./components/ScheduleConstraintsCard";
@@ -38,261 +22,47 @@ import ShiftDetailModal from "./components/ShiftDetailModal";
 import EditShiftModal from "./components/EditShiftModal";
 import AutoGenerateModal from "./components/AutoGenerateModal";
 import ConfirmScheduleModal from "./components/ConfirmScheduleModal";
+import { useScheduleManagement } from "./hooks/useScheduleManagement";
 
+/**
+ * US12 - Xếp lịch tự động (Manager)
+ */
 export default function SchedulePage() {
   const navigate = useNavigate();
-
-  // ==========================================
-  // STATE MANAGEMENT
-  // ==========================================
-  const [activeModal, setActiveModal] = useState(null); // 'shiftDetail' | 'editShift' | 'createSchedule' | 'confirmSchedule' | 'fullWeeklySchedule' | null
-  const [constraints, setConstraints] = useState(initialConstraints);
-  const [days, setDays] = useState(initialDays);
-  const [shiftDemands, setShiftDemands] = useState(initialShiftDemands);
-
-  // Tự động đồng bộ các ca mẫu và cấu hình ràng buộc từ trang Ca & Ràng buộc (ShiftConfig)
-  useEffect(() => {
-    getShiftConfig()
-      .then((cfg) => {
-        if (cfg?.constraints) {
-          setConstraints((prev) => mergeConfigConstraints(prev, cfg.constraints));
-        }
-        if (cfg?.shifts) {
-          setShiftDemands((prev) => mergeConfigShifts(prev, cfg.shifts));
-        }
-      })
-      .catch((err) => {
-        console.warn("Could not load shift config, using defaults:", err);
-      });
-  }, []);
-
-  // Toàn bộ phân công cho 21 ca trong tuần (đồng bộ với localStorage)
-  const [schedules, setSchedules] = useState(getSavedSchedules);
-
-  // Ca hiện tại đang được chọn để xem chi tiết / chỉnh sửa
-  const [selectedShiftKey, setSelectedShiftKey] = useState("morning_T3");
-
-  // Trạng thái xác nhận lịch tuần
-  const [isConfirmedState, setIsConfirmedState] = useState(isScheduleConfirmed);
-
-  // State tạm trong modal chỉnh sửa
-  const [editEmployeesList, setEditEmployeesList] = useState([]);
-  const [showAddEmployeeDropdown, setShowAddEmployeeDropdown] = useState(false);
-  const [weekendConfigured, setWeekendConfigured] = useState(false);
-
-  // Trạng thái chạy OR-Tools
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [generationSuccess, setGenerationSuccess] = useState(false);
-
-  // Thông tin ca đang chọn
-  const selectedInfo = useMemo(
-    () => getShiftInfo(schedules, shiftDemands, days, selectedShiftKey),
-    [schedules, shiftDemands, days, selectedShiftKey]
-  );
-
-  // Mở chi tiết ca khi click vào ô ma trận
-  const handleCellClick = (shiftId, dayId) => {
-    setSelectedShiftKey(`${shiftId}_${dayId}`);
-    setActiveModal("shiftDetail");
-  };
-
-  // Mở modal chỉnh sửa ca
-  const handleOpenEditModal = () => {
-    if (isConfirmedState) {
-      alert("Lịch tuần này đã được xác nhận chính thức, không thể chỉnh sửa.");
-      return;
-    }
-    const current = schedules[selectedShiftKey]?.assigned || [];
-    setEditEmployeesList([...current]);
-    setShowAddEmployeeDropdown(false);
-    setActiveModal("editShift");
-  };
-
-  // Chuyển sang trang tạo ca trực mở
-  const handleGoToOpenShift = (targetShift) => {
-    setActiveModal(null);
-    const shiftData = targetShift || selectedInfo;
-    navigate("/manager/open-shifts", {
-      state: {
-        shift: shiftData,
-        fromSchedule: true,
-      },
-    });
-  };
-
-  // Bật/tắt ràng buộc
-  const toggleConstraint = (id) => {
-    setConstraints((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, enabled: !c.enabled } : c))
-    );
-  };
-
-  // Cập nhật giá trị số của ràng buộc
-  const updateConstraintValue = (id, val) => {
-    setConstraints((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, value: val } : c))
-    );
-  };
-
-  // Cập nhật số lượng nhân sự theo ca
-  const updateDemandField = (shiftId, field, delta) => {
-    setShiftDemands((prev) =>
-      prev.map((item) => {
-        if (item.id === shiftId) {
-          const newVal = Math.max(0, item[field] + delta);
-          const updated = { ...item, [field]: newVal };
-          updated.total = updated.phucVu + updated.phaChe + updated.thuNgan;
-          return updated;
-        }
-        return item;
-      })
-    );
-  };
-
-  // Bật/tắt ngày áp dụng
-  const toggleDay = (dayId) => {
-    setDays((prev) =>
-      prev.map((d) => (d.id === dayId ? { ...d, active: !d.active } : d))
-    );
-  };
-
-  const handleCopyWeekendDemand = () => {
-    setDays((prev) =>
-      prev.map((d) => (d.id === "T7" || d.id === "CN" ? { ...d, active: true } : d))
-    );
-    setWeekendConfigured(true);
-  };
-
-  const handleCustomWeekendDemand = () => {
-    setDays((prev) =>
-      prev.map((d) => (d.id === "T7" || d.id === "CN" ? { ...d, active: true } : d))
-    );
-    setWeekendConfigured(true);
-  };
-
-  const handleRemoveFromEditShift = (empId) => {
-    setEditEmployeesList((prev) => prev.filter((e) => e.id !== empId));
-  };
-
-  const handleAddEmployeeToEditShift = (employee) => {
-    if (!editEmployeesList.some((e) => e.id === employee.id)) {
-      setEditEmployeesList((prev) => [...prev, employee]);
-    }
-    setShowAddEmployeeDropdown(false);
-  };
-
-  const handleSaveEditShift = () => {
-    if (isConfirmedState) {
-      alert("Lịch tuần này đã được xác nhận chính thức, không thể chỉnh sửa.");
-      setActiveModal(null);
-      return;
-    }
-    setSchedules((prev) => {
-      const next = {
-        ...prev,
-        [selectedShiftKey]: {
-          ...prev[selectedShiftKey],
-          assigned: editEmployeesList,
-        },
-      };
-      saveSchedules(next);
-      return next;
-    });
-    setActiveModal(null);
-  };
-
-  const handleConfirmSchedule = () => {
-    confirmSchedule(schedules);
-    setIsConfirmedState(true);
-    setActiveModal(null);
-  };
-
-  // Chạy OR-Tools tạo lịch tự động
-  const handleRunORTools = () => {
-    setIsGenerating(true);
-    setTimeout(() => {
-      setSchedules((prev) => {
-        const next = { ...prev };
-        Object.keys(next).forEach((key) => {
-          const [sId] = key.split("_");
-          const demand = shiftDemands.find((d) => d.id === sId) || shiftDemands[0];
-          while (next[key].assigned.length < demand.total) {
-            const missingRole =
-              next[key].assigned.filter((e) => e.role === "Phục vụ").length < demand.phucVu
-                ? "Phục vụ"
-                : "Pha chế";
-            const candidate =
-              employeeRoster.find(
-                (r) => r.role === missingRole && !next[key].assigned.some((a) => a.id === r.id)
-              ) || employeeRoster[5];
-            next[key].assigned = [...next[key].assigned, candidate];
-          }
-        });
-        saveSchedules(next);
-        return next;
-      });
-
-      setIsGenerating(false);
-      setGenerationSuccess(true);
-      setTimeout(() => {
-        setGenerationSuccess(false);
-        setActiveModal(null);
-      }, 900);
-    }, 1500);
-  };
-
-  // Đếm số nhân viên duy nhất được xếp lịch
-  const uniqueEmployeesCount = useMemo(() => {
-    const s = new Set();
-    Object.values(schedules).forEach((shift) => {
-      shift.assigned?.forEach((e) => s.add(e.id));
-    });
-    return s.size || 26;
-  }, [schedules]);
-
-  // Dữ liệu cho StatStrip đồng bộ UI với AttendancePage & PayrollPage
-  const statItems = [
-    {
-      key: "employees",
-      icon: <Users size={18} />,
-      color: "#3F62C4",
-      label: "Nhân viên",
-      value: String(employeeRoster.length),
-      note: "Hồ sơ",
-    },
-    {
-      key: "shifts",
-      icon: <Building size={18} />,
-      color: "#9333ea",
-      label: "Ca làm việc",
-      value: "21",
-      note: "3 ca × 7 ngày",
-    },
-    {
-      key: "days",
-      icon: <Calendar size={18} />,
-      color: "#0284c7",
-      label: "Ngày",
-      value: "7",
-      note: "Thứ 2 – CN",
-    },
-    {
-      key: "assigned",
-      icon: <Users size={18} />,
-      color: "#4f46e5",
-      label: "Được phân công",
-      value: uniqueEmployeesCount,
-      note: "Nhân sự",
-    },
-    {
-      key: "status",
-      icon: <Check size={18} />,
-      color: isConfirmedState ? "#16a34a" : "#059669",
-      label: "Trạng thái",
-      value: isConfirmedState ? "Đã xác nhận" : "Hoàn tất",
-      note: isConfirmedState ? "Chính thức" : "Bản nháp",
-    },
-  ];
+  const {
+    activeModal,
+    setActiveModal,
+    constraints,
+    days,
+    shiftDemands,
+    schedules,
+    selectedShiftKey,
+    isConfirmedState,
+    editEmployeesList,
+    showAddEmployeeDropdown,
+    setShowAddEmployeeDropdown,
+    weekendConfigured,
+    isGenerating,
+    generationSuccess,
+    selectedInfo,
+    uniqueEmployeesCount,
+    employeeRoster,
+    statItems,
+    handleCellClick,
+    handleOpenEditModal,
+    handleGoToOpenShift,
+    toggleConstraint,
+    updateConstraintValue,
+    updateDemandField,
+    toggleDay,
+    handleCopyWeekendDemand,
+    handleCustomWeekendDemand,
+    handleRemoveFromEditShift,
+    handleAddEmployeeToEditShift,
+    handleSaveEditShift,
+    handleConfirmSchedule,
+    handleRunORTools,
+  } = useScheduleManagement();
 
   return (
     <PageCard
@@ -412,11 +182,7 @@ export default function SchedulePage() {
         </div>
       </div>
 
-      {/* ========================================================
-          CÁC MODAL ĐIỀU KHIỂN BẰNG REACT STATE (KHÔNG DÙNG BOOTSTRAP)
-      ======================================================== */}
-
-      {/* 1. Modal Chi tiết ca */}
+      {/* Modal Chi tiết ca */}
       <ShiftDetailModal
         open={activeModal === "shiftDetail"}
         selectedInfo={selectedInfo}
@@ -425,7 +191,7 @@ export default function SchedulePage() {
         onGoToOpenShift={handleGoToOpenShift}
       />
 
-      {/* 2. Modal Chỉnh sửa ca */}
+      {/* Modal Chỉnh sửa ca */}
       <EditShiftModal
         open={activeModal === "editShift"}
         selectedInfo={selectedInfo}
@@ -439,7 +205,7 @@ export default function SchedulePage() {
         onSave={handleSaveEditShift}
       />
 
-      {/* 3. Modal Tạo lịch OR-Tools */}
+      {/* Modal Tạo lịch OR-Tools */}
       <AutoGenerateModal
         open={activeModal === "createSchedule"}
         isGenerating={isGenerating}
@@ -449,7 +215,7 @@ export default function SchedulePage() {
         onRun={handleRunORTools}
       />
 
-      {/* 4. Modal Xác nhận lịch */}
+      {/* Modal Xác nhận lịch */}
       <ConfirmScheduleModal
         open={activeModal === "confirmSchedule"}
         assignedEmployeesCount={uniqueEmployeesCount}
