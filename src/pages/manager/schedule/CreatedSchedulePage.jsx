@@ -22,7 +22,7 @@ import CreatedScheduleGridView from "./components/CreatedScheduleGridView";
 import CreatedScheduleListView from "./components/CreatedScheduleListView";
 import ShiftAssignmentModal from "./components/ShiftAssignmentModal";
 import { exportScheduleExcel } from "./exportScheduleExcel";
-import { useCreatedScheduleData } from "./hooks/useCreatedScheduleData";
+import { useCreatedScheduleData } from "./hooks/useCreatedScheduleData.js";
 import { usePagination } from "../../../hooks/usePagination";
 
 const PERIOD_OPTIONS = [

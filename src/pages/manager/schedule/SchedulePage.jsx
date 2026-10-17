@@ -22,7 +22,7 @@ import ShiftDetailModal from "./components/ShiftDetailModal";
 import EditShiftModal from "./components/EditShiftModal";
 import AutoGenerateModal from "./components/AutoGenerateModal";
 import ConfirmScheduleModal from "./components/ConfirmScheduleModal";
-import { useScheduleManagement } from "./hooks/useScheduleManagement";
+import { useScheduleManagement } from "./hooks/useScheduleManagement.js";
 
 /**
  * US12 - Xếp lịch tự động (Manager)
