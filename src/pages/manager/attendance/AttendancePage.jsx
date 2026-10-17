@@ -38,33 +38,10 @@ import { usePagination } from "../../../hooks/usePagination";
 export default function AttendancePage() {
   const { user } = useAuth();
   const {
-    currentTime,
-    weekLabel,
-    period,
-    setPeriod,
-    fromDate,
-    setFromDate,
-    toDate,
-    setToDate,
-    status,
-    setStatus,
-    search,
-    setSearch,
-    view,
-    setView,
-    canClear,
-    resetFilters,
-    rangeError,
-    data,
-    counts,
-    allRows,
-    rows,
-    gridEmployees,
-    navEmployees,
-    missingCount,
-    error,
-    loading,
-    refresh,
+    currentTime, weekLabel, period, setPeriod, fromDate, setFromDate, toDate, setToDate,
+    status, setStatus, search, setSearch, view, setView, canClear, resetFilters,
+    rangeError, data, counts, allRows, rows, gridEmployees, navEmployees,
+    missingCount, error, loading, refresh,
   } = useAttendanceData();
 
   const [notice, setNotice] = useState("");
@@ -97,19 +74,16 @@ export default function AttendancePage() {
   const isLoading = loading && !rangeError;
 
   // Thẻ tóm tắt số liệu ca làm việc
-  const statItems =
-    counts && !rangeError
-      ? STATUS_LIST.map((s) => ({
-          key: s,
-          icon: <MenuIcon name={STATUS_ICON[s]} size={18} />,
-          dot: STATUS_HEX[s],
-          label: STATUS_VI[s],
-          value: counts[s],
-          note: `${counts.total > 0 ? Math.round((counts[s] / counts.total) * 100) : 0}% số ca`,
-          active: status === s,
-          onClick: () => setStatus(status === s ? "all" : s),
-        }))
-      : null;
+  const statItems = counts && !rangeError ? STATUS_LIST.map((s) => ({
+    key: s,
+    icon: <MenuIcon name={STATUS_ICON[s]} size={18} />,
+    dot: STATUS_HEX[s],
+    label: STATUS_VI[s],
+    value: counts[s],
+    note: `${counts.total > 0 ? Math.round((counts[s] / counts.total) * 100) : 0}% số ca`,
+    active: status === s,
+    onClick: () => setStatus(status === s ? "all" : s),
+  })) : null;
 
   const columns = getAttendanceColumns({ onOpenDetail: setDetail });
 
@@ -163,10 +137,7 @@ export default function AttendancePage() {
           </div>
 
           <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[14px]">
-            {[
-              ["list", "Danh sách"],
-              ["grid", "Bảng chấm công"],
-            ].map(([v, label]) => (
+            {[["list", "Danh sách"], ["grid", "Bảng chấm công"]].map(([v, label]) => (
               <button
                 key={v}
                 type="button"
