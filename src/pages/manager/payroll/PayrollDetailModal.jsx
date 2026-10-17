@@ -3,8 +3,8 @@ import { getEmployeePayslip } from "../../../services/payrollService";
 import Loading from "../../../components/Loading";
 import ErrorMessage from "../../../components/ErrorMessage";
 import Modal from "../../../components/Modal";
-import { formatMoney } from "../../../utils/format";
-import { fmtHours, PAY_COLORS } from "../../../utils/Payrollutils";
+import { formatMoney, fmtHours } from "../../../utils/format";
+import { PAY_COLORS } from "./payrollData";
 
 // Chi tiết lương một nhân viên (US26): từng ca (ngày, ca, giờ vào/ra, giờ tính lương, hệ số, thành tiền)
 // và từng khoản thưởng Open Shift.
