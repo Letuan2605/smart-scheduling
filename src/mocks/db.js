@@ -585,21 +585,25 @@ const stamp = () => {
 const span = (a, b) => `${a == null ? "—" : fmtMin(a)} - ${b == null ? "—" : fmtMin(b)}`;
 
 // US22: Điều chỉnh chấm công (lưu thẳng vào DB, kiểm tra kỳ lương đã chốt)
-export function adjustAttendance(id, { checkIn, checkOut, reason, modifier }) {
-  if (!checkIn || !checkOut) throw new Error("Vui lòng nhập đủ giờ check-in và check-out.");
-  if (!reason || !reason.trim()) throw new Error("Vui lòng nhập lý do điều chỉnh.");
-
-  const inMin = toMin(checkIn);
-  const outMin = toMin(checkOut);
-  if (outMin <= inMin) throw new Error("Giờ check-out phải sau giờ check-in.");
-
+export function adjustAttendance(id, { checkIn, checkOut, reason, modifier } = {}, isoFallback) {
   const db = loadDb();
   const record = db.attendance.find((s) => s.id === id);
-  if (!record) throw new Error("Không tìm thấy bản ghi chấm công.");
+  const targetIso = record ? record.iso : isoFallback;
 
-  if (isPeriodLocked(record.iso)) {
+  if (targetIso && isPeriodLocked(targetIso)) {
     throw new Error("Bản ghi thuộc kỳ lương đã chốt, không thể điều chỉnh.");
   }
+  if (!record) throw new Error("Không tìm thấy bản ghi chấm công.");
+
+  const effectiveIn = checkIn != null && checkIn !== "" ? checkIn : (record.checkInMin != null ? fmtMin(record.checkInMin) : "");
+  const effectiveOut = checkOut != null && checkOut !== "" ? checkOut : (record.checkOutMin != null ? fmtMin(record.checkOutMin) : "");
+
+  if (!effectiveIn || !effectiveOut) throw new Error("Vui lòng nhập đủ giờ check-in và check-out.");
+  if (!reason || !reason.trim()) throw new Error("Vui lòng nhập lý do điều chỉnh.");
+
+  const inMin = toMin(effectiveIn);
+  const outMin = toMin(effectiveOut);
+  if (outMin <= inMin) throw new Error("Giờ check-out phải sau giờ check-in.");
 
   const prevIn = record.checkInMin;
   const prevOut = record.checkOutMin;
@@ -767,11 +771,11 @@ function shiftPay(s, wage) {
   return { base, amount, surcharge: amount - base, bonus: openShiftBonusOf(s) };
 }
 
-export function computePayroll(shifts) {
+export function computePayroll(shifts = getCalculatedShifts()) {
   const db = loadDb();
   return db.employees
     .map((e) => {
-      const list = shifts.filter((s) => s.employeeId === e.id);
+      const list = (shifts || []).filter((s) => s.employeeId === e.id);
       const wage = e.hourlyWage || 28000;
       let actualHoursSum = 0;
       let nightHoursSum = 0;
@@ -835,7 +839,16 @@ export function computeTotals(rows) {
   };
 }
 
-export function computeEmployeeDetail(shifts, employeeId) {
+export function computeEmployeeDetail(shiftsOrId, employeeIdMaybe) {
+  let shifts;
+  let employeeId;
+  if (typeof shiftsOrId === "string") {
+    employeeId = shiftsOrId;
+    shifts = getCalculatedShifts();
+  } else {
+    shifts = shiftsOrId || getCalculatedShifts();
+    employeeId = employeeIdMaybe;
+  }
   const db = loadDb();
   const emp = db.employees.find((e) => e.id === employeeId);
   if (!emp) return null;
@@ -869,7 +882,7 @@ export function computeEmployeeDetail(shifts, employeeId) {
     .filter((x) => x.bonus > 0)
     .map(({ s, bonus }) => ({ id: s.id, date: toVN(s.iso), shiftName: s.shiftName, amount: bonus }));
 
-  const row = computePayroll(list)[0] ?? null;
+  const row = computePayroll(list).find((r) => r.employeeId === emp.id) ?? null;
   return {
     employee: { id: emp.id, name: emp.name, roleTag: emp.roleTag, contract: emp.contract, hourlyWage: wage },
     summary: row,
@@ -878,7 +891,7 @@ export function computeEmployeeDetail(shifts, employeeId) {
   };
 }
 
-export const payrollTotal = (shifts) => computePayroll(shifts).reduce((a, r) => a + r.total, 0);
+export const payrollTotal = (shifts = getCalculatedShifts()) => computePayroll(shifts).reduce((a, r) => a + r.total, 0);
 
 // ==========================================
 // DASHBOARD STATS
@@ -1010,9 +1023,12 @@ export function isScheduleConfirmed() {
   return !!db.isScheduleConfirmed;
 }
 
-export function confirmSchedule(schedules) {
+export function confirmSchedule(newSchedules) {
   const db = loadDb();
-  db.schedules = schedules;
+  if (newSchedules) {
+    db.schedules = newSchedules;
+  }
+  const schedules = db.schedules || {};
   db.isScheduleConfirmed = true;
 
   // Đồng bộ các ca của tuần hiện tại vào db.attendance
