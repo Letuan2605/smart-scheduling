@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { CheckCircle2, Plus } from "lucide-react";
 import Button from "../../../components/Button";
-import RowMenu from "../../../components/RowMenu";
+import { RowActions } from "../../../components/TableKit";
 import { PageCard, Pagination, SearchInput, Alert } from "../../../components/PageKit";
 import { inputClass } from "../../../components/FilterBar";
 import { getShiftConfig, saveShiftConfig } from "../../../services/shiftConfigService";
@@ -290,7 +290,7 @@ export default function ShiftConfigPage() {
                             <Pill hex={SHIFT_STATUS[s.status].hex}>{SHIFT_STATUS[s.status].label}</Pill>
                           </td>
                           <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                            <RowMenu
+                            <RowActions
                               label={`Thao tác với ca ${s.name}`}
                               items={[
                                 { label: "Sửa ca mẫu", onClick: () => setEditing(s) },

@@ -1,6 +1,4 @@
-import { useState } from "react";
-import RowActionMenu from "../../../components/RowActionMenu";
-import StatusPill from "../../../components/StatusPill";
+import { RowActions, StatusPill } from "../../../components/TableKit";
 import { roleLabel } from "./LeaveModals";
 import { STATUS_META, initialsOf } from "./leaveShared";
 
@@ -34,14 +32,6 @@ function Replacement({ req, onOpen }) {
 
 // Bảng danh sách đơn. Bấm vào dòng để mở chi tiết; mọi thao tác khác nằm trong menu "⋮" cuối dòng.
 export default function LeaveTable({ rows, onOpen, onApprove, onReject }) {
-  const [menu, setMenu] = useState(null); // { req, anchor }
-
-  const openMenu = (e, req) => {
-    e.stopPropagation();
-    const r = e.currentTarget.getBoundingClientRect();
-    setMenu((m) => (m?.req.id === req.id ? null : { req, anchor: { right: r.right, top: r.top, bottom: r.bottom } }));
-  };
-
   const menuItems = (req) => [
     { label: "Xem chi tiết", onClick: () => onOpen(req) },
     ...(req.status === "pending"
@@ -98,19 +88,11 @@ export default function LeaveTable({ rows, onOpen, onApprove, onReject }) {
                   </td>
                   <td className="whitespace-nowrap px-4 py-3.5"><Replacement req={req} onOpen={onOpen} /></td>
                   <td className="px-4 py-3.5"><StatusPill hex={meta.hex} className="w-40 justify-center">{meta.label}</StatusPill></td>
-                  <td className="px-4 py-3.5 text-right">
-                    <button
-                      type="button"
-                      data-row-menu-trigger
-                      aria-label={`Thao tác với đơn của ${req.employeeName}`}
-                      aria-haspopup="menu"
-                      onClick={(e) => openMenu(e, req)}
-                      className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                    >
-                      <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden="true">
-                        <circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" />
-                      </svg>
-                    </button>
+                  <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                    <RowActions
+                      label={`Thao tác với đơn của ${req.employeeName}`}
+                      items={menuItems(req)}
+                    />
                   </td>
                 </tr>
               );
@@ -118,8 +100,6 @@ export default function LeaveTable({ rows, onOpen, onApprove, onReject }) {
           </tbody>
         </table>
       </div>
-
-      {menu && <RowActionMenu anchor={menu.anchor} items={menuItems(menu.req)} onClose={() => setMenu(null)} />}
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Modal from "../../../components/Modal";
-import StatusPill from "../../../components/StatusPill";
+import { StatusPill } from "../../../components/TableKit";
 import { STATUS_META, shiftText } from "./exchangeShared";
 
 const outlineBtn = "h-10 rounded-lg border border-slate-200 bg-white px-4 text-[14px] font-medium text-slate-800 hover:bg-slate-50";

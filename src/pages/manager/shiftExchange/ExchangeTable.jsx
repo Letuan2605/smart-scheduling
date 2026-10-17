@@ -1,6 +1,4 @@
-import { useState } from "react";
-import RowActionMenu from "../../../components/RowActionMenu";
-import StatusPill from "../../../components/StatusPill";
+import { RowActions, StatusPill } from "../../../components/TableKit";
 import { STATUS_META, dateBrief, initialsOf, shiftBrief } from "./exchangeShared";
 
 const th = "whitespace-nowrap px-2.5 py-3 text-left text-[13px] font-semibold text-slate-600";
@@ -41,14 +39,6 @@ function Shift({ shift }) {
 
 // Bảng yêu cầu đổi ca. Bấm vào dòng để mở chi tiết; thao tác khác nằm trong menu "⋮" cuối dòng.
 export default function ExchangeTable({ rows, onOpen, onApprove, onReject }) {
-  const [menu, setMenu] = useState(null); // { req, anchor }
-
-  const openMenu = (e, req) => {
-    e.stopPropagation();
-    const r = e.currentTarget.getBoundingClientRect();
-    setMenu((m) => (m?.req.id === req.id ? null : { req, anchor: { right: r.right, top: r.top, bottom: r.bottom } }));
-  };
-
   const menuItems = (req) => [
     { label: "Xem chi tiết", onClick: () => onOpen(req) },
     ...(req.status === "pending_manager"
@@ -99,19 +89,11 @@ export default function ExchangeTable({ rows, onOpen, onApprove, onReject }) {
                       <span className="mt-1 block text-[12px] text-slate-500">Đồng nghiệp OK {req.peerRespondedAt.split(" ")[1]}</span>
                     )}
                   </td>
-                  <td className="px-2.5 py-3.5 text-right align-middle">
-                    <button
-                      type="button"
-                      data-row-menu-trigger
-                      aria-label={`Thao tác với yêu cầu ${req.id}`}
-                      aria-haspopup="menu"
-                      onClick={(e) => openMenu(e, req)}
-                      className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                    >
-                      <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden="true">
-                        <circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" />
-                      </svg>
-                    </button>
+                  <td className="px-2.5 py-3.5 text-right align-middle" onClick={(e) => e.stopPropagation()}>
+                    <RowActions
+                      label={`Thao tác với yêu cầu ${req.id}`}
+                      items={menuItems(req)}
+                    />
                   </td>
                 </tr>
               );
@@ -119,8 +101,6 @@ export default function ExchangeTable({ rows, onOpen, onApprove, onReject }) {
           </tbody>
         </table>
       </div>
-
-      {menu && <RowActionMenu anchor={menu.anchor} items={menuItems(menu.req)} onClose={() => setMenu(null)} />}
     </>
   );
 }
