@@ -3,7 +3,7 @@ import { roleLabel } from "../../../components/PageKit";
 import { pad, fmtDate } from "../../../utils/format";
 
 /**
- * Xuất file Excel báo cáo Tổng hợp giờ làm (US28)
+ * Xuất file Excel báo cáo Tổng hợp giờ làm (US25)
  */
 export function exportWorkHoursExcel({ summary, rows, totals, employeeId, roleTag, employeeMap, user }) {
   if (!summary || rows.length === 0) return;

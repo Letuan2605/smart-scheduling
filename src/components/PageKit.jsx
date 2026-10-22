@@ -1,6 +1,7 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import Button from "./Button";
 import { inputClass } from "./FilterBar";
+import { getPageTitle } from "../constants/menuConfig";
 
 // Các phần dùng chung của trang quản lý (Chấm công, Giờ làm, Bảng lương, ...).
 // Đặt file tại: src/components/PageKit.jsx
@@ -13,12 +14,12 @@ export const roleLabel = (tag) => ROLE_LABEL[tag] ?? String(tag ?? "").replace(/
 export const CONTRACT_LABEL = { "Full-time": "Toàn thời gian", "Part-time": "Bán thời gian" };
 export const contractLabel = (c) => CONTRACT_LABEL[c] ?? c ?? "—";
 
-// ---------- dải tab nối các trang: giờ làm / chấm công / bảng lương ----------
-export const HR_TABS = [
-  { to: "/manager/work-hours", label: "Tổng hợp giờ làm" },
-  { to: "/manager/attendance", label: "Đối soát chấm công" },
-  { to: "/manager/payroll", label: "Bảng lương" },
+// ---------- dải tab cho nhóm Chấm công & Giờ làm: Chấm công / Giờ làm ----------
+export const ATTENDANCE_TABS = [
+  { to: "/manager/attendance", label: "Chấm công" },
+  { to: "/manager/work-hours", label: "Giờ làm" },
 ];
+export const HR_TABS = ATTENDANCE_TABS;
 
 // ---------- dải tab cho nhóm Lịch làm việc: Tạo lịch tự động / Lịch đã tạo ----------
 export const SCHEDULE_TABS = [
@@ -28,7 +29,7 @@ export const SCHEDULE_TABS = [
 
 function SubNav({ tabs }) {
   return (
-    <nav aria-label="Chuyển trang" className="mt-5 flex flex-wrap items-center gap-8 text-[15px] font-medium">
+    <nav aria-label="Chuyển trang" className="mt-3 flex flex-wrap items-center gap-8 text-[15px] font-medium">
       {tabs.map((t) => (
         <NavLink
           key={t.to}
@@ -36,7 +37,7 @@ function SubNav({ tabs }) {
           end
           className={({ isActive }) =>
             `pb-3 transition-colors ${
-              isActive ? "border-b-2 border-slate-900 text-slate-900" : "text-slate-600 hover:text-slate-900"
+              isActive ? "border-b-2 border-[#3F62C4] text-[#3F62C4] font-semibold" : "text-slate-600 hover:text-slate-900"
             }`
           }
         >
@@ -47,25 +48,51 @@ function SubNav({ tabs }) {
   );
 }
 
+// ---------- đầu trang: Tiêu đề h1 + subtitle + actions + tabs ----------
+// Quy tắc (VIỆC 1): KHÔNG có "Home /", KHÔNG có breadcrumb.
+// Hàng 1: Bên trái là TÊN TRANG (h1 đậm, text-[18px] font-semibold text-slate-900), bên phải là bộ chọn kỳ / nút hành động.
+// Hàng 2: Dòng mô tả nhỏ màu xám (text-[14px] text-slate-500).
+// Hàng 3 (chỉ trang có tab gạch chân: Chấm công | Giờ làm, Tạo lịch tự động | Lịch đã tạo): dải tab.
+export function PageHeader({ title, subtitle, actions, tabs, breadcrumbs }) {
+  const { pathname } = useLocation();
+  const displayTitle = title ?? (breadcrumbs && breadcrumbs[breadcrumbs.length - 1]?.label) ?? getPageTitle(pathname);
+  const hasHeader = displayTitle || subtitle || actions || tabs;
+  if (!hasHeader) return null;
+
+  return (
+    <div className={`border-b border-slate-200 px-6 pt-5 ${tabs ? "pb-0" : "pb-5"}`}>
+      {/* HÀNG 1: Tên trang bên trái (h1) + Nút hành động / Bộ chọn kỳ bên phải */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-[18px] font-semibold leading-tight text-slate-900">
+          {displayTitle}
+        </h1>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </div>
+
+      {/* HÀNG 2: Dòng mô tả nhỏ màu xám */}
+      {subtitle && (
+        <p className="mt-1 text-[14px] leading-normal text-slate-500">
+          {subtitle}
+        </p>
+      )}
+
+      {/* HÀNG 3: Dải tab gạch chân (nếu có) */}
+      {tabs && <SubNav tabs={tabs} />}
+    </div>
+  );
+}
+
 // ---------- khung trắng bo góc + đầu trang ----------
-// title, subtitle : tiêu đề và dòng mô tả
-// actions         : phần bên phải tiêu đề (thường là <PeriodControl>)
-// tabs            : mảng tab, ví dụ HR_TABS (bỏ qua nếu trang không có tab)
-// stats           : <StatStrip> hiện sát mép khung, ngay dưới đầu trang
-// children        : phần nội dung còn lại (có lề hai bên)
-export function PageCard({ title, subtitle, actions, tabs, stats, children }) {
+// title      : tên trang (nếu bỏ trống sẽ tự lấy theo URL)
+// subtitle   : dòng mô tả nhỏ bên dưới tên trang (hàng 2)
+// actions    : các nút hành động hoặc bộ chọn kỳ bên phải (hàng 1)
+// tabs       : mảng tab gạch chân (SCHEDULE_TABS hoặc ATTENDANCE_TABS)
+// stats      : <StatStrip> hiện sát mép khung
+// children   : phần nội dung còn lại
+export function PageCard({ title, subtitle, actions, tabs, stats, children, breadcrumbs }) {
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className={`border-b border-slate-200 px-6 pt-5 ${tabs ? "" : "pb-5"}`}>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-[18px] font-semibold leading-tight text-slate-900">{title}</h1>
-            {subtitle && <p className="mt-1 text-[14px] text-slate-500">{subtitle}</p>}
-          </div>
-          {actions}
-        </div>
-        {tabs && <SubNav tabs={tabs} />}
-      </div>
+      <PageHeader title={title} subtitle={subtitle} actions={actions} tabs={tabs} breadcrumbs={breadcrumbs} />
       {stats}
       <div className="px-6 pb-4">{children}</div>
     </div>
@@ -74,8 +101,8 @@ export function PageCard({ title, subtitle, actions, tabs, stats, children }) {
 
 // ---------- hàng ô số liệu tóm tắt ----------
 // items: [{ key, icon (node), label, value, note?, color?, dot? (mã màu), active?, onClick? }]
-// Có onClick thì ô bấm được (dùng để lọc nhanh). compact: cỡ số nhỏ hơn cho số tiền dài.
-const COLS = { 2: "xl:grid-cols-2", 3: "xl:grid-cols-3", 4: "xl:grid-cols-4", 5: "xl:grid-cols-5" };
+// Có onClick thì ô bấm được (dùng để lọc nhanh). compact: thu gọn padding để tiết kiệm diện tích màn hình.
+const COLS = { 2: "xl:grid-cols-2", 3: "xl:grid-cols-3", 4: "xl:grid-cols-4", 5: "xl:grid-cols-5", 6: "xl:grid-cols-6", 7: "xl:grid-cols-7", 8: "xl:grid-cols-4 lg:grid-cols-4" };
 
 export function StatStrip({ items, compact = false }) {
   return (
@@ -84,24 +111,24 @@ export function StatStrip({ items, compact = false }) {
         const body = (
           <>
             <span
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white shadow-sm"
+              className={`grid ${compact ? "h-8 w-8 text-[15px]" : "h-10 w-10"} shrink-0 place-items-center rounded-lg border border-slate-200 bg-white shadow-sm`}
               style={{ color: it.color ?? "#475569" }}
             >
               {it.icon}
             </span>
             <span className="min-w-0">
-              <span className="flex items-center gap-2 text-[14px] font-medium text-slate-600">
+              <span className={`flex items-center gap-2 font-medium text-slate-600 ${compact ? "text-[13px]" : "text-[14px]"}`}>
                 {it.dot && <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: it.dot }} />}
                 {it.label}
               </span>
               <span className="flex flex-wrap items-baseline gap-x-2">
-                <b className={`font-semibold leading-tight tabular-nums text-slate-900 ${compact ? "text-[20px]" : "text-[24px]"}`}>{it.value}</b>
+                <b className={`font-semibold leading-tight tabular-nums text-slate-900 ${compact ? "text-[18px]" : "text-[24px]"}`}>{it.value}</b>
                 {it.note && <span className="text-[12px] text-slate-500">{it.note}</span>}
               </span>
             </span>
           </>
         );
-        const base = "flex items-center gap-3 px-5 py-5 text-left";
+        const base = `flex items-center gap-3 text-left ${compact ? "px-4 py-2.5" : "px-5 py-5"}`;
         return it.onClick ? (
           <button
             key={it.key}

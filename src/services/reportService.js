@@ -1,5 +1,5 @@
 import httpClient from "./httpClient";
-import { buildReport, buildOverview } from "../mocks/reports";
+import { buildReport, buildOverview } from "../mocks/reportMock";
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
 

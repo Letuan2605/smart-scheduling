@@ -22,7 +22,7 @@ function Switch({ checked, label, onChange }) {
       aria-checked={checked}
       aria-label={label}
       onClick={onChange}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-blue-600" : "bg-slate-300"}`}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-[#3F62C4]" : "bg-slate-300"}`}
     >
       <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-5" : ""}`} />
     </button>
@@ -53,7 +53,7 @@ function ConstraintRow({ c, warning, onChange }) {
                 max={c.max}
                 value={c.value}
                 onChange={(e) => onChange({ value: e.target.value === "" ? "" : Number(e.target.value) })}
-                className={`h-10 w-20 rounded-md border bg-white px-2 text-center text-[15px] font-semibold text-slate-900 outline-none focus:ring-4 focus:ring-blue-100 ${bad ? "border-rose-500" : "border-slate-300 focus:border-blue-600"}`}
+                className={`h-10 w-20 rounded-md border bg-white px-2 text-center text-[15px] font-semibold text-slate-900 outline-none focus:ring-4 focus:ring-[#3F62C4]/20 ${bad ? "border-rose-500" : "border-slate-300 focus:border-[#3F62C4]"}`}
               />
               <span className="w-16 text-[14px] text-slate-600">{c.unit}</span>
             </>
@@ -85,6 +85,7 @@ export default function ConstraintsTab({ saved, shifts, onSave }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Ràng buộc xếp ca - sau này nạp vào Python OR-Tools (US08 / US09) */}
         <p className="max-w-2xl text-[15px] text-slate-600">
           Các ràng buộc này được nạp vào thuật toán tối ưu OR-Tools mỗi khi tạo lịch tự động.
         </p>

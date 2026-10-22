@@ -1,68 +1,26 @@
+/**
+ * Tầng: Bố cục chính (Layout - Manager)
+ * Chức năng: Khung điều hướng giao diện Quản lý gồm Thanh bên, Đầu trang, Breadcrumb và Nội dung
+ * Liên quan: VIỆC 1 (Màu chủ đạo), VIỆC 3 (Menu thanh bên), VIỆC 4 (Thanh đường dẫn)
+ */
+
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import NotificationBell from "../components/NotificationBell";
 import Logo from "../components/Logo";
 import MenuIcon from "../components/MenuIcon";
+import { resetDemo } from "../services/demoService.js";
+import { MENU_GROUPS } from "../constants/menuConfig";
 
-// Font: thêm vào index.html (trong <head>):
-// <link rel="preconnect" href="https://fonts.googleapis.com" />
-// <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
-// Be Vietnam Pro được thiết kế riêng cho tiếng Việt nên dấu hiển thị rất gọn.
 const FONT = '"Be Vietnam Pro", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
 
-// Mục có "children" là mục cha: bấm vào sẽ sổ ra các mục con.
-// "base" là đường dẫn gốc của nhóm - đang ở trang con nào thì nhóm tự mở và sáng lên.
-const MENU_GROUPS = [
-  {
-    title: "Chính",
-    items: [{ to: "/manager/dashboard", icon: "home", label: "Tổng quan" }],
-  },
-  {
-    title: "Lịch và ca",
-    items: [
-      { to: "/manager/shift-config", icon: "sliders", label: "Ca & ràng buộc" },
-      {
-        label: "Lịch làm việc",
-        icon: "calendar",
-        base: "/manager/schedule",
-        children: [
-          { to: "/manager/schedule", label: "Tạo lịch tự động" },
-          { to: "/manager/schedule/created", label: "Lịch đã tạo" },
-        ],
-      },
-      { to: "/manager/shift-exchange", icon: "swap", label: "Đổi ca" },
-      { to: "/manager/open-shifts", icon: "userPlus", label: "Ca trực mở" },
-    ],
-  },
-  {
-    title: "Nhân sự",
-    items: [
-      { to: "/manager/employees", icon: "users", label: "Quản lý nhân viên" },
-      { to: "/manager/leave", icon: "fileText", label: "Đơn xin nghỉ" },
-      { to: "/manager/attendance", icon: "clipboardCheck", label: "Chấm công" },
-      { to: "/manager/work-hours", icon: "clock", label: "Giờ làm" },
-    ],
-  },
-  {
-    title: "Tài chính",
-    items: [
-      { to: "/manager/payroll", icon: "wallet", label: "Tính lương" },
-      { to: "/manager/reports", icon: "chart", label: "Báo cáo" },
-    ],
-  },
-  {
-    title: "Công cụ",
-    items: [{ to: "/manager/assistant", icon: "sparkles", label: "Trợ lý AI" }],
-  },
-];
-
+// Trạng thái mục menu được chọn
 const ACTIVE_PILL =
-  "bg-white font-semibold text-[#1550E8] shadow-[0_1px_2px_rgba(21,80,232,0.14),0_6px_16px_-4px_rgba(21,80,232,0.22)]";
+  "bg-white font-semibold text-[#3F62C4] shadow-[0_1px_2px_rgba(63,98,196,0.14),0_6px_16px_-4px_rgba(63,98,196,0.22)]";
 const IDLE_PILL = "text-[#3B4C70] hover:bg-white/60 hover:text-[#0E1A3A]";
 
 // ---------- Đồng hồ chạy theo giây ----------
-// Tách thành component riêng: chỉ dòng giờ này render lại mỗi giây, menu và nội dung trang không bị ảnh hưởng.
 const DATE_FMT = new Intl.DateTimeFormat("vi-VN", {
   weekday: "long",
   day: "numeric",
@@ -108,7 +66,6 @@ function Chevron({ open }) {
 
 function initials(name = "") {
   if (!name || typeof name !== "string") return "U";
-  // Loại bỏ các phần trong ngoặc đơn như (mock), (quản lý)...
   const clean = name.replace(/\([^)]*\)/g, "").trim();
   const words = clean.split(/\s+/).filter((w) => /[a-zA-Z0-9\u00C0-\u024F\u1EA0-\u1EF9]/.test(w));
   if (words.length === 0) {
@@ -116,16 +73,14 @@ function initials(name = "") {
     return raw ? raw.slice(0, 1).toUpperCase() : "U";
   }
   if (words.length === 1) {
-    // 1 từ duy nhất (vd: "Manager") -> lấy chữ cái đầu "M" để cân đối gọn gàng trong avatar
     return words[0].slice(0, 1).toUpperCase();
   }
-  // Nhiều từ (vd: "Nguyễn Văn A" -> "NA", "Lê Tuấn" -> "LT")
   const first = words[0].match(/[a-zA-Z0-9\u00C0-\u024F\u1EA0-\u1EF9]/)?.[0] || "";
   const last = words[words.length - 1].match(/[a-zA-Z0-9\u00C0-\u024F\u1EA0-\u1EF9]/)?.[0] || "";
   return (first + last).toUpperCase() || "U";
 }
 
-// Mục đơn
+// Mục đơn trong menu
 function MenuLink({ item, collapsed }) {
   return (
     <NavLink
@@ -143,10 +98,15 @@ function MenuLink({ item, collapsed }) {
   );
 }
 
-// Mục cha + các mục con sổ xuống
+// Mục cha có menu con xổ xuống
 function MenuGroup({ item, collapsed, onExpand }) {
   const { pathname } = useLocation();
-  const active = pathname === item.base || pathname.startsWith(`${item.base}/`);
+
+  // Kiểm tra đường dẫn đang khớp mục con nào của nhóm
+  const active = item.children
+    ? item.children.some((c) => pathname === c.to || pathname.startsWith(`${c.to}/`))
+    : false;
+
   const [open, setOpen] = useState(active);
   const [prevActive, setPrevActive] = useState(active);
 
@@ -157,7 +117,7 @@ function MenuGroup({ item, collapsed, onExpand }) {
 
   const handleClick = () => {
     if (collapsed) {
-      onExpand(); // menu đang thu gọn: mở rộng menu rồi sổ nhóm
+      onExpand();
       setOpen(true);
     } else {
       setOpen((o) => !o);
@@ -173,7 +133,7 @@ function MenuGroup({ item, collapsed, onExpand }) {
         title={collapsed ? item.label : undefined}
         className={`flex w-full items-center rounded-xl px-3 py-2.5 text-left text-[14px] transition-colors ${
           collapsed ? "justify-center md:px-0" : "justify-between"
-        } ${active && !open ? ACTIVE_PILL : active ? "font-semibold text-[#1550E8]" : IDLE_PILL}`}
+        } ${active && !open ? ACTIVE_PILL : active ? "font-semibold text-[#3F62C4]" : IDLE_PILL}`}
       >
         <span className={`flex items-center ${collapsed ? "gap-0" : "gap-3"}`}>
           <MenuIcon name={item.icon} />
@@ -193,7 +153,7 @@ function MenuGroup({ item, collapsed, onExpand }) {
               end
               className={({ isActive }) =>
                 `rounded-lg px-3 py-2 text-[13px] transition-colors ${
-                  isActive ? "bg-white font-semibold text-[#1550E8] shadow-sm" : "text-[#4A5B80] hover:bg-white/60 hover:text-[#0E1A3A]"
+                  isActive ? "bg-white font-semibold text-[#3F62C4] shadow-sm" : "text-[#4A5B80] hover:bg-white/60 hover:text-[#0E1A3A]"
                 }`
               }
             >
@@ -213,7 +173,7 @@ function IconButton({ label, onClick, className = "", children }) {
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`grid h-10 w-10 place-items-center rounded-xl border border-[#DCE6F5] bg-white text-[#3B4C70] transition-colors hover:border-[#1550E8]/40 hover:text-[#1550E8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1550E8] ${className}`}
+      className={`grid h-10 w-10 place-items-center rounded-xl border border-[#DCE6F5] bg-white text-[#3B4C70] transition-colors hover:border-[#3F62C4]/40 hover:text-[#3F62C4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A6FD0] ${className}`}
     >
       {children}
     </button>
@@ -234,7 +194,7 @@ const svgProps = {
 export default function ManagerLayout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
-  const [collapsed, setCollapsed] = useState(false); // chỉ áp dụng từ màn hình md trở lên
+  const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const [prevPathname, setPrevPathname] = useState(pathname);
@@ -250,7 +210,7 @@ export default function ManagerLayout() {
         <div className="fixed inset-0 z-30 bg-[#0E1A3A]/40 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden="true" />
       )}
 
-      {/* ===== Menu bên trái ===== */}
+      {/* ===== THANH BÊN MENU (SIDEBAR - VIỆC 3) ===== */}
       <aside
         className={`fixed inset-y-0 left-0 z-40 flex w-[272px] shrink-0 flex-col border-r border-[#D3E1F7] transition-[transform,width] duration-200 md:sticky md:top-0 md:h-screen md:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
@@ -269,7 +229,7 @@ export default function ManagerLayout() {
         </div>
 
         <nav
-          className={`flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overflow-x-hidden px-3 pb-4 pt-2 [scrollbar-width:thin] [scrollbar-color:rgba(21,80,232,0.25)_transparent] ${
+          className={`flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overflow-x-hidden px-3 pb-4 pt-2 [scrollbar-width:thin] [scrollbar-color:rgba(63,98,196,0.25)_transparent] ${
             collapsed ? "md:px-3" : ""
           }`}
         >
@@ -291,7 +251,7 @@ export default function ManagerLayout() {
         {/* Thẻ người dùng */}
         <div className={`shrink-0 transition-all ${collapsed ? "p-2" : "p-3"}`}>
           <div
-            className={`flex items-center rounded-2xl bg-white shadow-[0_1px_3px_rgba(21,80,232,0.12)] transition-all ${
+            className={`flex items-center rounded-2xl bg-white shadow-[0_1px_3px_rgba(63,98,196,0.12)] transition-all ${
               collapsed
                 ? "flex-col gap-2 p-2 justify-center"
                 : "gap-3 p-3"
@@ -299,7 +259,7 @@ export default function ManagerLayout() {
           >
             <span
               className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[15px] font-bold text-white shadow-sm transition-transform hover:scale-105"
-              style={{ background: "linear-gradient(135deg,#1550E8,#19B0DC)" }}
+              style={{ background: "linear-gradient(135deg,#3F62C4,#4A6FD0)" }}
               title={`${user?.name || "Người dùng"} (Quản lý)`}
             >
               {initials(user?.name)}
@@ -310,6 +270,27 @@ export default function ManagerLayout() {
               </p>
               <p className="text-[12px] text-[#62718F]">Quản lý</p>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm("Bạn có chắc chắn muốn đặt lại toàn bộ dữ liệu demo về trạng thái ban đầu không? Mọi thay đổi thử nghiệm sẽ được làm mới.")) {
+                  resetDemo();
+                  window.location.reload();
+                }
+              }}
+              aria-label="Đặt lại dữ liệu demo"
+              title="Đặt lại dữ liệu demo"
+              className={`grid shrink-0 place-items-center rounded-xl text-[#3F62C4] transition-colors hover:bg-[#EEF2FB] hover:text-[#3452A8] focus-visible:outline-2 focus-visible:outline-[#4A6FD0] ${
+                collapsed ? "h-8 w-8" : "h-9 w-9"
+              }`}
+            >
+              <svg {...svgProps} className={collapsed ? "h-4 w-4" : "h-[18px] w-[18px]"}>
+                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                <path d="M16 21h5v-5" />
+              </svg>
+            </button>
             <button
               type="button"
               onClick={logout}
@@ -329,8 +310,9 @@ export default function ManagerLayout() {
         </div>
       </aside>
 
-      {/* ===== Khu vực nội dung ===== */}
+      {/* ===== KHU VỰC NỘI DUNG CHÍNH ===== */}
       <div className="flex min-w-0 flex-1 flex-col">
+        {/* THANH ĐẦU TRANG (TOP HEADER) */}
         <header className="sticky top-0 z-20 flex h-[72px] shrink-0 items-center gap-3 border-b border-[#E3EAF5] bg-white/85 px-4 backdrop-blur md:px-8">
           <IconButton label="Mở menu" onClick={() => setMobileOpen(true)} className="md:hidden">
             <svg {...svgProps}>
@@ -363,17 +345,15 @@ export default function ManagerLayout() {
               <input
                 type="search"
                 placeholder="Tìm nhân viên, ca làm, đơn từ..."
-                className="h-10 w-[300px] rounded-xl border border-[#DCE6F5] bg-[#F7FAFF] pl-10 pr-4 text-[13.5px] outline-none placeholder:text-[#8795B1] focus:border-[#1550E8] focus:bg-white focus:ring-4 focus:ring-[#1550E8]/10"
+                className="h-10 w-[300px] rounded-xl border border-[#DCE6F5] bg-[#F7FAFF] pl-10 pr-4 text-[13.5px] outline-none placeholder:text-[#8795B1] focus:border-[#3F62C4] focus:bg-white focus:ring-4 focus:ring-[#3F62C4]/10"
               />
             </label>
 
-            {/* NotificationBell tự có nút và danh sách thông báo của nó */}
             <NotificationBell />
 
             <Link
               to="/manager/schedule"
-              className="hidden h-10 items-center gap-2 rounded-xl px-4 text-[13.5px] font-semibold text-white transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1550E8] sm:inline-flex"
-              style={{ background: "linear-gradient(135deg,#1550E8,#0F8BD9)" }}
+              className="hidden h-10 items-center gap-2 rounded-lg bg-[#3F62C4] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#3452A8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A6FD0] sm:inline-flex"
             >
               <MenuIcon name="sparkles" size={16} />
               Xếp lịch tự động
@@ -381,6 +361,7 @@ export default function ManagerLayout() {
           </div>
         </header>
 
+        {/* NỘI DUNG TRANG */}
         <main className="min-w-0 flex-1 px-4 pb-10 pt-6 md:px-8">
           <div className="mx-auto w-full max-w-[1440px]">
             <Outlet />

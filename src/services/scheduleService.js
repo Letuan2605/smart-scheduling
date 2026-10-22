@@ -2,6 +2,9 @@
 // Tập trung toàn bộ thao tác dữ liệu, tương tác Mock & API chuẩn hóa.
 import {
   employeeRoster,
+  getEmployeeById,
+  getWeekDays,
+  getCurrentWeekLabel,
   initialDays,
   initialShiftDemands,
   initialConstraints,
@@ -16,10 +19,15 @@ import {
   mergeConfigConstraints,
   mergeConfigShifts,
   WEEK_LABEL,
-} from "../mocks/scheduleMockData";
+} from "../mocks/scheduleMock.js";
+import { WEEKLY_PATTERN } from "../mocks/workHoursMock.js";
+import { subscribe as dbSubscribe } from "../mocks/db.js";
 
 export {
   employeeRoster,
+  getEmployeeById,
+  getWeekDays,
+  getCurrentWeekLabel,
   initialDays,
   initialShiftDemands,
   initialConstraints,
@@ -34,6 +42,7 @@ export {
   mergeConfigConstraints,
   mergeConfigShifts,
   WEEK_LABEL,
+  WEEKLY_PATTERN,
 };
 
 const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -65,3 +74,6 @@ export async function publishSchedule(schedules) {
   confirmSchedule(schedules);
   return { ok: true, status: "OFFICIAL", schedules };
 }
+
+/** Lắng nghe thay đổi dữ liệu lịch làm việc để tự động cập nhật UI */
+export const subscribeSchedule = (listener) => dbSubscribe(listener);

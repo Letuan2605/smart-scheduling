@@ -7,6 +7,8 @@ export { SCHEDULE_TABS } from "../../../components/PageKit";
 
 export {
   employeeRoster,
+  getWeekDays,
+  getCurrentWeekLabel,
   initialDays,
   initialShiftDemands,
   initialConstraints,

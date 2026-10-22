@@ -76,7 +76,7 @@ export default function CreateLeaveModal({ employees, onClose, onSubmit }) {
             value={form.reason}
             onChange={set("reason")}
             placeholder="Nhập lý do cụ thể..."
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-[15px] text-slate-900 outline-none placeholder:text-slate-500 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-[15px] text-slate-900 outline-none placeholder:text-slate-500 focus:border-[#3F62C4] focus:ring-4 focus:ring-[#3F62C4]/20"
           />
         </Field>
 

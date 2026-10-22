@@ -1,5 +1,5 @@
 import httpClient from "./httpClient";
-import { buildAttendance, adjustRecord, recordHistory } from "../mocks/attendanceRecon";
+import { buildAttendance, adjustRecord, recordHistory } from "../mocks/attendanceMock";
 import { subscribe as dbSubscribe } from "../mocks/db";
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
@@ -9,7 +9,7 @@ const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
 
 export const subscribeAttendance = (listener) => dbSubscribe(listener);
 
-// ---------- Staff (US23) - giữ nguyên như cũ ----------
+// ---------- Staff (US20 - Check-in/out) - giữ nguyên như cũ ----------
 export const checkIn = (data) => httpClient.post("/attendance/check-in", data).then((r) => r.data);
 export const checkOut = (data) => httpClient.post("/attendance/check-out", data).then((r) => r.data);
 export const getAttendance = (params) => httpClient.get("/attendance", { params }).then((r) => r.data);

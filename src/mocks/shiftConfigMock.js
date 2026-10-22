@@ -1,5 +1,5 @@
 // Giả lập backend /shift-config qua src/mocks/db.js
-import { getShiftConfig, saveShiftConfig } from "./db";
+import { getShiftConfig, saveShiftConfig } from "./db.js";
 
 export function getSavedShiftConfig() {
   return getShiftConfig();

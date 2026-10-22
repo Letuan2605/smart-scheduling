@@ -1,6 +1,6 @@
 import httpClient from "./httpClient";
-import { listShifts, resolvePeriod } from "../mocks/workHours";
-import { computePayroll, computeTotals, computeEmployeeDetail } from "../mocks/payroll";
+import { listShifts, resolvePeriod } from "../mocks/workHoursMock";
+import { computePayroll, computeTotals, computeEmployeeDetail } from "../mocks/payrollMock";
 import {
   lockPayrollPeriod as dbLockPayrollPeriod,
   unlockPayrollPeriod as dbUnlockPayrollPeriod,
@@ -10,7 +10,7 @@ import {
 } from "../mocks/db";
 
 // Đơn giá lương giờ: giữ nguyên tên hàm cũ, logic lưu nằm ở mocks/payroll.js (dùng chung với Dashboard/Báo cáo)
-export { getSavedWageRates, saveWageRates } from "../mocks/payroll";
+export { getSavedWageRates, saveWageRates, computeTotals, PAYROLL_COLUMNS } from "../mocks/payrollMock";
 export { getPayrollLocks, isPeriodLocked };
 
 export const subscribePayroll = (listener) => dbSubscribe(listener);

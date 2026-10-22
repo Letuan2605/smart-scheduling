@@ -32,18 +32,38 @@ export function Person({ name, sub }) {
   );
 }
 
-// ---------- huy hiệu trạng thái: nền màu nhạt + chấm màu, cùng độ rộng ----------
-export function StatusPill({ hex = "#94a3b8", children }) {
+// ---------- huy hiệu trạng thái: MỘT cỡ duy nhất cho mọi trang ----------
+// Quy chuẩn: rounded-full px-2.5 py-0.5 text-[12px] font-medium, có chấm tròn h-1.5 w-1.5
+// Màu: thành công emerald, cảnh báo amber, lỗi rose, trung tính/chưa diễn ra slate
+const TONES = {
+  success: { bg: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
+  warning: { bg: "bg-amber-50 text-amber-700", dot: "bg-amber-500" },
+  error: { bg: "bg-rose-50 text-rose-700", dot: "bg-rose-500" },
+  neutral: { bg: "bg-slate-100 text-slate-700", dot: "bg-slate-400" },
+};
+
+export function StatusPill({ hex = "#94a3b8", tone, children, className = "" }) {
+  const toneCfg = tone ? TONES[tone] || TONES.neutral : null;
+  const styleObj = !tone && hex ? { backgroundColor: `${hex}1a`, color: "#1e293b" } : undefined;
+  const dotColor = !tone && hex ? { backgroundColor: hex } : undefined;
+
   return (
     <span
-      className="inline-flex w-36 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-medium text-slate-800"
-      style={{ backgroundColor: `${hex}1f` }}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-medium ${
+        toneCfg ? toneCfg.bg : ""
+      } ${className}`}
+      style={styleObj}
     >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: hex }} />
+      <span
+        className={`h-1.5 w-1.5 shrink-0 rounded-full ${toneCfg ? toneCfg.dot : ""}`}
+        style={dotColor}
+      />
       {children}
     </span>
   );
 }
+
+export const StatusBadge = StatusPill;
 
 // ---------- nút "⋮" + menu thao tác ----------
 // items: [{ label, onClick, disabled?, danger? }]

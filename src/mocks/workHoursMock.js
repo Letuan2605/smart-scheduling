@@ -22,7 +22,7 @@ import {
   listShifts,
 } from "./db.js";
 
-// US13 / US21 / US24 - Đồng bộ 100% dữ liệu qua db.js (Single Source of Truth)
+// US12 (Tổng hợp giờ làm) / US21 (Đối soát chấm công) / US24 (Dashboard) - Đồng bộ 100% dữ liệu qua db.js (SSOT)
 export const mockEmployees = liveEmployeeRoster;
 export const mockRoleTags = ["Shift_Leader", "Barista", "Cashier", "Waiter"];
 

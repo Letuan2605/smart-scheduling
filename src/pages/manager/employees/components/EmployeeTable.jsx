@@ -1,20 +1,8 @@
-import { RowActions } from "../../../../components/TableKit";
+import { RowActions, StatusPill } from "../../../../components/TableKit";
 import { initialsOf } from "../../../../utils/format";
 import { fmtBirth, STATUS_HEX } from "../employeeData";
 
-function Pill({ hex, children }) {
-  return (
-    <span
-      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-medium text-slate-800"
-      style={{ backgroundColor: `${hex}1f` }}
-    >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: hex }} />
-      {children}
-    </span>
-  );
-}
-
-const th = "px-4 py-3 text-left font-medium text-slate-600";
+const th = "px-4 py-3.5 text-left text-[13px] font-semibold text-slate-600 bg-slate-50 border-b border-slate-200";
 
 /**
  * Bảng hiển thị danh sách nhân viên
@@ -25,27 +13,27 @@ export default function EmployeeTable({
   menuItems,
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto rounded-xl border border-slate-200">
       <table className="w-full min-w-[860px] text-[14px]">
         <thead>
-          <tr className="bg-slate-50">
-            <th className={`${th} rounded-l-lg`}>Nhân viên</th>
+          <tr className="bg-slate-50 border-b border-slate-200">
+            <th className={th}>Nhân viên</th>
             <th className={th}>Vai trò</th>
             <th className={th}>Loại hợp đồng</th>
             <th className={th}>Ngày sinh</th>
             <th className={th}>Tài khoản</th>
             <th className={th}>Trạng thái</th>
-            <th className={`${th} rounded-r-lg`} />
+            <th className={`${th} text-right`} />
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-slate-100 text-[14px] text-slate-800">
           {pageRows.map((emp) => {
             const locked = emp.account?.status === "locked";
             return (
               <tr
                 key={emp.id}
                 onClick={() => onRowClick(emp)}
-                className="cursor-pointer border-b border-slate-100 text-slate-900 transition-colors last:border-0 hover:bg-slate-50"
+                className="cursor-pointer transition-colors hover:bg-slate-50/80"
               >
                 <td className="px-4 py-3.5">
                   <span className="flex items-center gap-3">
@@ -66,7 +54,7 @@ export default function EmployeeTable({
                 <td className="px-4 py-3.5">
                   {emp.account ? (
                     <>
-                      <Pill hex={locked ? "#f43f5e" : "#10b981"}>{locked ? "Đã khóa" : "Đã cấp"}</Pill>
+                      <StatusPill hex={locked ? "#f43f5e" : "#10b981"}>{locked ? "Đã khóa" : "Đã cấp"}</StatusPill>
                       <span className="mt-1 block text-[12px] text-slate-500">{emp.account.email}</span>
                     </>
                   ) : (
@@ -74,7 +62,7 @@ export default function EmployeeTable({
                   )}
                 </td>
                 <td className="px-4 py-3.5">
-                  <Pill hex={STATUS_HEX[emp.status]}>{emp.status}</Pill>
+                  <StatusPill hex={STATUS_HEX[emp.status]}>{emp.status}</StatusPill>
                 </td>
                 <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                   <RowActions label={`Thao tác với ${emp.name}`} items={menuItems(emp)} />

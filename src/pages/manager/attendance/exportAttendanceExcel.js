@@ -2,15 +2,26 @@ import * as XLSX from "xlsx";
 import { STATUS_VI, pad, fmtDate } from "./attendanceData";
 
 /**
- * Xuất file Excel Đối soát chấm công (US28)
+ * Xuất file Excel Đối soát chấm công (US25)
  */
 export function exportAttendanceExcel({ data, rows, search, status, user }) {
   if (!data || rows.length === 0) return;
 
+  const statusLabel =
+    status === "all"
+      ? "Tất cả"
+      : status === "late_early"
+      ? "Đi trễ / Về sớm"
+      : status === "absent_missing"
+      ? "Vắng / Thiếu giờ ra (cần xử lý)"
+      : status === "incomplete"
+      ? "Chưa hoàn tất"
+      : STATUS_VI[status] ?? status;
+
   const meta = [
     ["Smart Scheduling - Báo cáo Đối soát chấm công"],
     [`Kỳ báo cáo: ${data.periodLabel}`],
-    [`Bộ lọc: Nhân viên - ${search.trim() || "Tất cả"}; Trạng thái - ${status === "all" ? "Tất cả" : STATUS_VI[status] ?? status}`],
+    [`Bộ lọc: Nhân viên - ${search.trim() || "Tất cả"}; Trạng thái - ${statusLabel}`],
     [`Ngày xuất: ${fmtDate(new Date())}`],
     [`Người xuất: ${user?.name ?? ""}`],
     [],

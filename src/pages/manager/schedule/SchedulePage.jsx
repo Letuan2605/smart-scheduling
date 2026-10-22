@@ -25,7 +25,7 @@ import ConfirmScheduleModal from "./components/ConfirmScheduleModal";
 import { useScheduleManagement } from "./hooks/useScheduleManagement.js";
 
 /**
- * US12 - Xếp lịch tự động (Manager)
+ * US09 - Xếp lịch tự động (Manager) & US10 - Xem, sửa, công bố lịch
  */
 export default function SchedulePage() {
   const navigate = useNavigate();
@@ -67,7 +67,7 @@ export default function SchedulePage() {
   return (
     <PageCard
       title="Tạo lịch tự động"
-      subtitle="Cấu hình nhu cầu nhân sự và các ràng buộc để hệ thống sử dụng OR-Tools tạo lịch làm việc tự động."
+      subtitle="Cấu hình nhu cầu nhân sự và các ràng buộc để hệ thống sử dụng OR-Tools tạo lịch làm việc tự động (bản mô phỏng)."
       tabs={SCHEDULE_TABS}
       actions={
         <div className="flex flex-wrap items-center gap-2.5">
@@ -122,7 +122,7 @@ export default function SchedulePage() {
             <span>{isConfirmedState ? "Đã xác nhận" : "Xác nhận lịch"}</span>
           </button>
 
-          {/* Tạo lịch bằng OR-Tools */}
+          {/* Tạo lịch bằng OR-Tools (mô phỏng) */}
           <button
             type="button"
             onClick={() => {
@@ -205,7 +205,7 @@ export default function SchedulePage() {
         onSave={handleSaveEditShift}
       />
 
-      {/* Modal Tạo lịch OR-Tools */}
+      {/* Modal Xếp ca tự động (mô phỏng) - sau này thay bằng Python OR-Tools (US09) */}
       <AutoGenerateModal
         open={activeModal === "createSchedule"}
         isGenerating={isGenerating}

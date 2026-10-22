@@ -1,18 +1,51 @@
 import { useState, useEffect, useMemo } from "react";
 import { getEmployeeOptions } from "../../../../services/workHoursService";
 import { getAttendanceRecords, subscribeAttendance } from "../../../../services/attendanceService";
-import { todayISO, fmtDate, pad } from "../attendanceData";
+import { todayISO, fmtDate, pad, matchStatusFilter } from "../attendanceData";
+import { getNow } from "../../../../mocks/dateUtils";
 
 /**
- * Hook quản lý trạng thái, dữ liệu và bộ lọc của trang Đối soát chấm công (US24)
+ * Hook quản lý trạng thái, dữ liệu và bộ lọc của trang Đối soát chấm công (US21)
  */
 export function useAttendanceData() {
-  const [currentTime, setCurrentTime] = useState(new Date());
+  const [currentTime, setCurrentTime] = useState(() => getNow());
 
-  const [period, setPeriod] = useState("week");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  const [period, setPeriodState] = useState(() => {
+    try {
+      return sessionStorage.getItem("SMART_SCHEDULING_HR_PERIOD") || "week";
+    } catch {
+      return "week";
+    }
+  });
+  const [fromDate, setFromDateState] = useState(() => {
+    try {
+      return sessionStorage.getItem("SMART_SCHEDULING_HR_FROM") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [toDate, setToDateState] = useState(() => {
+    try {
+      return sessionStorage.getItem("SMART_SCHEDULING_HR_TO") || "";
+    } catch {
+      return "";
+    }
+  });
+
+  const setPeriod = (p) => {
+    setPeriodState(p);
+    try { sessionStorage.setItem("SMART_SCHEDULING_HR_PERIOD", p); } catch { /* Bỏ qua lỗi bộ nhớ trình duyệt */ }
+  };
+  const setFromDate = (f) => {
+    setFromDateState(f);
+    try { sessionStorage.setItem("SMART_SCHEDULING_HR_FROM", f); } catch { /* Bỏ qua lỗi bộ nhớ trình duyệt */ }
+  };
+  const setToDate = (t) => {
+    setToDateState(t);
+    try { sessionStorage.setItem("SMART_SCHEDULING_HR_TO", t); } catch { /* Bỏ qua lỗi bộ nhớ trình duyệt */ }
+  };
   const [status, setStatus] = useState("all");
+  const [roleTag, setRoleTag] = useState("all");
   const [search, setSearch] = useState("");
   const [view, setView] = useState("list"); // "list" | "grid"
 
@@ -24,7 +57,7 @@ export function useAttendanceData() {
 
   // Cập nhật đồng hồ mỗi phút
   useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 60000);
+    const timer = setInterval(() => setCurrentTime(getNow()), 60000);
     return () => clearInterval(timer);
   }, []);
 
@@ -37,12 +70,13 @@ export function useAttendanceData() {
     return `${pad(start.getDate())}/${pad(start.getMonth() + 1)} – ${fmtDate(end)}`;
   }, [currentTime]);
 
-  const canClear = period !== "week" || fromDate !== "" || toDate !== "" || status !== "all" || search !== "";
+  const canClear = period !== "week" || fromDate !== "" || toDate !== "" || status !== "all" || roleTag !== "all" || search !== "";
   const resetFilters = () => {
     setPeriod("week");
     setFromDate("");
     setToDate("");
     setStatus("all");
+    setRoleTag("all");
     setSearch("");
   };
 
@@ -98,8 +132,14 @@ export function useAttendanceData() {
   const matchSearch = (name, id) => !keyword || `${name} ${id}`.toLowerCase().includes(keyword);
 
   const rows = useMemo(
-    () => allRows.filter((r) => (status === "all" || r.status === status) && matchSearch(r.employeeName, r.employeeId)),
-    [allRows, status, keyword] // eslint-disable-line react-hooks/exhaustive-deps
+    () =>
+      allRows.filter(
+        (r) =>
+          matchStatusFilter(r.status, status) &&
+          (roleTag === "all" || r.roleTag === roleTag) &&
+          matchSearch(r.employeeName, r.employeeId)
+      ),
+    [allRows, status, roleTag, keyword] // eslint-disable-line react-hooks/exhaustive-deps
   );
   const gridEmployees = employees.filter((e) => matchSearch(e.name, e.id));
   const navEmployees = employees.filter((e) => allRows.some((r) => r.employeeId === e.id));
@@ -116,6 +156,8 @@ export function useAttendanceData() {
     setToDate,
     status,
     setStatus,
+    roleTag,
+    setRoleTag,
     search,
     setSearch,
     view,

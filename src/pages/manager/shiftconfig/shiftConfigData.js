@@ -1,6 +1,6 @@
 // Dữ liệu mẫu, nhãn hiển thị và quy tắc kiểm tra cho trang "Ca & ràng buộc".
 //
-// Vì sao không sợ tiếng Việt: thuật toán xếp lịch (OR-Tools) chỉ nhận MÃ và SỐ, không đọc chữ hiển thị.
+// Vì sao không sợ tiếng Việt: thuật toán xếp lịch (sau này thay bằng Python OR-Tools - US09) chỉ nhận MÃ và SỐ, không đọc chữ hiển thị.
 //   - mỗi ca có `code` cố định (morning, afternoon...) và giờ dạng "HH:MM"
 //   - trạng thái lưu bằng key ("active" | "paused"), chữ tiếng Việt chỉ nằm trong SHIFT_STATUS để hiển thị
 //   - mỗi ràng buộc có `id` cố định (rest_between_shifts...) và giá trị là số

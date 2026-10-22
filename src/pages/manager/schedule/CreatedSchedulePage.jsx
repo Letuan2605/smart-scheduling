@@ -16,7 +16,6 @@ import { inputClass } from "../../../components/FilterBar";
 import {
   employeeRoster,
   isScheduleConfirmed,
-  WEEK_LABEL,
 } from "./scheduleShared";
 import CreatedScheduleGridView from "./components/CreatedScheduleGridView";
 import CreatedScheduleListView from "./components/CreatedScheduleListView";
@@ -44,6 +43,7 @@ export default function CreatedSchedulePage() {
 
   const {
     days,
+    weekLabel,
     schedules,
     period,
     setPeriod,
@@ -103,7 +103,7 @@ export default function CreatedSchedulePage() {
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             <PeriodControl label="Khoảng ngày" options={PERIOD_OPTIONS} value={period} onChange={setPeriod}>
-              <span className="whitespace-nowrap tabular-nums">{WEEK_LABEL}</span>
+              <span className="whitespace-nowrap tabular-nums">{weekLabel}</span>
             </PeriodControl>
             <Button onClick={() => navigate("/manager/schedule")}>
               <Cpu size={16} />
@@ -194,7 +194,7 @@ export default function CreatedSchedulePage() {
         )}
 
         <p className="mb-2 text-[13px] text-slate-500">
-          <span className="font-medium text-slate-800">{WEEK_LABEL}</span>
+          <span className="font-medium text-slate-800">{weekLabel}</span>
           <span className="ml-2 hidden lg:inline">
             • {view === "grid" ? "Bấm vào ô để điều chỉnh phân công ca • " : "Bấm vào dòng để xem chi tiết ca • "}Lịch làm việc chính thức đã được kích hoạt
           </span>

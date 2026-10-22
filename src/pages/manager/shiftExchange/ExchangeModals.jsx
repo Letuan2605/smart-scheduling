@@ -79,7 +79,7 @@ export function ExchangeDetailModal({ req, onClose, onApprove, onReject }) {
                 <button type="button" onClick={() => onReject(req)} className="h-10 rounded-lg border border-rose-200 bg-white px-4 text-[14px] font-medium text-rose-600 hover:bg-rose-50">
                   Từ chối
                 </button>
-                <button type="button" onClick={() => onApprove(req.id)} className="h-10 rounded-lg bg-blue-600 px-4 text-[14px] font-medium text-white hover:bg-blue-700">
+                <button type="button" onClick={() => onApprove(req.id)} className="h-10 rounded-lg bg-[#3F62C4] px-4 text-[14px] font-medium text-white hover:bg-[#3452A8]">
                   Phê duyệt & cập nhật lịch
                 </button>
               </>

@@ -24,7 +24,7 @@ export default function RejectLeaveModal({ item, onClose, onConfirm }) {
             setError("");
           }}
           placeholder="Ví dụ: Không thể bố trí người thay kịp ca này."
-          className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-[15px] text-slate-900 outline-none placeholder:text-slate-500 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+          className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-[15px] text-slate-900 outline-none placeholder:text-slate-500 focus:border-[#3F62C4] focus:ring-4 focus:ring-[#3F62C4]/20"
         />
         {error && <p role="alert" className="text-[14px] font-medium text-rose-700">{error}</p>}
         <div className="flex justify-end gap-3">

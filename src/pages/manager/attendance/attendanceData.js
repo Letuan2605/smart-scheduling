@@ -1,4 +1,10 @@
-// Hằng số và cấu hình dùng chung cho module Chấm công (US24 / US25)
+/**
+ * Tầng: Cấu hình / Tiện ích giao diện - Module Chấm công
+ * Chức năng: Hằng số trạng thái, nhãn tiếng Việt, màu sắc, hàm xử lý thời gian
+ * Liên quan: US21 (Đối soát chấm công), US22 (Điều chỉnh chấm công)
+ */
+
+import { getNow } from "../../../mocks/dateUtils";
 
 export const STATUS_META = {
   "On-Time": { badge: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500", tint: "bg-emerald-50 text-emerald-600", num: "text-emerald-600", ring: "ring-emerald-300", icon: "clipboardCheck" },
@@ -6,6 +12,9 @@ export const STATUS_META = {
   "Early-Departure": { badge: "bg-sky-50 text-sky-700", dot: "bg-sky-500", tint: "bg-sky-50 text-sky-600", num: "text-sky-600", ring: "ring-sky-300", icon: "calendar" },
   Absent: { badge: "bg-rose-50 text-rose-700", dot: "bg-rose-500", tint: "bg-rose-50 text-rose-600", num: "text-rose-600", ring: "ring-rose-300", icon: "fileText" },
   "Missing-Checkout": { badge: "bg-violet-50 text-violet-700", dot: "bg-violet-500", tint: "bg-violet-50 text-violet-600", num: "text-violet-600", ring: "ring-violet-300", icon: "userPlus" },
+  "On-Leave": { badge: "bg-purple-50 text-purple-700", dot: "bg-purple-500", tint: "bg-purple-50 text-purple-600", num: "text-purple-600", ring: "ring-purple-300", icon: "calendar" },
+  "In-Progress": { badge: "bg-[#EEF2FB] text-[#314FA4]", dot: "bg-[#3F62C4]", tint: "bg-[#EEF2FB] text-[#314FA4]", num: "text-[#3F62C4]", ring: "ring-[#4A6FD0]", icon: "clock" },
+  Upcoming: { badge: "bg-slate-100 text-slate-700", dot: "bg-slate-400", tint: "bg-slate-100 text-slate-600", num: "text-slate-600", ring: "ring-slate-300", icon: "calendar" },
 };
 
 export const STATUS_LIST = Object.keys(STATUS_META);
@@ -16,6 +25,9 @@ export const STATUS_VI = {
   "Early-Departure": "Về sớm",
   Absent: "Vắng mặt",
   "Missing-Checkout": "Thiếu giờ ra",
+  "On-Leave": "Nghỉ phép",
+  "In-Progress": "Đang diễn ra",
+  Upcoming: "Chưa diễn ra",
 };
 
 export const STATUS_HEX = {
@@ -24,6 +36,9 @@ export const STATUS_HEX = {
   "Early-Departure": "#0ea5e9",
   Absent: "#f43f5e",
   "Missing-Checkout": "#8b5cf6",
+  "On-Leave": "#a855f7",
+  "In-Progress": "#3F62C4",
+  Upcoming: "#94a3b8",
 };
 
 export const STATUS_ICON = {
@@ -32,6 +47,9 @@ export const STATUS_ICON = {
   "Early-Departure": "calendar",
   Absent: "fileText",
   "Missing-Checkout": "userPlus",
+  "On-Leave": "calendar",
+  "In-Progress": "clock",
+  Upcoming: "calendar",
 };
 
 export const PERIOD_OPTIONS = [
@@ -61,8 +79,9 @@ export const fmtDuration = (min) =>
 
 export const pad = (n) => String(n).padStart(2, "0");
 export const fmtDate = (d) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+
 export const todayISO = () => {
-  const d = new Date();
+  const d = getNow();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
@@ -79,11 +98,35 @@ export const schedParts = (r) => String(r.scheduled ?? "").split(/\s*[-–]\s*/)
 export function dayLabel(vn) {
   const [d, m, y] = vn.split("/").map(Number);
   const date = new Date(y, m - 1, d);
-  const today = new Date();
+  const today = getNow();
   today.setHours(0, 0, 0, 0);
   const diff = Math.round((today - date) / 86400000);
   if (diff === 0) return "Hôm nay";
   if (diff === 1) return "Hôm qua";
   const names = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
   return `${names[date.getDay()]}, ${vn.slice(0, 5)}`;
+}
+
+/**
+ * Kiểm tra trạng thái bản ghi chấm công có khớp với bộ lọc trạng thái được chọn không
+ * Hỗ trợ 6 nhóm trạng thái gộp:
+ * 1. "all": Tất cả
+ * 2. "On-Time": Đúng giờ
+ * 3. "late_early": Đi trễ / Về sớm (gồm Late và Early-Departure)
+ * 4. "absent_missing": Vắng / Thiếu giờ ra (cần xử lý) (gồm Absent và Missing-Checkout)
+ * 5. "On-Leave": Nghỉ phép
+ * 6. "incomplete": Chưa hoàn tất (gồm Upcoming và In-Progress)
+ */
+export function matchStatusFilter(recordStatus, filterStatus) {
+  if (!filterStatus || filterStatus === "all") return true;
+  if (filterStatus === "late_early") {
+    return recordStatus === "Late" || recordStatus === "Early-Departure";
+  }
+  if (filterStatus === "absent_missing") {
+    return recordStatus === "Absent" || recordStatus === "Missing-Checkout";
+  }
+  if (filterStatus === "incomplete") {
+    return recordStatus === "Upcoming" || recordStatus === "In-Progress";
+  }
+  return recordStatus === filterStatus;
 }

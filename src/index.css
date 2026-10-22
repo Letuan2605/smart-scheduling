@@ -1,4 +1,13 @@
 @import "tailwindcss";
+
+@theme {
+  --color-primary: #3F62C4;
+  --color-primary-hover: #3452A8;
+  --color-primary-ring: #4A6FD0;
+  --color-primary-light: #EEF2FB;
+  --color-primary-light-text: #314FA4;
+}
+
 @layer base {
   button:not(:disabled),
   [role="button"]:not(:disabled),

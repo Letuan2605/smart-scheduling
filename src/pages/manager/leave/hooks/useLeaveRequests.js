@@ -9,13 +9,12 @@ import {
   createOpenShiftFromLeave,
   submitLeave,
   resetMockLeaveData,
-} from "../../../../services/leaveService";
-import {
   getAIReplacementCandidates,
   initialLeaveRequests,
   getSavedLeaveRequests,
-} from "../../../../mocks/leaveMockData";
-import { employeeRoster } from "../../../../mocks/scheduleMockData";
+  subscribeLeave,
+} from "../../../../services/leaveService";
+import { employeeRoster } from "../../../../services/scheduleService";
 import { DEFAULT_FILTERS, PAGE_SIZES } from "../leaveShared";
 
 const loadSaved = () => {
@@ -28,6 +27,13 @@ const loadSaved = () => {
 
 export function useLeaveRequests() {
   const [requests, setRequests] = useState(loadSaved);
+
+  useEffect(() => {
+    const unsub = subscribeLeave(() => {
+      setRequests(loadSaved());
+    });
+    return unsub;
+  }, []);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);

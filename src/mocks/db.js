@@ -1,3 +1,47 @@
+import {
+  getNow,
+  setDemoNow as baseSetDemoNow,
+  clearDemoNow as baseClearDemoNow,
+  startOfDay,
+  mondayOf,
+  addDays,
+  toISO,
+} from "./dateUtils.js";
+
+// =============================================================================
+// SEED_VERSION: Phiên bản dữ liệu mẫu (Seed Data Version - US21/US23/US24)
+// Tăng phiên bản này mỗi khi sửa cấu trúc initialData hoặc quy tắc sinh hạt giống.
+// v1: Khởi tạo DB SSOT tập trung ban đầu (1 key SMART_SCHEDULING_DB_V1).
+// v2: Bổ sung 3 loại đơn đổi ca A/B/C và tính ngày động theo getNow().
+// v3: Thêm trạng thái Upcoming & In-Progress, sửa mẫu số tỷ lệ ca hoàn thành (US21).
+// =============================================================================
+export const SEED_VERSION = 3;
+
+export function setDemoNow(isoOrDate) {
+  baseSetDemoNow(isoOrDate);
+  const now = getNow();
+  const newMondayIso = toISO(mondayOf(startOfDay(now)));
+  if (state && state.seedWeekMonday && state.seedWeekMonday !== newMondayIso) {
+    state = initDb(now);
+  } else {
+    notifyListeners();
+  }
+}
+
+export function clearDemoNow() {
+  baseClearDemoNow();
+  const now = getNow();
+  const newMondayIso = toISO(mondayOf(startOfDay(now)));
+  if (state && state.seedWeekMonday && state.seedWeekMonday !== newMondayIso) {
+    state = initDb(now);
+  } else {
+    notifyListeners();
+  }
+}
+
+export { getNow, startOfDay, mondayOf, addDays, toISO };
+import { initialLeaveRequests, initialExchangeRequests, buildInitialOpenShifts, initialShiftTemplates, buildInitialLeaveRequests, buildInitialExchangeRequests } from "./initialData.js";
+export { buildInitialLeaveRequests, buildInitialExchangeRequests };
 // =============================================================================
 // SMART SCHEDULING - SINGLE SOURCE OF TRUTH (SỔ CÁI CHUNG TOÀN HỆ THỐNG)
 // File: src/mocks/db.js
@@ -14,11 +58,11 @@
 // MỌI DỮ LIỆU TỔNG HỢP (giờ làm, bảng lương, dashboard) đều được TÍNH ĐỘNG từ dữ liệu gốc.
 // =============================================================================
 
-const DB_STORAGE_KEY = "SMART_SCHEDULING_DB_V1";
+export const DB_STORAGE_KEY = "SMART_SCHEDULING_DB_V1";
 
 // ---------- Tiện ích ngày giờ ----------
 export const pad = (n) => String(n).padStart(2, "0");
-export const toISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// toISO imported from dateUtils
 export const toVN = (iso) => {
   if (!iso || !iso.includes("-")) return iso || "";
   const [y, m, d] = iso.split("-");
@@ -35,21 +79,7 @@ export const fmtMin = (min) => {
 };
 export const hoursOf = (min) => Math.round(min / 6) / 10; // phút -> giờ, 1 chữ số lẻ
 
-export function startOfDay(d) {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
-}
-export function mondayOf(d) {
-  const x = startOfDay(d);
-  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
-  return x;
-}
-export const addDays = (d, n) => {
-  const x = new Date(d);
-  x.setDate(x.getDate() + n);
-  return x;
-};
+// Date helpers imported from dateUtils
 
 // Định nghĩa ca mặc định
 export const SHIFT_DEFS = {
@@ -158,6 +188,7 @@ const defaultEmployees = [
 
 // Cấu hình ca và ràng buộc mặc định
 const defaultShiftConfig = {
+  templates: initialShiftTemplates,
   shifts: [
     { id: "shift_1", name: "Sáng", start: "06:00", end: "12:00", multiplier: 1.0, active: true },
     { id: "shift_2", name: "Chiều", start: "12:00", end: "17:00", multiplier: 1.0, active: true },
@@ -207,53 +238,97 @@ export function generateInitialScheduleDict(employees = defaultEmployees) {
           ? `afternoon_${dayKey}`
           : `evening_${dayKey}`;
       if (sched[shiftKey]) {
-        sched[shiftKey].assigned.push(emp);
+        sched[shiftKey].assigned.push(emp.id);
       }
     });
   });
   return sched;
 }
 
-// Khởi tạo danh sách chấm công thô 6 tuần gần nhất
-function buildInitialAttendance(employees = defaultEmployees) {
-  const today = startOfDay(new Date());
-  const first = addDays(mondayOf(today), -35);
+// Khởi tạo danh sách chấm công 4 tuần (3 tuần trước + tuần hiện tại)
+export function buildInitialAttendance(employees = defaultEmployees, baseDate = getNow()) {
+  const now = new Date(baseDate);
+  const currentMonday = mondayOf(startOfDay(now));
+  const first = addDays(currentMonday, -21); // 3 tuần trước
   const list = [];
+  const empList = employees || defaultEmployees;
 
-  employees.forEach((emp, ei) => {
-    const pattern = WEEKLY_PATTERN[emp.id] ?? {};
-    for (let n = 0; n <= 41; n++) {
-      const day = addDays(first, n);
-      if (day > today) break;
-      const shiftName = pattern[(day.getDay() + 6) % 7];
-      if (!shiftName) continue;
+  // Ngày Thứ 6 & Thứ 7 của tuần hiện tại (được duyệt nghỉ phép mẫu)
+  const friCurrentIso = toISO(addDays(currentMonday, 4));
+  const satCurrentIso = toISO(addDays(currentMonday, 5));
+
+  // 4 tuần = 28 ngày (3 tuần quá khứ + 1 tuần hiện tại)
+  for (let n = 0; n < 28; n++) {
+    const day = addDays(first, n);
+    const iso = toISO(day);
+    const dayIndex = (day.getDay() + 6) % 7;
+
+    empList.forEach((emp, ei) => {
+      const pattern = WEEKLY_PATTERN[emp.id] ?? {};
+      const shiftName = pattern[dayIndex];
+      if (!shiftName) return;
+
       const def = SHIFT_DEFS[shiftName];
-      const iso = toISO(day);
-      const seed = ei * 7 + n;
+      if (!def) return;
 
-      const late = [0, 0, 2, 0, 5, 0, 12, 0][seed % 8];
-      const early = [0, 0, 0, 3, 0, 0, 0, 25][(seed + 3) % 8];
-      const extra = [0, 5, 0, 0, 10, 0, 0, 0][(seed + 5) % 8];
-      const absent = seed % 17 === 4;
-      const missing = !absent && seed % 13 === 5;
       const sMin = toMin(def.start);
       const eMin = toMin(def.end);
 
+      const shiftStart = new Date(day);
+      shiftStart.setHours(Math.floor(sMin / 60), sMin % 60, 0, 0);
+
+      const shiftEnd = new Date(day);
+      shiftEnd.setHours(Math.floor(eMin / 60), eMin % 60, 0, 0);
+
+      const seed = (ei * 7 + n * 3) % 29;
+
+      let checkInMin = null;
+      let checkOutMin = null;
+      let onLeave = false;
+
+      // Kiểm tra đơn nghỉ phép đã duyệt mẫu:
+      // NV002 nghỉ chiều Thứ 6 (LV-2026-004), NV005 nghỉ sáng Thứ 7 (LV-2026-003)
+      if (iso === friCurrentIso && emp.id === "NV002" && shiftName === "Chiều") {
+        onLeave = true;
+      } else if (iso === satCurrentIso && emp.id === "NV005" && shiftName === "Sáng") {
+        onLeave = true;
+      } else if (shiftEnd <= now) {
+        // 1. Ca đã hoàn thành trong quá khứ: có đủ đúng giờ, trễ, sớm, vắng, quên check-out
+        const absent = seed === 7;
+        const missing = !absent && seed === 13;
+        const late = absent ? 0 : [0, 0, 5, 0, 10, 0, 15, 0][seed % 8];
+        const early = absent || missing ? 0 : [0, 0, 0, 5, 0, 0, 0, 20][(seed + 3) % 8];
+        const extra = absent || missing ? 0 : [0, 10, 0, 0, 15, 0, 0, 0][(seed + 5) % 8];
+
+        checkInMin = absent ? null : sMin + late;
+        checkOutMin = absent || missing ? null : eMin - early + extra;
+      } else if (shiftStart <= now && now < shiftEnd) {
+        // 2. Ca đang diễn ra hôm nay: đã check-in, chưa check-out
+        const late = [0, 0, 5, 0, 10, 0][seed % 6];
+        checkInMin = sMin + late;
+        checkOutMin = null;
+      } else {
+        // 3. Ca chưa diễn ra trong tương lai: chưa có check-in
+        checkInMin = null;
+        checkOutMin = null;
+      }
+
       list.push({
-        id: `${emp.id}_${iso}`,
+        id: `${emp.id}_${iso}_${shiftName}`,
         employeeId: emp.id,
         iso,
         shiftName,
         sMin,
         eMin,
         def,
-        checkInMin: absent ? null : sMin + late,
-        checkOutMin: absent || missing ? null : eMin - early + extra,
+        checkInMin,
+        checkOutMin,
+        onLeave,
         adjusted: false,
         adjustmentHistory: [],
       });
-    }
-  });
+    });
+  }
 
   return list;
 }
@@ -267,7 +342,7 @@ export function subscribe(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
-
+export const dbSubscribe = subscribe; 
 export function notifyListeners() {
   listeners.forEach((fn) => {
     try {
@@ -286,39 +361,136 @@ export function notifyListeners() {
 // ==========================================
 let state = null;
 
-function loadDb() {
+
+/**
+ * Khởi tạo toàn bộ dữ liệu giả lập chuẩn hóa ban đầu theo mốc thời gian getNow().
+ * Đảm bảo 3 tuần trước và tuần hiện tại đã công bố (Official).
+ * Tuần sau chưa có lịch.
+ */
+export function initDb(baseDate = getNow()) {
+  state = null;
+  if (typeof localStorage !== "undefined") {
+    localStorage.removeItem(DB_STORAGE_KEY);
+  }
+  const currentMonday = mondayOf(startOfDay(baseDate));
+  const employees = defaultEmployees;
+  const shiftConfig = defaultShiftConfig;
+  const schedules = generateInitialScheduleDict(employees);
+  const attendance = buildInitialAttendance(employees, baseDate);
+
+  state = {
+    seedVersion: SEED_VERSION,
+    seedWeekMonday: toISO(currentMonday),
+    employees,
+    shiftConfig,
+    schedules,
+    isScheduleConfirmed: true, // Tuần hiện tại và các tuần trước đã công bố (Official)
+    attendance,
+    payrollLocks: ["2026-01", "2026-02"],
+    leaveRequests: buildInitialLeaveRequests(baseDate),
+    shiftExchanges: buildInitialExchangeRequests(baseDate),
+    openShifts: buildInitialOpenShifts(baseDate),
+  };
+  saveDb();
+  notifyListeners();
+  return state;
+}
+
+export function loadDb() {
   if (state) return state;
 
+  let needsSave = false;
   try {
     const raw = typeof localStorage !== "undefined" ? localStorage.getItem(DB_STORAGE_KEY) : null;
     if (raw) {
       state = JSON.parse(raw);
-      return state;
     }
   } catch (err) {
     console.warn("Không đọc được localStorage db, khởi tạo mới:", err);
   }
 
-  // Khởi tạo dữ liệu gốc
-  const employees = defaultEmployees;
-  const shiftConfig = defaultShiftConfig;
-  const schedules = generateInitialScheduleDict(employees);
-  const attendance = buildInitialAttendance(employees);
+  // Khởi tạo dữ liệu gốc nếu chưa có
+  if (!state) {
+    state = initDb(getNow());
+    needsSave = true;
+  }
 
-  state = {
-    employees,
-    shiftConfig,
-    schedules,
-    isScheduleConfirmed: false,
-    attendance,
-    payrollLocks: ["2026-01", "2026-02"], // Mặc định khóa kỳ lương cũ để kiểm thử
-  };
+  // VIỆC 3: Kiểm tra SEED_VERSION và độ lệch tuần để tự động nạp lại dữ liệu mẫu
+  const now = getNow();
+  const currentMondayIso = toISO(mondayOf(startOfDay(now)));
+  if (
+    state.seedVersion !== SEED_VERSION ||
+    (state.seedWeekMonday && state.seedWeekMonday !== currentMondayIso)
+  ) {
+    state = initDb(now);
+    needsSave = true;
+  }
 
-  saveDb();
+  // === MIGRATION CHO GIAI ĐOẠN 1A (MỘT NGUỒN DỮ LIỆU) ===
+  // 1. Leave Requests
+  if (!state.leaveRequests || !Array.isArray(state.leaveRequests)) {
+    let migratedLeave = null;
+    try {
+      const rawLeave = typeof localStorage !== "undefined" ? localStorage.getItem("SMART_SCHEDULING_LEAVE_DATA_V1") : null;
+      if (rawLeave) migratedLeave = JSON.parse(rawLeave);
+    } catch {
+      /* ignore */
+    }
+    state.leaveRequests = (migratedLeave && migratedLeave.length > 0) ? migratedLeave : initialLeaveRequests;
+    needsSave = true;
+  }
+
+  // 2. Shift Exchanges
+  if (!state.shiftExchanges || !Array.isArray(state.shiftExchanges)) {
+    let migratedExchanges = null;
+    try {
+      const rawExchanges = typeof localStorage !== "undefined" ? localStorage.getItem("SMART_SCHEDULING_SHIFT_EXCHANGE_DATA") : null;
+      if (rawExchanges) migratedExchanges = JSON.parse(rawExchanges);
+    } catch {
+      /* ignore */
+    }
+    state.shiftExchanges = (migratedExchanges && migratedExchanges.length > 0) ? migratedExchanges : initialExchangeRequests;
+    needsSave = true;
+  }
+
+  // 3. Open Shifts
+  if (!state.openShifts || !Array.isArray(state.openShifts)) {
+    let migratedOpenShifts = null;
+    try {
+      const rawOpenShifts = typeof localStorage !== "undefined" ? localStorage.getItem("SMART_SCHEDULING_OPEN_SHIFTS_V2") : null;
+      if (rawOpenShifts) migratedOpenShifts = JSON.parse(rawOpenShifts);
+    } catch {
+      /* ignore */
+    }
+    state.openShifts = (migratedOpenShifts && migratedOpenShifts.length > 0) ? migratedOpenShifts : buildInitialOpenShifts();
+    needsSave = true;
+  }
+
+  // 4. Shift Templates
+  if (!state.shiftConfig) {
+    state.shiftConfig = { ...defaultShiftConfig };
+    needsSave = true;
+  }
+  if (!state.shiftConfig.templates || !Array.isArray(state.shiftConfig.templates)) {
+    let migratedTemplates = null;
+    try {
+      const rawTemplates = typeof localStorage !== "undefined" ? localStorage.getItem("smart_scheduling_shift_templates") : null;
+      if (rawTemplates) migratedTemplates = JSON.parse(rawTemplates);
+    } catch {
+      /* ignore */
+    }
+    state.shiftConfig.templates = (migratedTemplates && migratedTemplates.length > 0) ? migratedTemplates : initialShiftTemplates;
+    needsSave = true;
+  }
+
+  if (needsSave) {
+    saveDb();
+  }
+
   return state;
 }
 
-function saveDb() {
+export function saveDb() {
   if (!state) return;
   try {
     if (typeof localStorage !== "undefined") {
@@ -480,6 +652,18 @@ export function isPeriodLocked(isoDate) {
   return locks.includes(monthKey) || locks.includes(isoDate);
 }
 
+export function hasShiftStarted(isoDate, startTimeStr) {
+  if (!isoDate) return false;
+  const [y, m, d] = isoDate.split("-").map(Number);
+  let h = 0;
+  let min = 0;
+  if (startTimeStr && String(startTimeStr).includes(":")) {
+    [h, min] = String(startTimeStr).split(":").map(Number);
+  }
+  const shiftStart = new Date(y, m - 1, d, h || 0, min || 0, 0, 0);
+  return getNow() >= shiftStart;
+}
+
 export function lockPayrollPeriod(monthKey) {
   const db = loadDb();
   if (!db.payrollLocks) db.payrollLocks = [];
@@ -502,40 +686,81 @@ export function unlockPayrollPeriod(monthKey) {
 }
 
 // ==========================================
-// TÍNH TOÁN DẪN XUẤT CHẤM CÔNG (ON-THE-FLY)
+// TÍNH TOÁN DẪN XUẤT CHẤM CÔNG (ON-THE-FLY) - US21
 // ==========================================
 function deriveShift(b) {
   const { graceMin, holidayMap, shiftMultipliers } = getLiveSettings();
   const inMin = b.checkInMin;
   const outMin = b.checkOutMin;
+  const onLeave = b.onLeave || false;
 
-  const absent = inMin == null;
-  const missing = !absent && outMin == null;
-  const lateMin = absent ? 0 : Math.max(0, inMin - b.sMin);
-  const earlyMin = absent || missing ? 0 : Math.max(0, b.eMin - outMin);
-  const isLate = !absent && lateMin > graceMin;
-  const isEarly = !absent && !missing && earlyMin > graceMin;
+  // Tính mốc thời gian bắt đầu và kết thúc của ca làm việc
+  const now = getNow();
+  const [y, m, d] = b.iso.split("-").map(Number);
+  const shiftStart = new Date(y, m - 1, d, Math.floor(b.sMin / 60), b.sMin % 60, 0, 0);
+  const shiftEnd = new Date(y, m - 1, d, Math.floor(b.eMin / 60), b.eMin % 60, 0, 0);
 
-  const status = absent
-    ? "Absent"
-    : missing
-    ? "Missing-Checkout"
-    : isLate
-    ? "Late"
-    : isEarly
-    ? "Early-Departure"
-    : "On-Time";
+  const isUpcoming = !onLeave && now < shiftStart;
+  const isInProgress = !onLeave && shiftStart <= now && now < shiftEnd;
+  const isPast = now >= shiftEnd;
 
-  // Absent và Missing-Checkout chưa điều chỉnh có actualMin = 0
-  const actualMin = absent || missing ? 0 : Math.max(0, outMin - inMin);
+  // VIỆC 1: Chỉ ca ĐÃ KẾT THÚC mà không có check-in mới tính là Absent
+  // Ca chưa diễn ra (Upcoming) hoặc đang diễn ra (In-Progress) tuyệt đối KHÔNG tính vắng
+  const absent = !onLeave && isPast && inMin == null;
+  const missing = !onLeave && isPast && !absent && outMin == null;
+
+  const lateMin = absent || onLeave || isUpcoming ? 0 : Math.max(0, (inMin ?? b.sMin) - b.sMin);
+  const earlyMin = absent || missing || onLeave || isUpcoming || isInProgress ? 0 : Math.max(0, b.eMin - (outMin ?? b.eMin));
+  const isLate = !absent && !onLeave && !isUpcoming && lateMin > graceMin;
+  const isEarly = !absent && !missing && !onLeave && !isUpcoming && !isInProgress && earlyMin > graceMin;
+
+  let status;
+  if (onLeave) {
+    status = "On-Leave";
+  } else if (isUpcoming) {
+    status = "Upcoming";
+  } else if (isInProgress) {
+    status = "In-Progress";
+  } else if (absent) {
+    status = "Absent";
+  } else if (missing) {
+    status = "Missing-Checkout";
+  } else if (isLate) {
+    status = "Late";
+  } else if (isEarly) {
+    status = "Early-Departure";
+  } else {
+    status = "On-Time";
+  }
+
+  // Giờ làm thực tế: Ca chưa diễn ra (Upcoming), ca vắng (Absent), nghỉ phép (On-Leave) có actualMin = 0
+  const actualMin = absent || missing || onLeave || isUpcoming
+    ? 0
+    : outMin != null && inMin != null
+    ? Math.max(0, outMin - inMin)
+    : 0;
+
   const night = b.def?.night ?? false;
-
   const isHoliday = holidayMap.has(b.iso);
   const holidayCoefficient = isHoliday ? (holidayMap.get(b.iso) ?? 1.5) : 1.0;
   const shiftMultiplier = shiftMultipliers.get(b.shiftName) ?? (night ? 1.2 : 1.0);
   const coefficient = isHoliday ? Math.max(holidayCoefficient, shiftMultiplier) : shiftMultiplier;
-
   const locked = isPeriodLocked(b.iso);
+
+  let actualText;
+  if (onLeave) {
+    actualText = "Nghỉ phép";
+  } else if (status === "Upcoming") {
+    actualText = "Chưa diễn ra";
+  } else if (status === "In-Progress") {
+    actualText = inMin != null ? `${fmtMin(inMin)} - Đang làm` : "Chờ check-in";
+  } else if (absent) {
+    actualText = "Vắng mặt";
+  } else if (missing) {
+    actualText = `${fmtMin(inMin)} - Quên check-out`;
+  } else {
+    actualText = `${fmtMin(inMin)} - ${fmtMin(outMin)}`;
+  }
 
   return {
     id: b.id,
@@ -545,7 +770,7 @@ function deriveShift(b) {
     scheduledMin: b.eMin - b.sMin,
     actualMin,
     scheduledText: `${b.def?.start || "06:00"} - ${b.def?.end || "12:00"}`,
-    actualText: absent ? "Vắng mặt" : `${fmtMin(inMin)} - ${missing ? "--:--" : fmtMin(outMin)}`,
+    actualText,
     checkInMin: inMin,
     checkOutMin: outMin,
     lateMin,
@@ -554,6 +779,9 @@ function deriveShift(b) {
     missing,
     isLate,
     isEarly,
+    isUpcoming,
+    isInProgress,
+    isCompleted: isPast,
     status,
     adjusted: !!b.adjusted,
     locked,
@@ -630,7 +858,7 @@ export function adjustAttendance(id, { checkIn, checkOut, reason, modifier } = {
 // TÍNH TOÁN KỲ XEM
 // ==========================================
 export function resolvePeriod({ period = "week", from = "", to = "" }) {
-  const today = startOfDay(new Date());
+  const today = startOfDay(getNow());
   if (period === "month") {
     const a = new Date(today.getFullYear(), today.getMonth(), 1);
     const b = new Date(today.getFullYear(), today.getMonth() + 1, 0);
@@ -710,7 +938,16 @@ export function buildWorkHoursDetail(employeeId, { period = "week", from = "", t
 // ==========================================
 // ĐỐI SOÁT CHẤM CÔNG (ATTENDANCE RECONCILIATION)
 // ==========================================
-export const STATUSES = ["On-Time", "Late", "Early-Departure", "Absent", "Missing-Checkout"];
+export const STATUSES = [
+  "On-Time",
+  "Late",
+  "Early-Departure",
+  "Absent",
+  "Missing-Checkout",
+  "On-Leave",
+  "In-Progress",
+  "Upcoming",
+];
 
 export function buildAttendance({ period = "week", from = "", to = "", employeeId = "all", roleTag = "all", status = "all" } = {}) {
   const range = resolvePeriod({ period, from, to });
@@ -723,6 +960,8 @@ export function buildAttendance({ period = "week", from = "", to = "", employeeI
     if (counts[s.status] !== undefined) counts[s.status] += 1;
   });
   counts.total = base.length;
+  // Số ca đã kết thúc: làm mẫu số cho tỷ lệ Vắng, Trễ, Đúng giờ (Requirement 2)
+  counts.completedTotal = base.filter((s) => s.isCompleted).length;
 
   const rows = base
     .filter((s) => status === "all" || s.status === status)
@@ -755,12 +994,28 @@ export function buildAttendance({ period = "week", from = "", to = "", employeeI
 // ==========================================
 // BẢNG LƯƠNG & TÍNH LƯƠNG (PAYROLL)
 // ==========================================
-const BONUS_AMOUNTS = [30000, 50000, 70000];
-function openShiftBonusOf(s) {
-  if (s.absent || s.missing) return 0;
-  let seed = 0;
-  for (const ch of s.id) seed = (seed * 31 + ch.charCodeAt(0)) % 1000003;
-  return seed % 9 === 0 ? BONUS_AMOUNTS[seed % 3] : 0;
+// K6: Đọc thưởng Open Shift thật từ bản ghi chấm công hoặc từ kho db.openShifts (bỏ hàm băm ngẫu nhiên)
+export function openShiftBonusOf(s) {
+  if (s.absent || s.missing || s.onLeave || s.status === "Upcoming" || s.status === "In-Progress") return 0;
+  if (s.openShiftBonus != null) return Number(s.openShiftBonus) || 0;
+
+  const db = loadDb();
+  const openShifts = db.openShifts || [];
+
+  const matched = openShifts.find((os) => {
+    if (os.cancelled) return false;
+    if (os.date !== s.iso) return false;
+    const matchShift =
+      (os.shiftName && (os.shiftName === s.shiftName || s.shiftName.includes(os.shiftName))) ||
+      (os.shiftCode && s.id && s.id.toLowerCase().includes(os.shiftCode.toLowerCase()));
+    if (!matchShift) return false;
+    return Array.isArray(os.claims) && os.claims.some((claim) => claim.employeeId === s.employeeId);
+  });
+
+  if (matched && matched.bonus) {
+    return Number(matched.bonus) || 0;
+  }
+  return 0;
 }
 
 function shiftPay(s, wage) {
@@ -773,26 +1028,24 @@ function shiftPay(s, wage) {
 
 export function computePayroll(shifts = getCalculatedShifts()) {
   const db = loadDb();
+  // Bảng lương chỉ tính ca đã kết thúc (US23)
+  const completedShifts = (shifts || []).filter((s) => s.isCompleted);
   return db.employees
     .map((e) => {
-      const list = (shifts || []).filter((s) => s.employeeId === e.id);
+      const list = completedShifts.filter((s) => s.employeeId === e.id);
       const wage = e.hourlyWage || 28000;
-      let actualHoursSum = 0;
-      let nightHoursSum = 0;
-      let holidayHoursSum = 0;
-      let nightHolidayHoursSum = 0;
       let basePay = 0;
       let surcharge = 0;
       let openShiftBonus = 0;
       let openShiftCount = 0;
 
+      const totalActualMin = list.reduce((a, s) => a + s.actualMin, 0);
+      const nightActualMin = list.reduce((a, s) => a + (s.isNight ? s.actualMin : 0), 0);
+      const holidayActualMin = list.reduce((a, s) => a + (s.isHoliday ? s.actualMin : 0), 0);
+      const nightHolidayActualMin = list.reduce((a, s) => a + (s.isNight && s.isHoliday ? s.actualMin : 0), 0);
+
       for (const s of list) {
         const p = shiftPay(s, wage);
-        const sHours = hoursOf(s.actualMin);
-        actualHoursSum += sHours;
-        if (s.isNight) nightHoursSum += sHours;
-        if (s.isHoliday) holidayHoursSum += sHours;
-        if (s.isNight && s.isHoliday) nightHolidayHoursSum += sHours;
         basePay += p.base;
         surcharge += p.surcharge;
         if (p.bonus > 0) {
@@ -808,10 +1061,10 @@ export function computePayroll(shifts = getCalculatedShifts()) {
         contract: e.contract,
         hourlyWage: wage,
         shiftCount: list.length,
-        actualHours: Math.round(actualHoursSum * 10) / 10,
-        nightHours: Math.round(nightHoursSum * 10) / 10,
-        holidayHours: Math.round(holidayHoursSum * 10) / 10,
-        nightHolidayHours: Math.round(nightHolidayHoursSum * 10) / 10,
+        actualHours: hoursOf(totalActualMin),
+        nightHours: hoursOf(nightActualMin),
+        holidayHours: hoursOf(holidayActualMin),
+        nightHolidayHours: hoursOf(nightHolidayActualMin),
         basePay,
         surcharge,
         openShiftBonus,
@@ -854,7 +1107,7 @@ export function computeEmployeeDetail(shiftsOrId, employeeIdMaybe) {
   if (!emp) return null;
   const wage = emp.hourlyWage || 28000;
   const list = shifts
-    .filter((s) => s.employeeId === emp.id)
+    .filter((s) => s.employeeId === emp.id && s.status !== "Upcoming" && s.status !== "In-Progress")
     .sort((a, b) => (a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0));
 
   const shiftRows = list.map((s) => {
@@ -915,7 +1168,7 @@ function assignedCount(day, shift, roleTag) {
 }
 
 function fillStats(range, roleTag, shiftName) {
-  const today = startOfDay(new Date());
+  const today = startOfDay(getNow());
   const byShift = Object.fromEntries(SHIFT_NAMES.map((n) => [n, { required: 0, filled: 0 }]));
   if (range.from && range.to) {
     const end = new Date(Math.min(startOfDay(new Date(range.to)).getTime(), today.getTime()));
@@ -935,7 +1188,7 @@ function fillStats(range, roleTag, shiftName) {
 // Ca thiếu người trong 14 ngày tới (kể cả hôm nay) - không phụ thuộc kỳ đang lọc
 function upcomingUnderstaffed(roleTag, shiftName) {
   const rows = [];
-  const today = startOfDay(new Date());
+  const today = startOfDay(getNow());
   for (let i = 0; i < 14; i++) {
     const d = addDays(today, i);
     for (const r of REQUIREMENTS) {
@@ -977,7 +1230,11 @@ export function buildDashboard({ period = "week", from = "", to = "", roleTag = 
   const range = resolvePeriod({ period, from, to });
   const shifts = listShifts({ period, from, to, roleTag, shiftName });
   const total = shifts.length;
-  const monday = mondayOf(startOfDay(new Date()));
+  const monday = mondayOf(startOfDay(getNow()));
+
+  // Ca đã kết thúc: làm mẫu số chuẩn cho tỷ lệ Vắng, Trễ, Đúng giờ (Requirement 2)
+  const completedShifts = shifts.filter((s) => s.isCompleted);
+  const completedTotal = completedShifts.length;
 
   // Chi phí lương: cùng công thức với Bảng lương
   const payrollCost = payrollTotal(shifts);
@@ -1024,6 +1281,10 @@ export function buildDashboard({ period = "week", from = "", to = "", roleTag = 
     { name: "Late", value: count("Late") },
     { name: "Early-Departure", value: count("Early-Departure") },
     { name: "Absent", value: count("Absent") },
+    { name: "Missing-Checkout", value: count("Missing-Checkout") },
+    { name: "On-Leave", value: count("On-Leave") },
+    { name: "In-Progress", value: count("In-Progress") },
+    { name: "Upcoming", value: count("Upcoming") },
   ];
 
   const fillByShift = SHIFT_NAMES.filter((n) => shiftName === "all" || n === shiftName).map((n) => ({
@@ -1057,13 +1318,14 @@ export function buildDashboard({ period = "week", from = "", to = "", roleTag = 
     empty: total === 0,
     cards: {
       totalShifts: total,
+      completedShifts: completedTotal,
       scheduledHours: sumHours("scheduled"),
       actualHours: sumHours("actual"),
       payrollCost,
       lateCount,
-      lateRate: pct(lateCount, total),
+      lateRate: pct(lateCount, completedTotal),
       absentCount,
-      absentRate: pct(absentCount, total),
+      absentRate: pct(absentCount, completedTotal),
       fillRate: pct(fillFilled, fillRequired),
       fillFilled,
       fillRequired,
@@ -1085,20 +1347,24 @@ export function buildDashboard({ period = "week", from = "", to = "", roleTag = 
       fillRate: pct(fillFilled, fillRequired),
       requiredSlots: fillRequired,
       filledSlots: fillFilled,
-      attendanceRate: pct(total - count("Absent"), total),
-      lateRate: pct(lateCount, total),
-      absentRate: pct(absentCount, total),
+      attendanceRate: pct(completedTotal - count("Absent"), completedTotal),
+      lateRate: pct(lateCount, completedTotal),
+      absentRate: pct(absentCount, completedTotal),
       scheduledHours: sumHours("scheduled"),
       actualHours: sumHours("actual"),
       totalCost: payrollCost,
     },
     attendanceCounts: {
       total,
+      completedTotal,
       onTime: count("On-Time"),
       late: count("Late"),
       early: count("Early-Departure"),
       absent: count("Absent"),
       missingCheckout: count("Missing-Checkout"),
+      onLeave: count("On-Leave"),
+      inProgress: count("In-Progress"),
+      upcoming: count("Upcoming"),
     },
     issues: {
       pendingLeave: 2,
@@ -1112,16 +1378,105 @@ export function buildDashboard({ period = "week", from = "", to = "", roleTag = 
 // ==========================================
 // THAO TÁC LỊCH LÀM VIỆC (SCHEDULE)
 // ==========================================
+
+export function resolveEmployeeInfo(item, employeesList = []) {
+  if (!item) return { id: "", name: "(không rõ)", role: "Chưa phân công", roleTag: "Staff" };
+  const empId = typeof item === "string" ? item : item?.id;
+  if (!empId) {
+    if (typeof item === "object") {
+      return {
+        id: "",
+        name: item.name || "(không rõ)",
+        role: item.role || "Chưa phân công",
+        roleTag: item.roleTag || "Staff",
+        avatar: item.avatar || "",
+        contract: item.contract || "",
+        status: item.status || "Nghỉ việc",
+        phone: item.phone || "",
+      };
+    }
+    return { id: String(item), name: "(không rõ)", role: "Chưa phân công", roleTag: "Staff" };
+  }
+
+  const found = employeesList ? employeesList.find((e) => e.id === empId) : null;
+  if (found) {
+    return { ...found };
+  }
+
+  // Nếu không tìm thấy trong employees nhưng item cũ là object có name
+  if (typeof item === "object" && item.name) {
+    return {
+      id: empId,
+      name: item.name,
+      role: item.role || "Chưa phân công",
+      roleTag: item.roleTag || "Staff",
+      avatar: item.avatar || "",
+      contract: item.contract || "",
+      status: item.status || "Nghỉ việc",
+      phone: item.phone || "",
+    };
+  }
+
+  // Id không tồn tại -> fallback tối thiểu không bao giờ crash
+  return {
+    id: String(empId),
+    name: "(không rõ)",
+    role: "Chưa phân công",
+    roleTag: "Staff",
+    avatar: "",
+    contract: "",
+    status: "Nghỉ việc",
+    phone: "",
+  };
+}
+
 export function getSavedSchedules() {
   const db = loadDb();
-  return db.schedules || generateInitialScheduleDict(db.employees);
+  const rawSched = db.schedules || generateInitialScheduleDict(db.employees);
+  const employees = db.employees || defaultEmployees;
+
+  // Resolve assigned trong mọi ca làm việc thành object nhân viên đầy đủ
+  const resolved = {};
+  Object.entries(rawSched).forEach(([shiftKey, slot]) => {
+    if (!slot) {
+      resolved[shiftKey] = slot;
+      return;
+    }
+    const assigned = Array.isArray(slot.assigned)
+      ? slot.assigned.map((item) => resolveEmployeeInfo(item, employees))
+      : [];
+    resolved[shiftKey] = {
+      ...slot,
+      assigned,
+    };
+  });
+  return resolved;
 }
 
 export function saveSchedules(schedules) {
   const db = loadDb();
-  db.schedules = schedules;
+  if (!schedules || typeof schedules !== "object") {
+    db.schedules = schedules;
+  } else {
+    const normalized = {};
+    Object.entries(schedules).forEach(([shiftKey, slot]) => {
+      if (!slot) {
+        normalized[shiftKey] = slot;
+        return;
+      }
+      const assignedIds = Array.isArray(slot.assigned)
+        ? slot.assigned.map((item) => (typeof item === "string" ? item : item?.id)).filter(Boolean)
+        : [];
+      normalized[shiftKey] = {
+        ...slot,
+        assigned: assignedIds,
+      };
+    });
+    db.schedules = normalized;
+  }
   saveDb();
   notifyListeners();
+  return getSavedSchedules();
 }
 
 export function isScheduleConfirmed() {
@@ -1132,13 +1487,27 @@ export function isScheduleConfirmed() {
 export function confirmSchedule(newSchedules) {
   const db = loadDb();
   if (newSchedules) {
-    db.schedules = newSchedules;
+    const normalized = {};
+    Object.entries(newSchedules).forEach(([shiftKey, slot]) => {
+      if (!slot) {
+        normalized[shiftKey] = slot;
+        return;
+      }
+      const assignedIds = Array.isArray(slot.assigned)
+        ? slot.assigned.map((item) => (typeof item === "string" ? item : item?.id)).filter(Boolean)
+        : [];
+      normalized[shiftKey] = {
+        ...slot,
+        assigned: assignedIds,
+      };
+    });
+    db.schedules = normalized;
   }
   const schedules = db.schedules || {};
   db.isScheduleConfirmed = true;
 
   // Đồng bộ các ca của tuần hiện tại vào db.attendance
-  const today = startOfDay(new Date());
+  const today = startOfDay(getNow());
   const monday = mondayOf(today);
   const dayKeys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const shiftDefsMap = {
@@ -1157,15 +1526,17 @@ export function confirmSchedule(newSchedules) {
       if (!shiftData || !shiftData.assigned) return;
 
       const def = shiftDefsMap[sKey];
-      shiftData.assigned.forEach((emp) => {
-        const id = `${emp.id}_${iso}`;
+      shiftData.assigned.forEach((item) => {
+        const empId = typeof item === "string" ? item : item?.id;
+        if (!empId) return;
+        const id = `${empId}_${iso}_${def.name}`;
         const existing = db.attendance.find((a) => a.id === id);
         if (!existing) {
           const sMin = toMin(def.start);
           const eMin = toMin(def.end);
           db.attendance.push({
             id,
-            employeeId: emp.id,
+            employeeId: empId,
             iso,
             shiftName: def.name,
             sMin,
@@ -1184,4 +1555,424 @@ export function confirmSchedule(newSchedules) {
   saveDb();
   notifyListeners();
   return true;
+}
+
+
+// ==========================================
+// CÁC HÀM TRUY XUẤT VÀ THAO TÁC NGHỈ PHÉP, ĐỔI CA, CA TRỰC MỞ, CA MẪU
+// ==========================================
+export function getLeaveRequests() {
+  const db = loadDb();
+  const list = db.leaveRequests || [];
+  const employees = db.employees || defaultEmployees;
+  const empMap = new Map(employees.map((e) => [e.id, e]));
+
+  return list.map((req) => {
+    const emp = empMap.get(req.employeeId);
+    const rep = req.replacementId ? empMap.get(req.replacementId) : null;
+
+    return {
+      ...req,
+      employeeName: emp ? emp.name : (req.employeeName || "(không rõ)"),
+      employeeRole: emp ? emp.role : (req.employeeRole || "Chưa phân công"),
+      roleTag: emp ? emp.roleTag : (req.roleTag || "Staff"),
+      replacementName: req.replacementId
+        ? (rep ? rep.name : (req.replacementName || "(không rõ)"))
+        : (req.replacementName || null),
+      replacementRole: req.replacementId
+        ? (rep ? rep.role : (req.replacementRole || "Chưa phân công"))
+        : (req.replacementRole || null),
+    };
+  });
+}
+
+export function saveLeaveRequests(requests) {
+  const db = loadDb();
+  if (Array.isArray(requests)) {
+    db.leaveRequests = requests.map((req) => {
+      // Khi lưu bỏ employeeName, employeeRole, roleTag, replacementName, replacementRole
+      const clean = { ...req };
+      delete clean.employeeName;
+      delete clean.employeeRole;
+      delete clean.roleTag;
+      delete clean.replacementName;
+      delete clean.replacementRole;
+      return clean;
+    });
+  } else {
+    db.leaveRequests = requests;
+  }
+  saveDb();
+  notifyListeners();
+  return getLeaveRequests();
+}
+
+export function getExchangeRequests() {
+  const db = loadDb();
+  const list = db.shiftExchanges || [];
+  const employees = db.employees || defaultEmployees;
+  const empMap = new Map(employees.map((e) => [e.id, e]));
+
+  return list.map((req) => {
+    const requester = empMap.get(req.requesterId);
+    const target = req.targetEmployeeId ? empMap.get(req.targetEmployeeId) : null;
+
+    return {
+      ...req,
+      requesterName: requester ? requester.name : (req.requesterName || "(không rõ)"),
+      requesterRole: requester ? requester.role : (req.requesterRole || "Chưa phân công"),
+      requesterRoleTag: requester ? requester.roleTag : (req.requesterRoleTag || "Staff"),
+      targetEmployeeName: req.targetEmployeeId
+        ? (target ? target.name : (req.targetEmployeeName || "(không rõ)"))
+        : null,
+      targetEmployeeRole: req.targetEmployeeId
+        ? (target ? target.role : (req.targetEmployeeRole || "Chưa phân công"))
+        : null,
+      targetEmployeeRoleTag: req.targetEmployeeId
+        ? (target ? target.roleTag : (req.targetEmployeeRoleTag || "Staff"))
+        : null,
+    };
+  });
+}
+
+export function saveExchangeRequests(requests) {
+  const db = loadDb();
+  if (Array.isArray(requests)) {
+    db.shiftExchanges = requests.map((req) => {
+      // Khi lưu bỏ requesterName, requesterRole, requesterRoleTag, targetEmployeeName, targetEmployeeRole, targetEmployeeRoleTag
+      const clean = { ...req };
+      delete clean.requesterName;
+      delete clean.requesterRole;
+      delete clean.requesterRoleTag;
+      delete clean.targetEmployeeName;
+      delete clean.targetEmployeeRole;
+      delete clean.targetEmployeeRoleTag;
+      return clean;
+    });
+  } else {
+    db.shiftExchanges = requests;
+  }
+  saveDb();
+  notifyListeners();
+  return getExchangeRequests();
+}
+
+export function getOpenShifts() {
+  const db = loadDb();
+  return db.openShifts || [];
+}
+
+export function saveOpenShifts(shifts) {
+  const db = loadDb();
+  db.openShifts = shifts;
+  saveDb();
+  notifyListeners();
+  return db.openShifts;
+}
+
+export function getShiftTemplates() {
+  const db = loadDb();
+  return db.shiftConfig?.templates || [];
+}
+
+export function saveShiftTemplates(templates) {
+  const db = loadDb();
+  if (!db.shiftConfig) db.shiftConfig = { ...defaultShiftConfig };
+  db.shiftConfig.templates = templates;
+  saveDb();
+  notifyListeners();
+  return db.shiftConfig.templates;
+}
+
+// ==========================================
+// CÁC HÀM ĐỒNG BỘ NGHIỆP VỤ VÀO SỔ CÁI CHẤM CÔNG (ATTENDANCE SYNC - K5, K7, K6)
+// ==========================================
+
+export function syncAttendanceExchange({
+  requesterId,
+  targetEmployeeId,
+  requesterShift,
+  targetShift,
+  exchangeType,
+  reqId,
+}) {
+  const db = loadDb();
+  if (!db.attendance) db.attendance = [];
+
+  const shiftDefsMap = {
+    morning: { name: "Sáng", ...SHIFT_DEFS["Sáng"] },
+    afternoon: { name: "Chiều", ...SHIFT_DEFS["Chiều"] },
+    evening: { name: "Tối", ...SHIFT_DEFS["Tối"] },
+  };
+
+  const getDef = (shiftId, shiftName) => {
+    if (shiftDefsMap[shiftId]) return shiftDefsMap[shiftId];
+    if (shiftName && SHIFT_DEFS[shiftName]) return { name: shiftName, ...SHIFT_DEFS[shiftName] };
+    return { name: "Sáng", ...SHIFT_DEFS["Sáng"] };
+  };
+
+  const iso1 = requesterShift.isoDate;
+  const def1 = getDef(requesterShift.shiftId, requesterShift.shiftName);
+  const sMin1 = toMin(def1.start);
+  const eMin1 = toMin(def1.end);
+
+  const now = getNow();
+  const shiftEnd1 = new Date(`${iso1}T${def1.end || "12:00"}`);
+  const isPast1 = shiftEnd1 <= now;
+
+  if (exchangeType === "swap" && targetShift) {
+    const iso2 = targetShift.isoDate;
+    const def2 = getDef(targetShift.shiftId, targetShift.shiftName);
+    const sMin2 = toMin(def2.start);
+    const eMin2 = toMin(def2.end);
+    const shiftEnd2 = new Date(`${iso2}T${def2.end || "12:00"}`);
+    const isPast2 = shiftEnd2 <= now;
+
+    // 1. Ca 1: Chuyển từ requesterId sang targetEmployeeId
+    const rec1Index = db.attendance.findIndex(
+      (a) =>
+        a.employeeId === requesterId &&
+        a.iso === iso1 &&
+        (a.shiftName === def1.name || (requesterShift.shiftName && a.shiftName.includes(def1.name)))
+    );
+    if (rec1Index !== -1) {
+      db.attendance[rec1Index].employeeId = targetEmployeeId;
+      db.attendance[rec1Index].id = `${targetEmployeeId}_${iso1}_${def1.name}`;
+      if (!db.attendance[rec1Index].adjustmentHistory) db.attendance[rec1Index].adjustmentHistory = [];
+      db.attendance[rec1Index].adjustmentHistory.push({
+        at: new Date().toISOString(),
+        note: `Hoán đổi ca theo đơn ${reqId}: chuyển từ ${requesterId} sang ${targetEmployeeId}`,
+      });
+    } else {
+      db.attendance.push({
+        id: `${targetEmployeeId}_${iso1}_${def1.name}`,
+        employeeId: targetEmployeeId,
+        iso: iso1,
+        shiftName: def1.name,
+        sMin: sMin1,
+        eMin: eMin1,
+        def: def1,
+        checkInMin: isPast1 ? sMin1 : null,
+        checkOutMin: isPast1 ? eMin1 : null,
+        adjusted: false,
+        adjustmentHistory: [{ at: new Date().toISOString(), note: `Nhận ca hoán đổi theo đơn ${reqId}` }],
+      });
+    }
+
+    // 2. Ca 2: Chuyển từ targetEmployeeId sang requesterId
+    const rec2Index = db.attendance.findIndex(
+      (a) =>
+        a.employeeId === targetEmployeeId &&
+        a.iso === iso2 &&
+        (a.shiftName === def2.name || (targetShift.shiftName && a.shiftName.includes(def2.name)))
+    );
+    if (rec2Index !== -1) {
+      db.attendance[rec2Index].employeeId = requesterId;
+      db.attendance[rec2Index].id = `${requesterId}_${iso2}_${def2.name}`;
+      if (!db.attendance[rec2Index].adjustmentHistory) db.attendance[rec2Index].adjustmentHistory = [];
+      db.attendance[rec2Index].adjustmentHistory.push({
+        at: new Date().toISOString(),
+        note: `Hoán đổi ca theo đơn ${reqId}: chuyển từ ${targetEmployeeId} sang ${requesterId}`,
+      });
+    } else {
+      db.attendance.push({
+        id: `${requesterId}_${iso2}_${def2.name}`,
+        employeeId: requesterId,
+        iso: iso2,
+        shiftName: def2.name,
+        sMin: sMin2,
+        eMin: eMin2,
+        def: def2,
+        checkInMin: isPast2 ? sMin2 : null,
+        checkOutMin: isPast2 ? eMin2 : null,
+        adjusted: false,
+        adjustmentHistory: [{ at: new Date().toISOString(), note: `Nhận ca hoán đổi theo đơn ${reqId}` }],
+      });
+    }
+  } else {
+    // Cover: Chuyển ca của requesterId sang targetEmployeeId
+    const rec1Index = db.attendance.findIndex(
+      (a) =>
+        a.employeeId === requesterId &&
+        a.iso === iso1 &&
+        (a.shiftName === def1.name || (requesterShift.shiftName && a.shiftName.includes(def1.name)))
+    );
+    if (rec1Index !== -1) {
+      db.attendance[rec1Index].employeeId = targetEmployeeId;
+      db.attendance[rec1Index].id = `${targetEmployeeId}_${iso1}_${def1.name}`;
+      if (!db.attendance[rec1Index].adjustmentHistory) db.attendance[rec1Index].adjustmentHistory = [];
+      db.attendance[rec1Index].adjustmentHistory.push({
+        at: new Date().toISOString(),
+        note: `Nhận làm thay theo đơn ${reqId}: chuyển từ ${requesterId} sang ${targetEmployeeId}`,
+      });
+    } else {
+      db.attendance.push({
+        id: `${targetEmployeeId}_${iso1}_${def1.name}`,
+        employeeId: targetEmployeeId,
+        iso: iso1,
+        shiftName: def1.name,
+        sMin: sMin1,
+        eMin: eMin1,
+        def: def1,
+        checkInMin: isPast1 ? sMin1 : null,
+        checkOutMin: isPast1 ? eMin1 : null,
+        adjusted: false,
+        adjustmentHistory: [{ at: new Date().toISOString(), note: `Nhận làm thay theo đơn ${reqId}` }],
+      });
+    }
+  }
+
+  saveDb();
+  notifyListeners();
+  return true;
+}
+
+export function syncAttendanceLeave({ employeeId, isoDate, shiftId, shiftName, leaveType, leaveId, isApproved }) {
+  const db = loadDb();
+  if (!db.attendance) db.attendance = [];
+
+  const shiftDefsMap = {
+    morning: { name: "Sáng", ...SHIFT_DEFS["Sáng"] },
+    afternoon: { name: "Chiều", ...SHIFT_DEFS["Chiều"] },
+    evening: { name: "Tối", ...SHIFT_DEFS["Tối"] },
+  };
+  const def = shiftDefsMap[shiftId] || { name: "Sáng", ...SHIFT_DEFS["Sáng"] };
+
+  const recIndex = db.attendance.findIndex(
+    (a) =>
+      a.employeeId === employeeId &&
+      a.iso === isoDate &&
+      (a.shiftName === def.name || (shiftName && a.shiftName.includes(def.name)))
+  );
+
+  if (isApproved) {
+    if (recIndex !== -1) {
+      db.attendance[recIndex].onLeave = true;
+      db.attendance[recIndex].leaveType = leaveType;
+      db.attendance[recIndex].leaveId = leaveId;
+      db.attendance[recIndex].checkInMin = null;
+      db.attendance[recIndex].checkOutMin = null;
+      if (!db.attendance[recIndex].adjustmentHistory) db.attendance[recIndex].adjustmentHistory = [];
+      db.attendance[recIndex].adjustmentHistory.push({
+        at: new Date().toISOString(),
+        note: `Nghỉ phép theo đơn ${leaveId}`,
+      });
+    } else {
+      db.attendance.push({
+        id: `${employeeId}_${isoDate}_${def.name}`,
+        employeeId,
+        iso: isoDate,
+        shiftName: def.name,
+        sMin: toMin(def.start),
+        eMin: toMin(def.end),
+        def,
+        checkInMin: null,
+        checkOutMin: null,
+        onLeave: true,
+        leaveType,
+        leaveId,
+        adjusted: false,
+        adjustmentHistory: [{ at: new Date().toISOString(), note: `Nghỉ phép theo đơn ${leaveId}` }],
+      });
+    }
+  } else {
+    if (recIndex !== -1) {
+      db.attendance[recIndex].onLeave = false;
+      delete db.attendance[recIndex].leaveType;
+      delete db.attendance[recIndex].leaveId;
+    }
+  }
+
+  saveDb();
+  notifyListeners();
+  return true;
+}
+
+export function syncAttendanceOpenShiftClaim({ openShift, employee }) {
+  const db = loadDb();
+  if (!db.attendance) db.attendance = [];
+
+  const shiftDefsMap = {
+    morning: { name: "Sáng", ...SHIFT_DEFS["Sáng"] },
+    afternoon: { name: "Chiều", ...SHIFT_DEFS["Chiều"] },
+    evening: { name: "Tối", ...SHIFT_DEFS["Tối"] },
+  };
+  const def =
+    shiftDefsMap[openShift.shiftCode] || {
+      name: openShift.shiftName || "Sáng",
+      ...SHIFT_DEFS[openShift.shiftName || "Sáng"],
+    };
+  const sMin = toMin(openShift.startTime || def.start);
+  const eMin = toMin(openShift.endTime || def.end);
+
+  const existingIndex = db.attendance.findIndex(
+    (a) => a.employeeId === employee.employeeId && a.iso === openShift.date && a.shiftName === def.name
+  );
+
+  if (existingIndex !== -1) {
+    db.attendance[existingIndex].openShiftBonus = Number(openShift.bonus) || 0;
+    db.attendance[existingIndex].openShiftId = openShift.id;
+    if (!db.attendance[existingIndex].adjustmentHistory) db.attendance[existingIndex].adjustmentHistory = [];
+    db.attendance[existingIndex].adjustmentHistory.push({
+      at: new Date().toISOString(),
+      note: `Nhận Ca trực mở ${openShift.id} (thưởng +${openShift.bonus}đ)`,
+    });
+  } else {
+    db.attendance.push({
+      id: `${employee.employeeId}_${openShift.date}_${def.name}`,
+      employeeId: employee.employeeId,
+      iso: openShift.date,
+      shiftName: def.name,
+      sMin,
+      eMin,
+      def,
+      checkInMin: sMin,
+      checkOutMin: eMin,
+      openShiftBonus: Number(openShift.bonus) || 0,
+      openShiftId: openShift.id,
+      adjusted: false,
+      adjustmentHistory: [
+        {
+          at: new Date().toISOString(),
+          note: `Nhận Ca trực mở ${openShift.id} (thưởng +${openShift.bonus}đ)`,
+        },
+      ],
+    });
+  }
+
+  // Đồng bộ cả vào db.schedules nếu có
+  if (db.schedules) {
+    const day = new Date(openShift.date);
+    const dayIndex = (day.getDay() + 6) % 7;
+    const dayKeys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+    const dayKey = dayKeys[dayIndex];
+    if (dayKey && openShift.shiftCode) {
+      const shiftKey = `${openShift.shiftCode}_${dayKey}`;
+      if (db.schedules[shiftKey]) {
+        const assigned = db.schedules[shiftKey].assigned || [];
+        if (!assigned.includes(employee.employeeId)) {
+          db.schedules[shiftKey].assigned = [...assigned, employee.employeeId];
+        }
+      }
+    }
+  }
+
+  saveDb();
+  notifyListeners();
+  return true;
+}
+
+
+
+export function resetDemoData({ clearClock = true } = {}) {
+  if (clearClock) clearDemoNow();
+  if (typeof localStorage !== "undefined") {
+    localStorage.removeItem(DB_STORAGE_KEY);
+    localStorage.removeItem("SMART_SCHEDULING_LEAVE_DATA_V1");
+    localStorage.removeItem("SMART_SCHEDULING_SHIFT_EXCHANGE_DATA");
+    localStorage.removeItem("SMART_SCHEDULING_OPEN_SHIFTS_V2");
+    localStorage.removeItem("smart_scheduling_shift_templates");
+    if (clearClock) localStorage.removeItem("smart_scheduling_demo_now");
+  }
+  return initDb(getNow());
 }

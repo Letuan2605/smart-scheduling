@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { getPayrollSummary, subscribePayroll } from "../../../../services/payrollService";
-import { computeTotals } from "../../../../mocks/payroll";
+import { getPayrollSummary, subscribePayroll, computeTotals } from "../../../../services/payrollService";
 import { currentMonth, monthRange } from "../payrollData";
 
 /**

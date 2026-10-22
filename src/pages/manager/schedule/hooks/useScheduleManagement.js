@@ -2,6 +2,7 @@ import { Users, Building, Calendar, Check } from "lucide-react";
 import { createElement, useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { getShiftConfig } from "../../../../services/shiftConfigService";
+import { subscribeSchedule } from "../../../../services/scheduleService";
 import {
   employeeRoster,
   initialDays,
@@ -17,7 +18,7 @@ import {
 } from "../scheduleShared";
 
 /**
- * Hook quản lý trạng thái, thuật toán OR-Tools và tương tác lịch làm việc (US12)
+ * Hook quản lý trạng thái, thuật toán xếp ca tự động (mô phỏng, sau này thay bằng Python OR-Tools US09) và tương tác lịch làm việc (US09, US10)
  */
 export function useScheduleManagement() {
   const navigate = useNavigate();
@@ -29,6 +30,14 @@ export function useScheduleManagement() {
   const [schedules, setSchedules] = useState(getSavedSchedules);
   const [selectedShiftKey, setSelectedShiftKey] = useState("morning_T3");
   const [isConfirmedState, setIsConfirmedState] = useState(isScheduleConfirmed);
+
+  useEffect(() => {
+    const unsub = subscribeSchedule(() => {
+      setSchedules(getSavedSchedules());
+      setIsConfirmedState(isScheduleConfirmed());
+    });
+    return unsub;
+  }, []);
 
   const [editEmployeesList, setEditEmployeesList] = useState([]);
   const [showAddEmployeeDropdown, setShowAddEmployeeDropdown] = useState(false);

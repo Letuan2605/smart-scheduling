@@ -8,14 +8,14 @@ export const PERIOD_OPTIONS = [
 ];
 
 export const inputClass =
-  "h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-[13px] text-[#475466] focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100";
+  "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] text-slate-800 focus:border-[#3F62C4] focus:outline-none focus:ring-2 focus:ring-[#3F62C4]/15";
 
 // Tiêu đề trang: thẻ trắng sạch, vạch xanh mảnh bên trái, tiêu đề vừa phải (semibold).
 // pr-20 chừa chỗ bên phải cho chuông thông báo.
 export function PageHeader({ title, subtitle }) {
   return (
     <header className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-6 py-5 pr-20 shadow-sm">
-      <span className="h-10 w-1 shrink-0 rounded-full bg-[#1459db]" />
+      <span className="h-10 w-1 shrink-0 rounded-full bg-[#3F62C4]" />
       <div className="min-w-0">
         <h1 className="text-[28px] font-semibold leading-tight text-[#0B1D3F]">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
@@ -65,7 +65,7 @@ export default function FilterBar({
               type="button"
               onClick={onExport}
               disabled={exportDisabled}
-              className="h-11 flex-1 rounded-lg bg-[#1459db] px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+              className="h-11 flex-1 rounded-lg bg-[#3F62C4] px-5 text-sm font-semibold text-white hover:bg-[#3452A8] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
             >
               {exporting ? "Đang tạo file…" : "Xuất Excel"}
             </button>

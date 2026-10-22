@@ -5,16 +5,15 @@ import {
   createOpenShift,
   getOpenShifts,
   updateOpenShift,
-} from "../../../../services/openShiftService";
-import { getShiftConfig } from "../../../../services/shiftConfigService";
-import { fromPayload } from "../../shiftconfig/shiftConfigData";
-import {
+  subscribeOpenShift,
   getCancelRule,
   getEditRule,
   statusOf,
   weekdayOf,
   fmtDate,
-} from "../../../../utils/openShiftRules";
+} from "../../../../services/openShiftService";
+import { getShiftConfig } from "../../../../services/shiftConfigService";
+import { fromPayload } from "../../shiftconfig/shiftConfigData";
 import { PAGE_SIZES, compareShifts } from "../openShiftData";
 
 const DEFAULT_FILTERS = { status: "all", q: "", role: "all" };
@@ -47,6 +46,13 @@ export function useOpenShifts() {
       .finally(() => setLoading(false));
     if (fromSchedule) navigate(location.pathname, { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const unsub = subscribeOpenShift(() => {
+      getOpenShifts().then((list) => setShifts(list)).catch(() => {});
+    });
+    return unsub;
   }, []);
 
   useEffect(() => {

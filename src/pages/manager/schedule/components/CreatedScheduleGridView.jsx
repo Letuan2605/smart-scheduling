@@ -1,4 +1,5 @@
 // Bảng ma trận lịch làm việc theo nhân viên x 7 ngày tuần (Grid View)
+import { DayHeaderCell, ScheduleShiftCard, EmptyShiftCell } from "../../../../components/ScheduleCell";
 
 export default function CreatedScheduleGridView({
   days,
@@ -50,17 +51,12 @@ export default function CreatedScheduleGridView({
                 {days.map((d) => {
                   const isWeekend = d.id === "T7" || d.id === "CN";
                   return (
-                    <th
+                    <DayHeaderCell
                       key={d.id}
-                      className="sticky top-0 z-20 border-b border-slate-200 bg-white px-1 py-2 text-center"
-                    >
-                      <span className={`block text-[12px] font-semibold ${isWeekend ? "text-rose-500" : "text-[#59667a]"}`}>
-                        {d.label}
-                      </span>
-                      <span className="block text-[11px] font-normal text-slate-400">
-                        {d.date}
-                      </span>
-                    </th>
+                      label={d.label}
+                      date={d.date}
+                      isWeekend={isWeekend}
+                    />
                   );
                 })}
                 <th
@@ -139,28 +135,15 @@ export default function CreatedScheduleGridView({
                       return (
                         <td key={d.id} className="border-b border-slate-100 p-1">
                           {assignedShift ? (
-                            <button
-                              type="button"
+                            <ScheduleShiftCard
+                              shiftId={assignedShift.shiftId}
+                              name={assignedShift.name}
+                              start={assignedShift.start}
+                              end={assignedShift.end}
                               onClick={() => onOpenShiftModal(assignedShift.shiftKey)}
-                              className={`group relative flex h-11 w-full flex-col items-center justify-center rounded-lg border p-1 text-center transition-all hover:scale-[1.02] hover:shadow-xs ${
-                                assignedShift.shiftId === "morning"
-                                  ? "border-sky-200 bg-sky-50/80 text-sky-800 hover:border-sky-300"
-                                  : assignedShift.shiftId === "afternoon"
-                                  ? "border-amber-200 bg-amber-50/80 text-amber-800 hover:border-amber-300"
-                                  : "border-violet-200 bg-violet-50/80 text-violet-800 hover:border-violet-300"
-                              }`}
-                            >
-                              <span className="text-[11px] font-bold tracking-tight">
-                                {assignedShift.name}
-                              </span>
-                              <span className="text-[9px] tabular-nums text-slate-500">
-                                {assignedShift.start}-{assignedShift.end}
-                              </span>
-                            </button>
+                            />
                           ) : (
-                            <div className="flex h-11 w-full items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/40 text-[11px] text-slate-300">
-                              —
-                            </div>
+                            <EmptyShiftCell />
                           )}
                         </td>
                       );

@@ -1,10 +1,13 @@
 import httpClient from "./httpClient";
-import { mockEmployees, mockRoleTags, buildSummary, buildDetail } from "../mocks/workHours";
-import { subscribe as dbSubscribe } from "../mocks/db";
+import { mockEmployees, mockRoleTags, buildSummary, buildDetail } from "../mocks/workHoursMock";
+import { subscribe as dbSubscribe, getEmployeeById } from "../mocks/db";
+
+export { getEmployeeById };
+
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
 
-// US13 - Tổng hợp giờ làm (Manager)
+// US12 - Tổng hợp giờ làm (Manager)
 // Toàn bộ đọc/ghi mock đều đi qua src/mocks/db.js (Single Source of Truth)
 
 export const subscribeWorkHours = (listener) => dbSubscribe(listener);

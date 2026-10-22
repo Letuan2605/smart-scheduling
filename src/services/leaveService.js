@@ -1,12 +1,25 @@
-import httpClient from "./httpClient";
+import httpClient from "./httpClient.js";
 import {
   getSavedLeaveRequests,
   saveLeaveRequests,
   getAIReplacementCandidates,
   initialLeaveRequests,
-} from "../mocks/leaveMockData";
+} from "../mocks/leaveMock.js";
+import { buildInitialLeaveRequests } from "../mocks/initialData.js";
+import {
+  loadDb,
+  getSavedSchedules,
+  saveSchedules,
+  syncAttendanceLeave,
+  syncAttendanceExchange,
+  isPeriodLocked,
+  hasShiftStarted,
+  getNow,
+  subscribe as dbSubscribe,
+} from "../mocks/db.js";
+import { getOpenShifts, saveOpenShifts } from "../mocks/openShiftMock.js";
 
-const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
+const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
 
 // FR08 - Quản lý đơn xin nghỉ (Manager & Staff)
 //
@@ -37,7 +50,11 @@ const NO_REPLACEMENT = {
   replacementAssignedAt: null,
 };
 
-const now = () => `${new Date().toLocaleDateString("vi-VN")} ${new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`;
+const now = () =>
+  `${getNow().toLocaleDateString("vi-VN")} ${getNow().toLocaleTimeString("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  })}`;
 
 // Lỗi nghiệp vụ: giao diện hiển thị nguyên văn câu này cho người dùng.
 const businessError = (message) => Object.assign(new Error(message), { business: true });
@@ -63,7 +80,8 @@ export async function getLeaveRequests(params) {
   if (USE_MOCK) {
     let list = getSavedLeaveRequests();
     if (params?.status && params.status !== "all") list = list.filter((r) => r.status === params.status);
-    if (params?.employeeId && params.employeeId !== "all") list = list.filter((r) => r.employeeId === params.employeeId);
+    if (params?.employeeId && params.employeeId !== "all")
+      list = list.filter((r) => r.employeeId === params.employeeId);
     return list;
   }
   const res = await httpClient.get("/leave", { params });
@@ -102,7 +120,74 @@ export async function getReplacementSuggestions(id) {
 
 // Quản lý duyệt đơn: pending -> approved
 export async function approveLeave(id, managerNote = "") {
-  if (USE_MOCK) return transition(id, "approve", () => ({ status: "approved", managerNote: managerNote || "Đã duyệt đơn nghỉ." }));
+  if (USE_MOCK) {
+    const list = getSavedLeaveRequests();
+    const target = list.find((r) => r.id === id);
+    if (!target) throw businessError("Không tìm thấy đơn xin nghỉ.");
+
+    // 1. Chặn duyệt khi kỳ lương đã chốt sổ
+    if (isPeriodLocked(target.isoDate)) {
+      throw businessError("Ca xin nghỉ thuộc kỳ lương đã chốt sổ, không thể duyệt nghỉ phép!");
+    }
+
+    // 2. Chặn duyệt khi ca đã bắt đầu
+    const shiftDefsMap = { morning: "06:00", afternoon: "12:00", evening: "17:00" };
+    const startTime = target.shiftTime?.split("-")[0]?.trim() || shiftDefsMap[target.shiftId] || "06:00";
+    if (hasShiftStarted(target.isoDate, startTime)) {
+      throw businessError("Ca làm việc đã bắt đầu hoặc đã qua, không thể duyệt nghỉ phép!");
+    }
+
+    // 3. Chặn duyệt khi đã có dữ liệu check-in
+    const db = loadDb();
+    const shiftNamesMap = { morning: "Sáng", afternoon: "Chiều", evening: "Tối" };
+    const expectedName = shiftNamesMap[target.shiftId] || target.shiftName;
+    const attRec = (db.attendance || []).find(
+      (a) =>
+        a.employeeId === target.employeeId &&
+        a.iso === target.isoDate &&
+        (!expectedName || a.shiftName.includes(expectedName) || (target.shiftName && a.shiftName.includes(target.shiftName))) &&
+        a.checkInMin != null
+    );
+    if (attRec) {
+      throw businessError("Nhân viên đã chấm công (check-in) cho ca này, không thể duyệt nghỉ phép!");
+    }
+
+    const next = transition(id, "approve", () => ({
+      status: "approved",
+      managerNote: managerNote || "Đã duyệt đơn nghỉ.",
+    }));
+
+    // K7: Đồng bộ vào db.schedules (gỡ người xin nghỉ khỏi ca)
+    const schedules = getSavedSchedules();
+    if (next.shiftId && schedules) {
+      const day = new Date(next.isoDate);
+      const dayIndex = (day.getDay() + 6) % 7;
+      const dayKeys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+      const dayKey = dayKeys[dayIndex];
+      if (dayKey) {
+        const shiftKey = `${next.shiftId}_${dayKey}`;
+        if (schedules[shiftKey]) {
+          schedules[shiftKey].assigned = (schedules[shiftKey].assigned || []).filter(
+            (e) => (typeof e === "string" ? e : e?.id) !== next.employeeId
+          );
+          saveSchedules(schedules);
+        }
+      }
+    }
+
+    // K7: Đồng bộ vào db.attendance (onLeave: true)
+    syncAttendanceLeave({
+      employeeId: next.employeeId,
+      isoDate: next.isoDate,
+      shiftId: next.shiftId,
+      shiftName: next.shiftName,
+      leaveType: next.leaveType,
+      leaveId: next.id,
+      isApproved: true,
+    });
+
+    return next;
+  }
   const res = await httpClient.post(`/leave/${id}/approve`, { managerNote });
   return res.data;
 }
@@ -141,9 +226,13 @@ export async function requestReplacement(id, { replacementId, replacementName, r
 //   từ chối   -> quay lại approved, ghi nhớ để không gợi ý lại người này cho đơn này
 export async function respondReplacement(id, accepted) {
   if (USE_MOCK) {
-    return transition(id, "respond", (r) =>
+    const res = transition(id, "respond", (r) =>
       accepted
-        ? { status: "replacement_confirmed", replacementAssignedAt: now(), managerNote: `${r.replacementName} đã xác nhận nhận ca thay.` }
+        ? {
+            status: "replacement_confirmed",
+            replacementAssignedAt: now(),
+            managerNote: `${r.replacementName} đã xác nhận nhận ca thay.`,
+          }
         : {
             status: "approved",
             ...NO_REPLACEMENT,
@@ -151,6 +240,41 @@ export async function respondReplacement(id, accepted) {
             managerNote: `${r.replacementName} từ chối nhận ca. Hãy chọn người khác hoặc tạo ca trực mở.`,
           }
     );
+
+    if (accepted && res.replacementId) {
+      // K7: Đồng bộ người nhận ca thay vào db.schedules
+      const schedules = getSavedSchedules();
+      if (res.shiftId && schedules) {
+        const day = new Date(res.isoDate);
+        const dayIndex = (day.getDay() + 6) % 7;
+        const dayKeys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+        const dayKey = dayKeys[dayIndex];
+        if (dayKey) {
+          const shiftKey = `${res.shiftId}_${dayKey}`;
+          if (schedules[shiftKey]) {
+            const assigned = schedules[shiftKey].assigned || [];
+            if (!assigned.includes(res.replacementId)) {
+              schedules[shiftKey].assigned = [...assigned, res.replacementId];
+              saveSchedules(schedules);
+            }
+          }
+        }
+      }
+
+      // K7: Đồng bộ vào db.attendance dạng cover
+      syncAttendanceExchange({
+        reqId: res.id,
+        requesterId: res.employeeId,
+        targetEmployeeId: res.replacementId,
+        requesterShift: {
+          isoDate: res.isoDate,
+          shiftName: res.shiftName,
+        },
+        exchangeType: "cover",
+      });
+    }
+
+    return res;
   }
   const res = await httpClient.post(`/leave/${id}/replacement/respond`, { accepted });
   return res.data;
@@ -172,9 +296,35 @@ export async function cancelReplacementRequest(id) {
 // Đăng ca trực mở để cả đội cùng nhận: chỉ khi đơn đã duyệt và chưa có đề nghị nào đang chờ.
 export async function createOpenShiftFromLeave(id) {
   if (USE_MOCK) {
+    const list = getSavedLeaveRequests();
+    const target = list.find((r) => r.id === id);
+    if (!target) throw businessError("Không tìm thấy đơn xin nghỉ.");
+
+    // K7: Tạo bản ghi thật trong kho ca trực mở db.openShifts
+    const openShifts = getOpenShifts();
+    const newOsId = `OS${String(Math.max(0, ...openShifts.map((s) => Number(s.id.slice(2)))) + 1).padStart(3, "0")}`;
+    const newOpenShift = {
+      id: newOsId,
+      date: target.isoDate,
+      shiftCode: target.shiftId,
+      shiftName: target.shiftName,
+      startTime: target.shiftTime?.split("-")[0]?.trim() || "06:00",
+      endTime: target.shiftTime?.split("-")[1]?.trim() || "12:00",
+      role: target.roleTag || "Barista",
+      needed: 1,
+      bonus: 50000,
+      note: `Tạo từ đơn nghỉ ${target.id} (${target.reason || ""})`,
+      cancelled: false,
+      version: 1,
+      claims: [],
+      sourceLeaveId: target.id,
+    };
+    saveOpenShifts([newOpenShift, ...openShifts]);
+
     return transition(id, "openShift", (r) => ({
       openShiftCreated: true,
-      managerNote: `${r.managerNote ? `${r.managerNote} ` : ""}Đã đăng ca trực mở cho cả đội.`,
+      openShiftId: newOsId,
+      managerNote: `${r.managerNote ? `${r.managerNote} ` : ""}Đã đăng ca trực mở ${newOsId} cho cả đội.`,
     }));
   }
   const res = await httpClient.post(`/leave/${id}/open-shift`);
@@ -182,6 +332,16 @@ export async function createOpenShiftFromLeave(id) {
 }
 
 export function resetMockLeaveData() {
-  saveLeaveRequests(initialLeaveRequests);
-  return initialLeaveRequests;
+  const fresh = buildInitialLeaveRequests(getNow());
+  saveLeaveRequests(fresh);
+  return fresh;
 }
+
+export const subscribeLeave = (listener) => dbSubscribe(listener);
+
+export {
+  getSavedLeaveRequests,
+  saveLeaveRequests,
+  getAIReplacementCandidates,
+  initialLeaveRequests,
+};

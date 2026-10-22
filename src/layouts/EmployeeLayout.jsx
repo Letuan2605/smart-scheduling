@@ -18,7 +18,7 @@ const menu = [
 const linkClass = ({ isActive }) =>
   `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
     isActive
-      ? "bg-blue-500/25 font-medium text-white"
+      ? "bg-[#3F62C4]/40 font-medium text-white"
       : "text-slate-300 hover:bg-white/10 hover:text-white"
   }`;
 

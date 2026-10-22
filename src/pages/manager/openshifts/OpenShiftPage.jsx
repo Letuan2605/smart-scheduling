@@ -1,16 +1,23 @@
+/**
+ * Tầng: Trang quản lý (Manager / Open Shifts)
+ * Chức năng: Quản lý ca trực mở để nhân viên tự do đăng ký nhận ca (US16, US17, US18)
+ * Quy tắc: Dùng chung PageCard (tiêu đề h1 + nút hành động ở hàng 1, mô tả ở hàng 2)
+ */
+
 import { Plus } from "lucide-react";
 import Button from "../../../components/Button";
+import { PageCard } from "../../../components/PageKit";
 import TablePagination from "../../../components/TablePagination";
 import { RowActions, StatusPill } from "../../../components/TableKit";
 import { inputClass } from "../../../components/FilterBar";
 import { formatMoney } from "../../../utils/format";
-import { ROLES, dayLabel, statusOf, weekdayOf, fmtDate } from "../../../utils/openShiftRules";
+import { ROLES, dayLabel, statusOf, weekdayOf, fmtDate } from "../../../services/openShiftService";
 import { CancelOpenShiftModal, OpenShiftFormModal } from "./OpenShiftModals";
 import ShiftDetailModal from "./ShiftDetailModal";
 import { PAGE_SIZES, STATUS, TABS, prefillFromSchedule } from "./openShiftData";
 import { useOpenShifts } from "./hooks/useOpenShifts";
 
-const th = "px-4 py-3 text-left text-[13px] font-semibold text-slate-600";
+const th = "px-4 py-3.5 text-left text-[13px] font-semibold text-slate-600 bg-slate-50 border-b border-slate-200";
 const NOTICE = {
   success: "border-emerald-200 bg-emerald-50 text-emerald-900",
   error: "border-rose-200 bg-rose-50 text-rose-900",
@@ -49,22 +56,21 @@ export default function OpenShiftPage() {
   } = useOpenShifts();
 
   return (
-    <div className="flex min-h-[calc(100vh-9.75rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      {/* TIÊU ĐỀ */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-6 py-5">
-        <div>
-          <h1 className="text-[18px] font-semibold leading-tight text-slate-900">Ca trực mở</h1>
-          <p className="mt-1 text-[14px] text-slate-500">
-            Các ca còn thiếu nhân viên. Nhân viên đủ điều kiện tự nhận ca, ai nhận trước được trước. Đang mở:{" "}
-            <b className="font-semibold tabular-nums text-slate-700">{openCount}</b> ca
-          </p>
-        </div>
+    <PageCard
+      title="Ca trực mở"
+      subtitle={
+        <>
+          Các ca còn thiếu nhân viên. Nhân viên đủ điều kiện tự nhận ca, ai nhận trước được trước. Đang mở:{" "}
+          <b className="font-semibold tabular-nums text-slate-700">{openCount}</b> ca
+        </>
+      }
+      actions={
         <Button type="button" size="lg" icon={<Plus size={16} />} onClick={() => setForm({ shift: null })}>
           Mở ca trực
         </Button>
-      </div>
-
-      <div className="flex flex-1 flex-col px-6">
+      }
+    >
+      <div>
         {notice && (
           <div role={notice.type === "error" ? "alert" : "status"} className={`mt-4 rounded-lg border px-4 py-3 text-[14px] ${NOTICE[notice.type]}`}>
             {notice.message}
@@ -72,7 +78,7 @@ export default function OpenShiftPage() {
         )}
 
         {/* TAB TRẠNG THÁI + BỘ LỌC */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 pt-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 pt-4">
           <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[14px]">
             {TABS.map(([id, label]) => (
               <button
@@ -102,73 +108,81 @@ export default function OpenShiftPage() {
               <select aria-label="Role_Tag" value={filters.role} onChange={(e) => setFilters({ ...filters, role: e.target.value })} className={inputClass}>
                 <option value="all">Tất cả Role_Tag</option>
                 {ROLES.map((r) => (
-                  <option key={r}>{r}</option>
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
                 ))}
               </select>
             </div>
-            {canClear && (
-              <Button type="button" variant="ghost" size="lg" onClick={resetFilters}>
-                Xóa bộ lọc
-              </Button>
-            )}
+            <Button type="button" variant="ghost" size="lg" onClick={resetFilters} disabled={!canClear}>
+              Xóa bộ lọc
+            </Button>
           </div>
         </div>
 
         {/* BẢNG */}
-        {loading ? (
-          <p className="py-16 text-center text-[15px] text-slate-500">Đang tải ca trực mở...</p>
-        ) : loadError ? (
-          <p role="alert" className="py-16 text-center text-[15px] text-rose-700">{loadError}</p>
+        {loadError ? (
+          <p className="py-10 text-center text-[15px] text-rose-600">{loadError}</p>
+        ) : loading ? (
+          <p className="py-10 text-center text-[15px] text-slate-500">Đang tải ca trực mở...</p>
         ) : rows.length === 0 ? (
           <p className="py-10 text-center text-[15px] text-slate-500">
             {shifts.length === 0 ? "Chưa có ca trực mở nào. Bấm “Mở ca trực” để tạo." : "Không có ca trực mở phù hợp với bộ lọc hiện tại."}
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[960px] text-[14px]">
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full min-w-[960px] border-collapse text-[14px]">
               <thead>
-                <tr className="bg-slate-50">
-                  <th className={`${th} rounded-l-lg`}>Ngày</th>
-                  <th className={th}>Ca</th>
+                <tr className="bg-slate-50 border-b border-slate-200">
+                  <th className={th}>Ngày</th>
+                  <th className={th}>Ca làm việc</th>
                   <th className={th}>Role_Tag</th>
-                  <th className={th}>Thưởng</th>
-                  <th className={th}>Đã nhận / Cần</th>
+                  <th className={`${th} text-right`}>Thưởng</th>
+                  <th className={`${th} text-center`}>Đã nhận / Cần</th>
                   <th className={th}>Người nhận</th>
-                  <th className={th}>Trạng thái</th>
-                  <th className={`${th} rounded-r-lg`} />
+                  <th className={`${th} text-center`}>Trạng thái</th>
+                  <th className={`${th} text-right`}>Thao tác</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-slate-100 text-[14px] text-slate-800">
                 {pageRows.map((s) => {
                   const st = statusOf(s);
                   return (
                     <tr
                       key={s.id}
                       onClick={() => setDetailId(s.id)}
-                      className="cursor-pointer border-b border-slate-100 text-slate-900 transition-colors last:border-0 hover:bg-slate-50"
+                      className="cursor-pointer transition-colors hover:bg-slate-50/80"
                     >
                       <td className="whitespace-nowrap px-4 py-3.5">
-                        <span className="block font-medium">{weekdayOf(s.date)}</span>
+                        <span className="block font-medium text-slate-900">{weekdayOf(s.date)}</span>
                         <span className="block text-[12px] text-slate-500">{fmtDate(s.date)}</span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5">
-                        <span className="block font-medium">{s.shiftName}</span>
-                        <span className="block text-[12px] tabular-nums text-slate-500">{s.startTime} – {s.endTime}</span>
+                        <span className="block font-medium text-slate-900">{s.shiftName}</span>
+                        <span className="block text-[12px] tabular-nums text-slate-500">
+                          {s.startTime} – {s.endTime}
+                        </span>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5">{s.role}</td>
-                      <td className="whitespace-nowrap px-4 py-3.5 tabular-nums">
+                      <td className="whitespace-nowrap px-4 py-3.5 font-medium text-slate-900">{s.role}</td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right font-medium tabular-nums text-emerald-600">
                         {s.bonus > 0 ? formatMoney(s.bonus) : <span className="text-slate-400">—</span>}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 tabular-nums">
-                        {s.claims.length} / {s.needed}
+                      <td className="whitespace-nowrap px-4 py-3.5 text-center tabular-nums text-slate-700">
+                        {s.claims?.length || 0} / {s.needed}
                       </td>
                       <td className="px-4 py-3.5">
-                        {s.claims.length > 0 ? s.claims.map((c) => c.name).join(", ") : <span className="text-slate-400">—</span>}
+                        {s.claims && s.claims.length > 0 ? (
+                          <span className="font-medium text-slate-900">
+                            {s.claims.map((c) => c.name).join(", ")}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="whitespace-nowrap px-4 py-3.5 text-center">
                         <StatusPill hex={STATUS[st].hex}>{STATUS[st].label}</StatusPill>
                       </td>
-                      <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                         <RowActions label={`Thao tác với ca ${s.shiftName} ${dayLabel(s.date)}`} items={menuItems(s)} />
                       </td>
                     </tr>
@@ -179,8 +193,7 @@ export default function OpenShiftPage() {
           </div>
         )}
 
-        {/* PHÂN TRANG */}
-        <div className="mt-auto">
+        <div className="mt-4">
           {rows.length > 0 && (
             <TablePagination
               page={page}
@@ -220,6 +233,6 @@ export default function OpenShiftPage() {
         }}
       />
       <CancelOpenShiftModal shift={cancelling} onClose={() => setCancelling(null)} onConfirm={confirmCancel} />
-    </div>
+    </PageCard>
   );
 }

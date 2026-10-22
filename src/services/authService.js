@@ -1,5 +1,5 @@
 import httpClient from "./httpClient";
-import { mockLogin } from "../mocks";
+import { mockLogin } from "../mocks/authMock";
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
 

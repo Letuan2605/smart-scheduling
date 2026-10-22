@@ -26,7 +26,7 @@ import ScheduleWeekBlock from "./dashboard/components/ScheduleWeekBlock";
 import UnderstaffedBlock from "./dashboard/components/UnderstaffedBlock";
 
 /**
- * US27 - Dashboard quản lý (+ US28: Xuất Excel)
+ * US24 - Dashboard quản lý (+ US25: Xuất Excel)
  */
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -107,7 +107,7 @@ export default function DashboardPage() {
             ))}
           </select>
         </div>
-        <Button type="button" variant="ghost" size="lg" onClick={resetFilters} disabled={!canClear}>
+        <Button type="button" variant="ghost" size="md" onClick={resetFilters} disabled={!canClear}>
           Xóa bộ lọc
         </Button>
         <ExportButton onClick={handleExportExcel} disabled={exportDisabled} loading={exporting} />

@@ -1,15 +1,45 @@
 import { useState, useEffect, useMemo } from "react";
-import { getEmployeeOptions, getWorkHoursSummary, subscribeWorkHours } from "../../../../services/workHoursService";
-import { getEmployeeById } from "../../../../mocks/scheduleMockData";
+import { getEmployeeOptions, getWorkHoursSummary, subscribeWorkHours, getEmployeeById } from "../../../../services/workHoursService";
 import { round1 } from "../workHoursData";
 
 /**
- * Hook quản lý trạng thái, dữ liệu và bộ lọc của Tổng hợp giờ làm việc (US13)
+ * Hook quản lý trạng thái, dữ liệu và bộ lọc của Tổng hợp giờ làm việc (US12)
  */
 export function useWorkHoursData() {
-  const [period, setPeriod] = useState("week");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  const [period, setPeriodState] = useState(() => {
+    try {
+      return sessionStorage.getItem("SMART_SCHEDULING_HR_PERIOD") || "week";
+    } catch {
+      return "week";
+    }
+  });
+  const [fromDate, setFromDateState] = useState(() => {
+    try {
+      return sessionStorage.getItem("SMART_SCHEDULING_HR_FROM") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [toDate, setToDateState] = useState(() => {
+    try {
+      return sessionStorage.getItem("SMART_SCHEDULING_HR_TO") || "";
+    } catch {
+      return "";
+    }
+  });
+
+  const setPeriod = (p) => {
+    setPeriodState(p);
+    try { sessionStorage.setItem("SMART_SCHEDULING_HR_PERIOD", p); } catch { /* Bỏ qua lỗi bộ nhớ trình duyệt */ }
+  };
+  const setFromDate = (f) => {
+    setFromDateState(f);
+    try { sessionStorage.setItem("SMART_SCHEDULING_HR_FROM", f); } catch { /* Bỏ qua lỗi bộ nhớ trình duyệt */ }
+  };
+  const setToDate = (t) => {
+    setToDateState(t);
+    try { sessionStorage.setItem("SMART_SCHEDULING_HR_TO", t); } catch { /* Bỏ qua lỗi bộ nhớ trình duyệt */ }
+  };
   const [employeeId, setEmployeeId] = useState("all");
   const [roleTag, setRoleTag] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");

@@ -6,7 +6,7 @@ import Button from "../../../../components/Button";
 import { Field, inputClass } from "../../../../components/FilterBar";
 
 /**
- * Hộp thoại điều chỉnh chấm công (US25)
+ * Hộp thoại điều chỉnh chấm công (US22)
  */
 export default function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
   const { user } = useAuth();
@@ -68,7 +68,7 @@ export default function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
             value={form.reason}
             onChange={(e) => setForm({ ...form, reason: e.target.value })}
             placeholder="Ví dụ: nhân viên quên chấm công ra, đã xác nhận với quản lý ca"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[14px] text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[14px] text-slate-900 focus:border-[#3F62C4] focus:outline-none focus:ring-2 focus:ring-[#3F62C4]/20"
           />
         </Field>
 

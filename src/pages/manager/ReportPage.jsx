@@ -4,6 +4,7 @@ import Loading from "../../components/Loading";
 import ErrorMessage from "../../components/ErrorMessage";
 import Table from "../../components/Table";
 import Button from "../../components/Button";
+import { PageHeader } from "../../components/PageKit";
 import { PERIOD_OPTIONS, inputClass } from "../../components/FilterBar";
 import { REPORT_TYPES, PREVIEW_LIMIT } from "./reports/reportData";
 import ReportStatsOverview from "./reports/components/ReportStatsOverview";
@@ -52,12 +53,10 @@ export default function ReportPage() {
       )}
 
       {/* 1. TIÊU ĐỀ */}
-      <div className="border-b border-slate-200 px-6 py-5">
-        <h1 className="text-[18px] font-semibold leading-tight text-slate-900">Báo cáo</h1>
-        <p className="mt-1 text-[14px] text-slate-500">
-          Xem nhanh số liệu tháng hiện tại và xuất báo cáo ra file Excel: lịch làm việc, giờ làm, chấm công, bảng lương, Dashboard.
-        </p>
-      </div>
+      <PageHeader
+        title="Báo cáo"
+        subtitle="Xem nhanh số liệu tháng hiện tại và xuất báo cáo ra file Excel: lịch làm việc, giờ làm, chấm công, bảng lương, Dashboard."
+      />
 
       {/* 2. SỐ LIỆU TÓM TẮT (tổng của cả tháng) */}
       {showOverview && <ReportStatsOverview overview={overview} />}
@@ -100,13 +99,13 @@ export default function ReportPage() {
               </select>
             </div>
 
-            <Button type="button" variant="ghost" size="lg" onClick={resetFilters} disabled={!canClear}>
+            <Button type="button" variant="ghost" size="md" onClick={resetFilters} disabled={!canClear}>
               Xóa bộ lọc
             </Button>
             <Button
               type="button"
               variant="outline"
-              size="lg"
+              size="md"
               className="whitespace-nowrap"
               onClick={handleExport}
               disabled={exportDisabled}

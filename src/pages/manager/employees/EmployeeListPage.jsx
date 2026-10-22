@@ -13,7 +13,7 @@ import { useEmployeeList } from "./hooks/useEmployeeList";
 import { usePagination } from "../../../hooks/usePagination";
 
 /**
- * Quản lý nhân viên (US10 / US11)
+ * Quản lý nhân viên (US03 / US04 / US05)
  */
 export default function EmployeeListPage() {
   const {
@@ -131,7 +131,7 @@ export default function EmployeeListPage() {
               <Button
                 type="button"
                 variant="ghost"
-                size="lg"
+                size="md"
                 onClick={() => {
                   resetFilters();
                   resetPage();

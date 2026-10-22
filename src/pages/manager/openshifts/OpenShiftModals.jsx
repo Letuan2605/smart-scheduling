@@ -2,7 +2,7 @@ import { useState } from "react";
 import Modal from "../../../components/Modal";
 import Button from "../../../components/Button";
 import { Field, inputClass } from "../../../components/FilterBar";
-import { MAX_NEEDED, MAX_NOTE, ROLES, dayLabel, getEditRule, validateOpenShift } from "../../../utils/openShiftRules";
+import { MAX_NEEDED, MAX_NOTE, ROLES, dayLabel, getEditRule, validateOpenShift } from "../../../services/openShiftService";
 import { dayOptions } from "./openShiftData";
 
 // Hai hộp thoại của trang Ca trực mở: mở/sửa ca và xác nhận hủy ca.

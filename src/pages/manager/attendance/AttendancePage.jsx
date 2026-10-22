@@ -1,12 +1,19 @@
+/**
+ * Tầng: Trang (Page) - Chấm công (Manager)
+ * Chức năng: Theo dõi, đối soát và điều chỉnh giờ làm việc thực tế so với lịch phân công
+ * Liên quan: US21 (Đối soát chấm công), US22 (Điều chỉnh chấm công)
+ * Quy tắc: Dùng chung khung, component và thứ tự với trang Giờ làm
+ */
+
 import { useState, useEffect } from "react";
+import { AlertTriangle, CheckCircle2, Clock, UserX } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
 import Loading from "../../../components/Loading";
 import ErrorMessage from "../../../components/ErrorMessage";
 import AttendanceGrid from "../../../components/AttendanceGrid";
 import Button from "../../../components/Button";
-import MenuIcon from "../../../components/MenuIcon";
-import { inputClass } from "../../../components/FilterBar";
 import Table from "../../../components/Table";
+import { inputClass } from "../../../components/FilterBar";
 import {
   PageCard,
   StatStrip,
@@ -16,15 +23,13 @@ import {
   ExportButton,
   Alert,
   Pagination,
-  HR_TABS,
+  ATTENDANCE_TABS,
+  roleLabel,
 } from "../../../components/PageKit";
 import AttendanceDetailModal from "./AttendanceDetailModal";
 import {
-  STATUS_LIST,
-  STATUS_VI,
   STATUS_HEX,
   PERIOD_OPTIONS,
-  STATUS_ICON,
   fmtDate,
 } from "./attendanceData";
 import { getAttendanceColumns } from "./attendanceColumns";
@@ -32,16 +37,40 @@ import { exportAttendanceExcel } from "./exportAttendanceExcel";
 import { useAttendanceData } from "./hooks/useAttendanceData";
 import { usePagination } from "../../../hooks/usePagination";
 
-/**
- * US24 - Đối soát chấm công (Manager) + US25 - Điều chỉnh dữ liệu chấm công
- */
+const ATTENDANCE_ROLES = ["Shift_Leader", "Barista", "Cashier", "Waiter"];
+
 export default function AttendancePage() {
   const { user } = useAuth();
   const {
-    currentTime, weekLabel, period, setPeriod, fromDate, setFromDate, toDate, setToDate,
-    status, setStatus, search, setSearch, view, setView, canClear, resetFilters,
-    rangeError, data, counts, allRows, rows, gridEmployees, navEmployees,
-    missingCount, error, loading, refresh,
+    currentTime,
+    weekLabel,
+    period,
+    setPeriod,
+    fromDate,
+    setFromDate,
+    toDate,
+    setToDate,
+    status,
+    setStatus,
+    roleTag,
+    setRoleTag,
+    search,
+    setSearch,
+    view,
+    setView,
+    canClear,
+    resetFilters,
+    rangeError,
+    data,
+    counts,
+    allRows,
+    rows,
+    gridEmployees,
+    navEmployees,
+    missingCount,
+    error,
+    loading,
+    refresh,
   } = useAttendanceData();
 
   const [notice, setNotice] = useState("");
@@ -62,7 +91,7 @@ export default function AttendancePage() {
   // Tự động về trang 1 khi đổi bộ lọc
   useEffect(() => {
     resetPage();
-  }, [period, fromDate, toDate, status, search, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [period, fromDate, toDate, status, roleTag, search, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tự ẩn thông báo sau 4 giây
   useEffect(() => {
@@ -73,17 +102,46 @@ export default function AttendancePage() {
 
   const isLoading = loading && !rangeError;
 
-  // Thẻ tóm tắt số liệu ca làm việc
-  const statItems = counts && !rangeError ? STATUS_LIST.map((s) => ({
-    key: s,
-    icon: <MenuIcon name={STATUS_ICON[s]} size={18} />,
-    dot: STATUS_HEX[s],
-    label: STATUS_VI[s],
-    value: counts[s],
-    note: `${counts.total > 0 ? Math.round((counts[s] / counts.total) * 100) : 0}% số ca`,
-    active: status === s,
-    onClick: () => setStatus(status === s ? "all" : s),
-  })) : null;
+  // Tỷ lệ phần trăm tính trên số ca đã kết thúc (completedTotal)
+  const compTotal = counts?.completedTotal ?? 0;
+  const onTimePct = compTotal > 0 ? Math.round(((counts?.["On-Time"] ?? 0) / compTotal) * 100) : 0;
+  const latePct = compTotal > 0 ? Math.round(((counts?.Late ?? 0) / compTotal) * 100) : 0;
+  const absentPct = compTotal > 0 ? Math.round(((counts?.Absent ?? 0) / compTotal) * 100) : 0;
+
+  // Dải 4 ô số liệu tóm tắt (cùng StatStrip với Giờ làm)
+  const statItems =
+    rangeError || !counts
+      ? null
+      : [
+          {
+            key: "total",
+            icon: <Clock size={18} strokeWidth={1.8} />,
+            label: "Tổng ca",
+            value: `${counts.total} ca`,
+            note: `Đã kết thúc: ${compTotal} ca`,
+          },
+          {
+            key: "ontime",
+            icon: <CheckCircle2 size={18} strokeWidth={1.8} />,
+            label: "Đúng giờ",
+            value: `${onTimePct}%`,
+            note: `${counts["On-Time"] ?? 0} ca`,
+          },
+          {
+            key: "late",
+            icon: <AlertTriangle size={18} strokeWidth={1.8} />,
+            label: "Đi trễ",
+            value: `${latePct}%`,
+            note: `${counts.Late ?? 0} ca`,
+          },
+          {
+            key: "absent",
+            icon: <UserX size={18} strokeWidth={1.8} />,
+            label: "Vắng",
+            value: `${absentPct}%`,
+            note: `${counts.Absent ?? 0} ca (tính trên ca đã qua)`,
+          },
+        ];
 
   const columns = getAttendanceColumns({ onOpenDetail: setDetail });
 
@@ -104,9 +162,9 @@ export default function AttendancePage() {
 
   return (
     <PageCard
-      title="Tổng hợp chấm công"
-      subtitle="Theo dõi và đối chiếu giờ chấm công với lịch làm việc chính thức."
-      tabs={HR_TABS}
+      title="Chấm công"
+      subtitle="Đối soát dữ liệu chấm công thực tế theo ca làm việc"
+      tabs={ATTENDANCE_TABS}
       actions={
         <PeriodControl label="Khoảng ngày" options={PERIOD_OPTIONS} value={period} onChange={setPeriod}>
           {period === "range" ? (
@@ -120,22 +178,74 @@ export default function AttendancePage() {
     >
       {notice && <Alert tone="success" className="mt-4">{notice}</Alert>}
 
-      {/* THANH CÔNG CỤ */}
+      {/* ===== 4. HÀNG LỌC (CÙNG LAYOUT VỚI GIỜ LÀM) ===== */}
       <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-        <SearchInput value={search} onChange={setSearch} />
+        {/* Tìm kiếm bên trái */}
+        <SearchInput value={search} onChange={setSearch} placeholder="Tìm nhân viên, mã NV..." />
 
+        {/* Dropdown ở giữa + Nút chuyển chế độ xem + Xóa bộ lọc + Xuất Excel */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="w-44">
-            <select aria-label="Trạng thái" value={status} onChange={(e) => setStatus(e.target.value)} className={inputClass}>
-              <option value="all">Tất cả trạng thái</option>
-              {STATUS_LIST.map((s) => (
-                <option key={s} value={s}>
-                  {STATUS_VI[s]}
+          {/* Dropdown Trạng thái (6 nhóm gộp kèm số đếm, ẩn mục có số 0) */}
+          <div className="w-64">
+            <select
+              aria-label="Trạng thái"
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                resetPage();
+              }}
+              className={inputClass}
+            >
+              {[
+                { value: "all", label: "Tất cả", count: counts?.total ?? 0 },
+                { value: "On-Time", label: "Đúng giờ", count: counts?.["On-Time"] ?? 0 },
+                {
+                  value: "late_early",
+                  label: "Đi trễ / Về sớm",
+                  count: (counts?.Late ?? 0) + (counts?.["Early-Departure"] ?? 0),
+                },
+                {
+                  value: "absent_missing",
+                  label: "Vắng / Thiếu giờ ra (cần xử lý)",
+                  count: (counts?.Absent ?? 0) + (counts?.["Missing-Checkout"] ?? 0),
+                },
+                { value: "On-Leave", label: "Nghỉ phép", count: counts?.["On-Leave"] ?? 0 },
+                {
+                  value: "incomplete",
+                  label: "Chưa hoàn tất",
+                  count: (counts?.Upcoming ?? 0) + (counts?.["In-Progress"] ?? 0),
+                },
+              ]
+                .filter((opt) => opt.value === "all" || opt.count > 0 || opt.value === status)
+                .map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label} ({opt.count})
+                  </option>
+                ))}
+            </select>
+          </div>
+
+          {/* Dropdown Vai trò */}
+          <div className="w-40">
+            <select
+              aria-label="Vai trò"
+              value={roleTag}
+              onChange={(e) => {
+                setRoleTag(e.target.value);
+                resetPage();
+              }}
+              className={inputClass}
+            >
+              <option value="all">Tất cả vai trò</option>
+              {ATTENDANCE_ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {roleLabel(r)}
                 </option>
               ))}
             </select>
           </div>
 
+          {/* Nút chuyển chế độ xem Danh sách / Bảng chấm công (ngay trước Xóa bộ lọc) */}
           <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[14px]">
             {[["list", "Danh sách"], ["grid", "Bảng chấm công"]].map(([v, label]) => (
               <button
@@ -143,14 +253,16 @@ export default function AttendancePage() {
                 type="button"
                 aria-pressed={view === v}
                 onClick={() => setView(v)}
-                className={`rounded-md px-3 py-1.5 font-medium transition-colors ${view === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
+                className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
+                  view === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"
+                }`}
               >
                 {label}
               </button>
             ))}
           </div>
 
-          <Button type="button" variant="ghost" size="lg" onClick={resetFilters} disabled={!canClear}>
+          <Button type="button" variant="ghost" size="md" onClick={resetFilters} disabled={!canClear}>
             Xóa bộ lọc
           </Button>
           <ExportButton onClick={handleExportExcel} disabled={exportDisabled} loading={exporting} />
@@ -159,12 +271,16 @@ export default function AttendancePage() {
 
       {(rangeError || exportError) && <Alert tone="error">{rangeError || exportError}</Alert>}
 
-      {/* Cảnh báo ca thiếu giờ ra (US24) */}
+      {/* ===== 5. BANNER CẢNH BÁO CA THIẾU GIỜ RA ===== */}
       {missingCount > 0 && status !== "Missing-Checkout" && !rangeError && (
         <Alert
           dot={STATUS_HEX["Missing-Checkout"]}
           action={
-            <button type="button" onClick={() => setStatus("Missing-Checkout")} className="font-semibold text-slate-900 underline underline-offset-2 hover:text-slate-600">
+            <button
+              type="button"
+              onClick={() => setStatus("Missing-Checkout")}
+              className="font-semibold text-slate-900 underline underline-offset-2 hover:text-[#3F62C4]"
+            >
               Xem các ca này
             </button>
           }
@@ -173,15 +289,13 @@ export default function AttendancePage() {
         </Alert>
       )}
 
-      {/* BẢNG */}
-      <div>
-        <p className="mb-2 text-[13px] text-slate-500">
-          <span className="font-medium text-slate-800">{data?.periodLabel ?? "—"}</span>
-          <span className="ml-2 hidden lg:inline">
-            • {view === "grid" ? "Bấm vào ô để điều chỉnh • " : "Bấm vào dòng để xem chi tiết • "}Bản ghi thuộc kỳ lương đã chốt không thể điều chỉnh
-          </span>
-        </p>
+      {/* ===== 6. DÒNG CHÚ THÍCH CÙNG ĐỊNH DẠNG ===== */}
+      <p className="mb-3 text-[13px] text-slate-500">
+        Kỳ làm việc: <span className="font-medium text-slate-800">{data?.periodLabel ?? weekLabel}</span> • Bấm vào dòng để xem chi tiết • Bản ghi thuộc kỳ lương đã chốt không thể điều chỉnh
+      </p>
 
+      {/* ===== 7. BẢNG DỮ LIỆU ===== */}
+      <div>
         {error && <ErrorMessage message={error} />}
         {isLoading && !error && <Loading text="Đang tải dữ liệu..." />}
         {!isLoading && !error && rangeError && <p className="py-10 text-center text-[15px] text-slate-500">{rangeError}</p>}
@@ -213,7 +327,7 @@ export default function AttendancePage() {
         <Pagination page={page} pageCount={pageCount} total={rows.length} pageSize={pageSize} onPage={setPage} onPageSize={setPageSize} />
       )}
 
-      {/* Chi tiết nhân viên + điều chỉnh (US25) + lịch sử */}
+      {/* Chi tiết nhân viên + điều chỉnh (US22) + lịch sử */}
       <AttendanceDetailModal
         open={!!detail}
         employeeId={detail?.employeeId}

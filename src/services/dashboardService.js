@@ -1,5 +1,5 @@
 import httpClient from "./httpClient";
-import { buildDashboard } from "../mocks/dashboardStats";
+import { buildDashboard } from "../mocks/dashboardMock";
 import { subscribe as dbSubscribe } from "../mocks/db";
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";

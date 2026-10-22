@@ -16,29 +16,29 @@ export default function Table({ columns, rows, footer, maxHeight, onRowClick, mi
   if (clean) {
     const last = columns.length - 1;
     return (
-      <div className="overflow-x-auto" style={wrapStyle}>
+      <div className="overflow-x-auto rounded-xl border border-slate-200" style={wrapStyle}>
         <table className="w-full text-[14px]" style={tableStyle}>
           <thead>
-            <tr className="bg-slate-50">
+            <tr className="bg-slate-50 border-b border-slate-200">
               {columns.map((c, i) => (
                 <th
                   key={c.key}
-                  className={`whitespace-nowrap bg-slate-50 px-4 py-3 text-[13px] font-semibold text-slate-600 ${alignClass(c)} ${
-                    i === 0 ? "rounded-l-lg" : ""
-                  } ${i === last ? "rounded-r-lg" : ""} ${maxHeight ? "sticky top-0 z-10" : ""}`}
+                  className={`whitespace-nowrap bg-slate-50 px-4 py-3.5 text-[13px] font-semibold text-slate-600 ${alignClass(c)} ${
+                    i === 0 ? "rounded-tl-xl" : ""
+                  } ${i === last ? "rounded-tr-xl" : ""} ${maxHeight ? "sticky top-0 z-10" : ""}`}
                 >
                   {c.label}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-100 text-[14px] text-slate-800">
             {rows.map((row, i) => (
               <tr
                 key={row.id ?? i}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
-                className={`border-b border-slate-100 text-slate-900 transition-colors last:border-0 ${
-                  onRowClick ? "cursor-pointer hover:bg-slate-50" : ""
+                className={`transition-colors ${
+                  onRowClick ? "cursor-pointer hover:bg-slate-50/80" : "hover:bg-slate-50/50"
                 }`}
               >
                 {columns.map((c) => (

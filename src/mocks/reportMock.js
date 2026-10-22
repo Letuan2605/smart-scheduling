@@ -14,10 +14,10 @@ import {
   startOfDay,
   toISO,
   toVN,
-} from "./workHours";
-import { buildAttendance } from "./attendanceRecon";
-import { buildDashboard } from "./dashboardStats";
-import { computePayroll, computeTotals, PAYROLL_COLUMNS } from "./payroll";
+} from "./workHoursMock.js";
+import { buildAttendance } from "./attendanceMock.js";
+import { buildDashboard } from "./dashboardMock.js";
+import { computePayroll, computeTotals, PAYROLL_COLUMNS } from "./payrollMock.js";
 
 export const REPORT_TYPES = [
   { value: "roster", label: "Lịch làm việc" },
@@ -78,7 +78,7 @@ function rosterReport({ period, from, to, employeeId, roleTag }) {
   };
 }
 
-// ---- Tổng hợp giờ làm (US13) ----
+// ---- Tổng hợp giờ làm (US12) ----
 function hoursReport({ period, from, to, employeeId, roleTag }) {
   const s = buildSummary({ period, from, to, employeeId, roleTag });
   const byId = Object.fromEntries(mockEmployees.map((e) => [e.id, e]));

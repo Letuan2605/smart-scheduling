@@ -7,7 +7,7 @@ import {
 } from "../../../../services/employeeService";
 
 /**
- * Hook quản lý danh sách và nghiệp vụ CRUD nhân viên (US10 / US11)
+ * Hook quản lý danh sách và nghiệp vụ CRUD nhân viên (US03 / US04 / US05)
  */
 export function useEmployeeList() {
   const [employees, setEmployees] = useState([]);

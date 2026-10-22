@@ -1,12 +1,13 @@
-// Nút dùng chung cho cả web. Muốn đổi màu cả web: chỉ sửa object VARIANTS bên dưới.
+// Nút dùng chung cho cả web (VIỆC 1 - Màu chủ đạo thống nhất).
 // Cách dùng:
-//   <Button>Lưu</Button>                              -> nút chính (xanh dịu)
-//   <Button variant="outline">Xuất Excel</Button>     -> nút viền
+//   <Button>Lưu</Button>                              -> nút chính (primary: #3F62C4)
+//   <Button variant="secondary">Hủy</Button>          -> nút phụ (viền, nền trắng)
+//   <Button variant="outline">Xuất Excel</Button>     -> nút viền primary
 //   <Button variant="soft" size="sm">Chi tiết</Button>
-//   <Button variant="ghost">Hủy</Button>
+//   <Button variant="ghost">Đóng</Button>
 //   <Button variant="danger">Xóa</Button>
 //   <Button loading>Đang lưu...</Button>
-//   <Button icon={<svg .../>}>Xuất Excel</Button>
+//   <Button icon={<svg .../>}>Thêm</Button>
 
 const BASE =
   "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors " +
@@ -14,9 +15,10 @@ const BASE =
   "disabled:cursor-not-allowed disabled:opacity-50";
 
 const VARIANTS = {
-  primary: "bg-[#3F62C4] text-white hover:bg-[#3452A8]",
+  primary: "bg-[#3F62C4] text-white hover:bg-[#3452A8] active:scale-[0.99]",
+  secondary: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900",
   outline: "border border-[#BFD0F5] bg-white text-[#3452A8] hover:bg-[#EEF3FD]",
-  soft: "bg-[#E8EEFB] text-[#3452A8] hover:bg-[#DAE4F8]",
+  soft: "bg-[#EEF2FB] text-[#314FA4] hover:bg-[#DAE4F8]",
   ghost: "text-[#3B4C70] hover:bg-[#F2F6FC]",
   danger: "bg-[#D64550] text-white hover:bg-[#B93842]",
 };

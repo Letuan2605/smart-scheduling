@@ -1,3 +1,8 @@
+/**
+ * Tầng: Thành phần giao diện (Component / Modal)
+ * Chức năng: Hộp thoại xác nhận chạy xếp ca tự động (mô phỏng)
+ * Liên quan: US09 (Xếp lịch tự động - sau này thay bằng Python OR-Tools)
+ */
 import Modal from "../../../../components/Modal";
 import Button from "../../../../components/Button";
 import { Loader2, CheckCircle2 } from "lucide-react";

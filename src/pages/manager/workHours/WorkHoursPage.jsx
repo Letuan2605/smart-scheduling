@@ -26,7 +26,7 @@ import { useWorkHoursData } from "./hooks/useWorkHoursData";
 import { usePagination } from "../../../hooks/usePagination";
 
 /**
- * US13 - Tổng hợp giờ làm (Manager) + US28 - Xuất Excel
+ * US12 - Tổng hợp giờ làm (Manager) + US25 - Xuất Excel
  */
 export default function WorkHoursPage() {
   const { user } = useAuth();
@@ -123,7 +123,7 @@ export default function WorkHoursPage() {
 
   return (
     <PageCard
-      title="Giờ làm việc"
+      title="Giờ làm"
       subtitle="Tổng hợp giờ làm theo lịch so với thực tế, chênh lệch và phụ cấp tính lương."
       tabs={HR_TABS}
       actions={
@@ -162,7 +162,7 @@ export default function WorkHoursPage() {
             </select>
           </div>
 
-          <Button type="button" variant="ghost" size="lg" onClick={resetFilters} disabled={!canClear}>
+          <Button type="button" variant="ghost" size="md" onClick={resetFilters} disabled={!canClear}>
             Xóa bộ lọc
           </Button>
           <ExportButton onClick={handleExportExcel} disabled={exportDisabled} loading={exporting} />
@@ -171,10 +171,9 @@ export default function WorkHoursPage() {
 
       {(rangeError || exportError) && <Alert tone="error">{rangeError || exportError}</Alert>}
 
-      {/* BẢNG */}
-      <p className="mb-2 text-[13px] text-slate-500">
-        Kỳ làm việc: <span className="font-medium text-slate-800">{summary?.periodLabel ?? "—"}</span>
-        <span className="ml-2 hidden lg:inline">• Bấm vào dòng để xem chi tiết từng ca</span>
+      {/* 6. DÒNG CHÚ THÍCH CÙNG ĐỊNH DẠNG */}
+      <p className="mb-3 text-[13px] text-slate-500">
+        Kỳ làm việc: <span className="font-medium text-slate-800">{summary?.periodLabel ?? "—"}</span> • Bấm vào dòng để xem chi tiết
       </p>
 
       {error && <ErrorMessage message={error} />}

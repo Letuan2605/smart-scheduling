@@ -1,16 +1,10 @@
 import { useMemo } from "react";
+import { getNow } from "../mocks/dateUtils";
+import { DayHeaderCell, AttendanceCellCard } from "./ScheduleCell";
 
 // US21-22 - Bảng chấm công dạng lưới: mỗi hàng một nhân viên, mỗi cột một ngày.
 // Ô tô màu theo trạng thái, hiện giờ vào/ra; bấm vào ô để điều chỉnh (US22).
 // Cột "Nhân viên" và hàng ngày dính khi cuộn. Tối đa 31 ngày.
-//
-// Props:
-//   from, to     : khoảng ngày (YYYY-MM-DD)
-//   employees    : [{ id, name, roleTag }]
-//   rows         : bản ghi chấm công { id, iso, employeeId, shiftName, scheduled, checkIn, checkOut,
-//                  status, adjusted, locked, actualMin, ... }
-//   status       : bộ lọc trạng thái ("all" hoặc tên trạng thái) - ô không khớp sẽ mờ đi
-//   onSelect(row): gọi khi bấm vào một ô còn điều chỉnh được
 
 const MAX_DAYS = 31;
 // Độ rộng cột (px): tên nhân viên + 2 cột tổng cố định, các cột ngày chia đều phần còn lại
@@ -27,6 +21,9 @@ const CELL = {
   "Early-Departure": "bg-sky-100 text-sky-800",
   Absent: "bg-rose-100 text-rose-700",
   "Missing-Checkout": "bg-violet-100 text-violet-800",
+  "On-Leave": "bg-purple-100 text-purple-800",
+  "In-Progress": "bg-[#EEF2FB] text-[#314FA4]",
+  Upcoming: "bg-slate-100 text-slate-600",
 };
 const DOT = {
   "On-Time": "bg-emerald-400",
@@ -34,6 +31,20 @@ const DOT = {
   "Early-Departure": "bg-sky-400",
   Absent: "bg-rose-400",
   "Missing-Checkout": "bg-violet-400",
+  "On-Leave": "bg-purple-400",
+  "In-Progress": "bg-[#3F62C4]",
+  Upcoming: "bg-slate-400",
+};
+
+const STATUS_NAMES = {
+  "On-Time": "Đúng giờ",
+  Late: "Đi trễ",
+  "Early-Departure": "Về sớm",
+  Absent: "Vắng mặt",
+  "Missing-Checkout": "Thiếu giờ ra",
+  "On-Leave": "Nghỉ phép",
+  "In-Progress": "Đang diễn ra",
+  Upcoming: "Chưa diễn ra",
 };
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -49,45 +60,11 @@ function listDays(from, to) {
   return out;
 }
 
-function Cell({ r, dim, onSelect }) {
-  const missing = r.status === "Missing-Checkout";
-  const absent = r.status === "Absent";
-  const tip = [
-    `Ca ${r.shiftName} (${r.scheduled})`,
-    absent ? "Vắng mặt" : `Vào ${r.checkIn || "—"} • Ra ${r.checkOut || "—"}`,
-    r.status,
-    r.adjusted ? "Đã chỉnh sửa" : null,
-    r.locked ? "Bản ghi đã khóa" : "Bấm để điều chỉnh",
-  ]
-    .filter(Boolean)
-    .join(" • ");
 
-  return (
-    <button
-      type="button"
-      onClick={() => onSelect?.(r)}
-      disabled={r.locked}
-      title={tip}
-      className={`relative h-12 w-full rounded-md px-1 text-[10px] leading-tight transition ${CELL[r.status]} ${
-        dim ? "opacity-25" : ""
-      } ${r.locked ? "cursor-not-allowed opacity-60" : "hover:ring-2 hover:ring-blue-300"}`}
-    >
-      {absent ? (
-        <span className="block text-[11px] font-semibold">Vắng</span>
-      ) : (
-        <>
-          <span className="block text-[11px] font-semibold">{r.checkIn || "--:--"}</span>
-          <span className="block opacity-80">{r.checkOut || (missing ? "?" : "")}</span>
-        </>
-      )}
-      {r.adjusted && <span className="absolute right-0.5 top-0 text-[9px] opacity-70">✎</span>}
-    </button>
-  );
-}
 
 export default function AttendanceGrid({ from, to, employees, rows, status = "all", onSelect }) {
   const days = useMemo(() => listDays(from, to), [from, to]);
-  const today = toISO(new Date());
+  const today = toISO(getNow());
 
   const byKey = useMemo(() => {
     const m = new Map();
@@ -123,7 +100,7 @@ export default function AttendanceGrid({ from, to, employees, rows, status = "al
         {Object.keys(CELL).map((s) => (
           <span key={s} className="inline-flex items-center gap-1.5">
             <span className={`h-2.5 w-2.5 rounded-sm ${DOT[s]}`} />
-            {s}
+            {STATUS_NAMES[s] || s}
           </span>
         ))}
         <span className="inline-flex items-center gap-1.5">
@@ -151,19 +128,13 @@ export default function AttendanceGrid({ from, to, employees, rows, status = "al
                 const wd = dt.getDay();
                 const weekend = wd === 0 || wd === 6;
                 return (
-                  <th
+                  <DayHeaderCell
                     key={d}
-                    className={`sticky top-0 z-20 border-b border-slate-200 px-1 py-2 text-center ${
-                      d === today ? "bg-blue-50" : "bg-white"
-                    }`}
-                  >
-                    <span className={`block text-[12px] font-semibold ${weekend ? "text-rose-500" : "text-[#59667a]"}`}>
-                      {WEEKDAYS[wd]}
-                    </span>
-                    <span className="block text-[11px] font-normal text-slate-400">
-                      {pad(dt.getDate())}/{pad(dt.getMonth() + 1)}
-                    </span>
-                  </th>
+                    label={WEEKDAYS[wd]}
+                    date={`${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}`}
+                    isToday={d === today}
+                    isWeekend={weekend}
+                  />
                 );
               })}
               <th
@@ -195,11 +166,13 @@ export default function AttendanceGrid({ from, to, employees, rows, status = "al
                   {days.map((d) => {
                     const r = byKey.get(`${e.id}_${d}`);
                     return (
-                      <td key={d} className={`border-b border-slate-100 p-1 ${d === today ? "bg-blue-50/40" : ""}`}>
+                      <td key={d} className={`border-b border-slate-100 p-1 ${d === today ? "bg-[#EEF2FB]/60" : ""}`}>
                         {r ? (
-                          <Cell r={r} dim={status !== "all" && r.status !== status} onSelect={onSelect} />
+                          <AttendanceCellCard r={r} dim={status !== "all" && r.status !== status} onSelect={onSelect} />
                         ) : (
-                          <div className="h-12 rounded-md bg-slate-50" />
+                          <div className="h-12 rounded-lg border border-dashed border-slate-200 bg-slate-50/40 text-[11px] text-slate-300 flex items-center justify-center">
+                            —
+                          </div>
                         )}
                       </td>
                     );

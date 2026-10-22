@@ -1,7 +1,8 @@
 import Modal from "../../../components/Modal";
 import Button from "../../../components/Button";
 import { Person, StatusPill } from "../../../components/TableKit";
-import { dayLabel, getCancelRule, getEditRule, statusOf } from "../../../utils/openShiftRules";
+import { formatMoney } from "../../../utils/format";
+import { dayLabel, getCancelRule, getEditRule, statusOf } from "../../../services/openShiftService";
 import { REG_STATUS, STATUS } from "./openShiftData";
 
 // Chi tiết ca trực mở: thông tin ca + danh sách nhận ca/đăng ký.
@@ -30,8 +31,9 @@ export default function ShiftDetailModal({ shift, busy, onClose, onApprove, onRe
           <div className="grid grid-cols-2 gap-4 rounded-lg border border-slate-200 p-4 sm:grid-cols-3">
             <Info label="Ngày">{dayLabel(shift.date)}</Info>
             <Info label="Ca">{shift.shiftName} ({shift.startTime} – {shift.endTime})</Info>
-            <Info label="Vai trò">{shift.role}</Info>
+            <Info label="Role_Tag">{shift.role}</Info>
             <Info label="Đã nhận / Cần">{attendees.length} / {shift.needed} người</Info>
+            <Info label="Tiền thưởng">{shift.bonus > 0 ? formatMoney(shift.bonus) : "Không có"}</Info>
             <div>
               <p className="mb-1 text-[13px] text-slate-600">Trạng thái</p>
               <StatusPill hex={STATUS[status]?.hex || "#94a3b8"}>{STATUS[status]?.label || status}</StatusPill>

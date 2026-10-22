@@ -19,11 +19,11 @@ export default function ExchangeToolbar({ filters, onChange, counts }) {
           onChange={(e) => set("q")(e.target.value)}
           placeholder="Tìm tên nhân viên, mã yêu cầu, lý do..."
           aria-label="Tìm yêu cầu đổi ca"
-          className="h-10 w-full rounded-lg border border-slate-200 px-3 text-[14px] outline-none placeholder:text-slate-400 focus:border-slate-400 focus:ring-4 focus:ring-slate-100 sm:w-72"
+          className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] text-slate-800 placeholder:text-slate-400 outline-none focus:border-[#3F62C4] focus:ring-2 focus:ring-[#3F62C4]/15 sm:w-72"
         />
         <FilterSelect label="Vai trò" value={filters.role} onChange={set("role")} options={ROLE_OPTIONS} />
         {canClear && (
-          <Button type="button" variant="ghost" size="lg" onClick={() => onChange(DEFAULT_FILTERS)}>
+          <Button type="button" variant="ghost" size="md" onClick={() => onChange(DEFAULT_FILTERS)}>
             Xóa bộ lọc
           </Button>
         )}

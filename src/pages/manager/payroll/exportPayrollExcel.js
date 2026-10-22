@@ -1,5 +1,5 @@
 import { exportReportExcel } from "../../../utils/exportExcel";
-import { PAYROLL_COLUMNS } from "../../../mocks/payroll";
+import { PAYROLL_COLUMNS } from "../../../services/payrollService";
 import { contractLabel } from "../../../components/PageKit";
 
 /**

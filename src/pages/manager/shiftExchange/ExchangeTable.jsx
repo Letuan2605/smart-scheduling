@@ -1,8 +1,8 @@
 import { RowActions, StatusPill } from "../../../components/TableKit";
 import { STATUS_META, dateBrief, initialsOf, shiftBrief } from "./exchangeShared";
 
-const th = "whitespace-nowrap px-2.5 py-3 text-left text-[13px] font-semibold text-slate-600";
-const td = "whitespace-nowrap px-2.5 py-3.5 align-middle";
+const th = "whitespace-nowrap px-4 py-3.5 text-left text-[13px] font-semibold text-slate-600 bg-slate-50 border-b border-slate-200";
+const td = "whitespace-nowrap px-4 py-3.5 align-middle";
 
 // Người trong yêu cầu: avatar chữ cái + tên + vai trò
 function Person({ name, role, tag }) {
@@ -51,27 +51,27 @@ export default function ExchangeTable({ rows, onOpen, onApprove, onReject }) {
 
   return (
     <>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto rounded-xl border border-slate-200">
         <table className="w-full text-[14px]">
           <thead>
-            <tr className="bg-slate-50">
-              <th className={`${th} rounded-l-lg`}>Người xin đổi</th>
+            <tr className="bg-slate-50 border-b border-slate-200">
+              <th className={th}>Người xin đổi</th>
               <th className={th}>Ca xin đổi</th>
               <th className={th}>Người nhận đổi</th>
               <th className={th}>Ca nhận</th>
               <th className={th}>Hình thức & lý do</th>
               <th className={th}>Trạng thái</th>
-              <th className={`${th} rounded-r-lg`} />
+              <th className={`${th} text-right`} />
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-100 text-[14px] text-slate-800">
             {rows.map((req) => {
               const meta = STATUS_META[req.status] ?? STATUS_META.cancelled;
               return (
                 <tr
                   key={req.id}
                   onClick={() => onOpen(req)}
-                  className="cursor-pointer border-b border-slate-100 text-slate-900 transition-colors last:border-0 hover:bg-slate-50"
+                  className="cursor-pointer transition-colors hover:bg-slate-50/80"
                 >
                   <td className={td}><Person name={req.requesterName} role={req.requesterRole} tag={req.requesterRoleTag} /></td>
                   <td className={td}><Shift shift={req.requesterShift} /></td>

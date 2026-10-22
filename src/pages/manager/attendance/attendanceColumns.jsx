@@ -1,10 +1,20 @@
+/**
+ * Tầng: Cấu hình bảng (Component / Table Columns)
+ * Chức năng: Định nghĩa cột và render ô hiển thị giờ vào - ra cho bảng Đối soát chấm công
+ * Liên quan: US21 (Đối soát chấm công), US22 (Điều chỉnh chấm công)
+ */
 /* eslint-disable react-refresh/only-export-components */
 import { Person, StatusPill, RowActions } from "../../../components/TableKit";
 import { STATUS_VI, STATUS_HEX, toMin, fmtDuration } from "./attendanceData";
 
-// "08:05 ····· 7g55 ····· 16:00"
+// Hiển thị giờ vào – ra dạng "08:05 ····· 7g55 ····· 16:00"
 export function InOut({ r }) {
   if (r.status === "Absent") return <span className="text-slate-400">Không có dữ liệu</span>;
+  if (r.status === "Upcoming") return <span className="text-slate-400">Chưa bắt đầu</span>;
+  if (r.status === "On-Leave") return <span className="font-medium text-purple-600">Nghỉ phép</span>;
+  if (r.status === "In-Progress" && !r.checkIn) {
+    return <span className="font-medium text-[#3F62C4]">Chờ check-in</span>;
+  }
   const a = toMin(r.checkIn);
   const b = toMin(r.checkOut);
   return (
@@ -15,7 +25,11 @@ export function InOut({ r }) {
         {a != null && b != null ? fmtDuration(b - a) : "—"}
         <span className="w-5 border-t border-dotted border-slate-300" />
       </span>
-      {r.checkOut ? <span>{r.checkOut}</span> : <span className="font-medium text-slate-900">Chưa có giờ ra</span>}
+      {r.checkOut ? (
+        <span>{r.checkOut}</span>
+      ) : (
+        <span className="font-medium text-slate-900">{r.status === "In-Progress" ? "Đang làm" : "Chưa có giờ ra"}</span>
+      )}
     </span>
   );
 }

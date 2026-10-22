@@ -1,13 +1,22 @@
+/**
+ * Tầng: Trang quản lý (Manager / Shift Exchange)
+ * Chức năng: Đối soát và phê duyệt yêu cầu đổi ca giữa nhân viên (US13, US14, US15)
+ * Quy tắc: Dùng chung PageCard (tiêu đề h1 ở hàng 1, mô tả ở hàng 2)
+ */
+
 import { useEffect, useMemo, useState } from "react";
-import { getExchangeRequests, managerApproveExchange, managerRejectExchange } from "../../../utils/shiftExchangeMockData";
+import {
+  getExchangeRequests,
+  managerApproveExchange,
+  managerRejectExchange,
+  subscribeShiftExchange,
+} from "../../../services/shiftExchangeService";
+import { PageCard } from "../../../components/PageKit";
 import TablePagination from "../../../components/TablePagination";
 import { ExchangeDetailModal, RejectModal } from "./ExchangeModals";
 import ExchangeToolbar from "./ExchangeToolbar";
 import ExchangeTable from "./ExchangeTable";
 import { DEFAULT_FILTERS, NOTICE_STYLE, PAGE_SIZES, TABS, inTab } from "./exchangeShared";
-
-// Đổi ca - xem xét, đối soát ràng buộc và phê duyệt yêu cầu hoán đổi ca. Bố cục đồng bộ với trang Đơn xin nghỉ.
-// Trang này giữ dữ liệu và các thao tác; phần hiển thị nằm trong ExchangeToolbar, ExchangeTable và ExchangeModals.
 
 export default function ShiftExchangePage() {
   const [requests, setRequests] = useState(getExchangeRequests);
@@ -25,82 +34,82 @@ export default function ShiftExchangePage() {
     return () => clearTimeout(t);
   }, [notice]);
 
+  useEffect(() => {
+    const unsub = subscribeShiftExchange(() => {
+      setRequests(getExchangeRequests());
+    });
+    return unsub;
+  }, []);
+
   const handleFilterChange = (newFilters) => {
     setFilters(newFilters);
     setPage(1);
   };
 
-  const handlePageSizeChange = (newSize) => {
-    setPageSize(newSize);
+  const handlePageSizeChange = (newPageSize) => {
+    setPageSize(newPageSize);
     setPage(1);
   };
 
-  // ---------- thao tác ----------
   const approve = (id) => {
     try {
-      managerApproveExchange(id, "Quản lý đã phê duyệt và cập nhật vào lịch tuần.");
-      setRequests(getExchangeRequests());
-      setNotice({ message: "Đã phê duyệt yêu cầu đổi ca. Lịch tuần đã được cập nhật.", type: "success" });
+      managerApproveExchange(id);
+      setNotice({ message: "Đã phê duyệt yêu cầu đổi ca", type: "success" });
       setDetail(null);
-    } catch (err) {
-      setNotice({ message: err?.message || "Lỗi khi duyệt yêu cầu.", type: "error" });
+    } catch (e) {
+      setNotice({ message: e.message || "Phê duyệt thất bại", type: "error" });
     }
   };
 
-  const reject = (reason) => {
+  const reject = (id, reason) => {
     try {
-      managerRejectExchange(rejecting.id, reason);
-      setRequests(getExchangeRequests());
-      setNotice({ message: "Đã từ chối yêu cầu đổi ca.", type: "success" });
+      managerRejectExchange(id, reason);
+      setNotice({ message: "Đã từ chối yêu cầu đổi ca", type: "success" });
       setRejecting(null);
-    } catch (err) {
-      setNotice({ message: err?.message || "Lỗi khi từ chối yêu cầu.", type: "error" });
+      setDetail(null);
+    } catch (e) {
+      setNotice({ message: e.message || "Từ chối thất bại", type: "error" });
     }
   };
-
-  // ---------- lọc + phân trang ----------
-  const baseFiltered = useMemo(() => {
-    const q = filters.q.trim().toLowerCase();
-    return requests.filter((r) => {
-      const matchRole =
-        filters.role === "all" ||
-        r.requesterRole === filters.role ||
-        r.targetEmployeeRole === filters.role;
-      const matchQ =
-        !q ||
-        [r.id, r.requesterName, r.targetEmployeeName, r.reason, r.rejectReason].some((v) =>
-          v?.toLowerCase().includes(q)
-        );
-      return matchRole && matchQ;
-    });
-  }, [requests, filters.q, filters.role]);
 
   const counts = useMemo(() => {
-    const res = {};
-    TABS.forEach(([key]) => {
-      res[key] = baseFiltered.filter((r) => inTab(r, key)).length;
+    const acc = { all: requests.length };
+    TABS.forEach((t) => {
+      acc[t.id] = requests.filter((r) => inTab(r, t.id)).length;
     });
-    return res;
-  }, [baseFiltered]);
+    return acc;
+  }, [requests]);
 
-  const rows = baseFiltered.filter((r) => inTab(r, filters.status));
+  const rows = useMemo(() => {
+    return requests.filter((r) => {
+      if (filters.tab !== "all" && !inTab(r, filters.tab)) return false;
+      if (filters.status !== "all" && r.status !== filters.status) return false;
+      if (filters.type !== "all" && r.exchangeType !== filters.type) return false;
+      if (filters.role !== "all" && r.requesterRoleTag !== filters.role && r.targetRoleTag !== filters.role) {
+        return false;
+      }
+      if (filters.q) {
+        const query = filters.q.toLowerCase().trim();
+        const reqName = (r.requesterName || "").toLowerCase();
+        const tgtName = (r.targetName || "").toLowerCase();
+        if (!reqName.includes(query) && !tgtName.includes(query) && !r.id.toLowerCase().includes(query)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [requests, filters]);
+
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
   const safePage = Math.min(page, pageCount);
   const pageRows = rows.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      {/* TIÊU ĐỀ */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-6 py-5">
-        <div>
-          <h1 className="text-[18px] font-semibold leading-tight text-slate-900">Đổi ca làm việc</h1>
-          <p className="mt-1 text-[14px] text-slate-500">
-            Xem xét, đối soát ràng buộc và phê duyệt các yêu cầu hoán đổi ca giữa các nhân viên.
-          </p>
-        </div>
-      </div>
-
-      <div className="px-6">
+    <PageCard
+      title="Đổi ca"
+      subtitle="Xem xét, đối soát ràng buộc và phê duyệt các yêu cầu hoán đổi ca giữa các nhân viên."
+    >
+      <div>
         {notice && (
           <div
             role={notice.type === "error" ? "alert" : "status"}
@@ -158,6 +167,6 @@ export default function ShiftExchangePage() {
         onClose={() => setRejecting(null)}
         onConfirm={reject}
       />
-    </div>
+    </PageCard>
   );
 }

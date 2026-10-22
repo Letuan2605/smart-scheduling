@@ -1,5 +1,5 @@
 /**
- * Hằng số và hàm tiện ích cho module Giờ làm việc (US13)
+ * Hằng số và hàm tiện ích cho module Giờ làm việc (US12 - Tổng hợp giờ làm)
  */
 
 export const round1 = (n) => Math.round(n * 10) / 10;

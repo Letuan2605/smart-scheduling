@@ -6,7 +6,7 @@ import { STATUS_HEX } from "../../attendance/attendanceData";
 import { fmtNum, fmtMoney } from "../dashboardData";
 
 /**
- * Hook quản lý trạng thái, dữ liệu và bộ lọc của Dashboard quản lý (US27)
+ * Hook quản lý trạng thái, dữ liệu và bộ lọc của Dashboard quản lý (US24)
  */
 export function useDashboardData() {
   const [period, setPeriod] = useState("month");

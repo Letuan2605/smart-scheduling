@@ -15,7 +15,6 @@ import {
   ExportButton,
   Alert,
   Pagination,
-  HR_TABS,
   contractLabel,
 } from "../../../components/PageKit";
 import PayrollDetailModal from "./PayrollDetailModal";
@@ -36,6 +35,7 @@ function Icon({ d }) {
 
 /**
  * US23 - Bảng lương (Manager)
+ * Khôi phục đầy đủ 5 thẻ thống kê, bộ lọc, bảng, nút Xuất Excel như cũ
  */
 export default function PayrollPage() {
   const { user } = useAuth();
@@ -134,9 +134,8 @@ export default function PayrollPage() {
 
   return (
     <PageCard
-      title="Bảng lương"
+      title="Tính lương"
       subtitle="Tính lương theo giờ thực tế đã đối soát và hệ số ca"
-      tabs={HR_TABS}
       actions={
         <PeriodControl label="Kiểu chọn kỳ lương" options={PERIOD_OPTIONS} value={period} onChange={setPeriod}>
           {period === "month" ? (
@@ -165,7 +164,7 @@ export default function PayrollPage() {
               ))}
             </select>
           </div>
-          <Button type="button" variant="ghost" size="lg" onClick={resetFilters} disabled={!canClear}>
+          <Button type="button" variant="ghost" size="md" onClick={resetFilters} disabled={!canClear}>
             Xóa bộ lọc
           </Button>
           <ExportButton onClick={handleExport} disabled={!calculated || rows.length === 0 || exporting || !!rangeError} loading={exporting} />
@@ -173,7 +172,7 @@ export default function PayrollPage() {
             type="button"
             onClick={handleRun}
             disabled={!!rangeError || loading}
-            className="h-10 whitespace-nowrap rounded-lg bg-slate-900 px-5 text-[14px] font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+            className="h-9 whitespace-nowrap rounded-lg bg-[#3F62C4] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#3452A8] disabled:cursor-not-allowed disabled:opacity-40"
           >
             Tính lương
           </button>

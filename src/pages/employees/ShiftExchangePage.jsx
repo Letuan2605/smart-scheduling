@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   ArrowLeftRight,
   Plus,
@@ -16,13 +16,14 @@ import {
   createExchangeRequest,
   peerRespondExchange,
   cancelExchangeRequest,
-} from "../../utils/shiftExchangeMockData";
+  subscribeShiftExchange,
+} from "../../services/shiftExchangeService";
 import {
   employeeRoster,
   getEmployeeById,
   initialDays,
-} from "../../mocks/scheduleMockData";
-import { WEEKLY_PATTERN } from "../../mocks/workHours";
+  WEEKLY_PATTERN,
+} from "../../services/scheduleService";
 
 const STATUS_CONFIG = {
   pending_peer: {
@@ -75,6 +76,13 @@ export default function EmployeeShiftExchangePage() {
   // Danh sách yêu cầu
   const [requests, setRequests] = useState(getExchangeRequests);
 
+  useEffect(() => {
+    const unsub = subscribeShiftExchange(() => {
+      setRequests(getExchangeRequests());
+    });
+    return unsub;
+  }, []);
+
   // Tab: 'incoming' (Gửi đến tôi) | 'outgoing' (Tôi đã gửi) | 'all' (Tất cả)
   const [activeTab, setActiveTab] = useState("incoming");
 
@@ -109,6 +117,7 @@ export default function EmployeeShiftExchangePage() {
         shiftId: hours.id,
         shiftName: `Ca ${shiftName.toLowerCase()}`,
         date: `${day.fullDate.split(",")[0]}, ${day.date}`,
+        isoDate: day.iso,
         time: hours.time,
       };
     });
@@ -134,6 +143,7 @@ export default function EmployeeShiftExchangePage() {
         shiftId: hours.id,
         shiftName: `Ca ${shiftName.toLowerCase()}`,
         date: `${day.fullDate.split(",")[0]}, ${day.date}`,
+        isoDate: day.iso,
         time: hours.time,
       };
     });

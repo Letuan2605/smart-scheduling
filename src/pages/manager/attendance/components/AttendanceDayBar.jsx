@@ -1,3 +1,8 @@
+/**
+ * Tầng: Thành phần hiển thị (Component) - Thanh trực quan ca làm việc
+ * Chức năng: Hiển thị thanh tiến trình trực quan ca làm việc, giờ vào - ra thực tế so với lịch
+ * Liên quan: US21 (Đối soát chấm công)
+ */
 import { STATUS_VI, STATUS_HEX, toMin, schedParts, pct } from "../attendanceData";
 
 export function Segment({ from, to, className = "", style }) {
@@ -15,6 +20,8 @@ export function DayBar({ row }) {
   const color = STATUS_HEX[row.status] || "#94a3b8";
   const absent = row.status === "Absent";
   const missing = row.status === "Missing-Checkout";
+  const upcoming = row.status === "Upcoming";
+  const onLeave = row.status === "On-Leave";
 
   return (
     <div
@@ -28,6 +35,15 @@ export function DayBar({ row }) {
           <Segment from={s} to={e} style={{ backgroundColor: color }} />
           <span className="absolute inset-0 grid place-items-center text-[13px] font-semibold text-white">Vắng mặt</span>
         </>
+      )}
+      {upcoming && (
+        <span className="absolute inset-0 grid place-items-center text-[12px] font-medium text-slate-500">Chưa diễn ra</span>
+      )}
+      {onLeave && (
+        <span className="absolute inset-0 grid place-items-center text-[12px] font-medium text-purple-700">Nghỉ phép</span>
+      )}
+      {!absent && !upcoming && !onLeave && inMin == null && (
+        <span className="absolute inset-0 grid place-items-center text-[12px] font-medium text-amber-700">Chờ check-in</span>
       )}
       {!absent && inMin != null && (
         missing ? (

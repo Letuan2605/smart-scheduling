@@ -5,7 +5,7 @@ import {
   buildAttendance as dbBuildAttendance,
   adjustAttendance,
   getShiftHistory,
-} from "./db";
+} from "./db.js";
 
 export { STATUSES };
 

@@ -1,5 +1,12 @@
-import { employeeRoster } from "../../../mocks/scheduleMockData";
+/**
+ * Tầng: Trang quản lý (Manager / Leave)
+ * Chức năng: Quản lý đơn xin nghỉ của nhân viên (US07, US08)
+ * Quy tắc: Dùng chung PageCard (tiêu đề h1 + nút hành động ở hàng 1, mô tả ở hàng 2)
+ */
+
+import { employeeRoster } from "../../../services/scheduleService";
 import Button from "../../../components/Button";
+import { PageCard } from "../../../components/PageKit";
 import TablePagination from "../../../components/TablePagination";
 import LeaveDetailModal from "./components/LeaveDetailModal";
 import RejectLeaveModal from "./components/RejectLeaveModal";
@@ -29,12 +36,12 @@ export default function LeavePage() {
     notice,
     counts,
     coverageRate,
-    rows,
     pageRows,
+    rows,
     pageCount,
-    handleFilterChange,
-    handlePageSizeChange,
     setPage,
+    handlePageSizeChange,
+    handleFilterChange,
     openDetail,
     approve,
     reject,
@@ -47,27 +54,26 @@ export default function LeavePage() {
   } = useLeaveRequests();
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      {/* TIÊU ĐỀ */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-6 py-5">
-        <div>
-          <h1 className="text-[18px] font-semibold leading-tight text-slate-900">Đơn xin nghỉ</h1>
-          <p className="mt-1 text-[14px] text-slate-500">
-            Theo dõi, phê duyệt đơn xin nghỉ và để AI gợi ý người thay ca phù hợp. Tỷ lệ lấp ca bằng AI:{" "}
-            <b className="font-semibold tabular-nums text-slate-700">{coverageRate}%</b>
-          </p>
-        </div>
+    <PageCard
+      title="Đơn xin nghỉ"
+      subtitle={
+        <>
+          Theo dõi, phê duyệt đơn xin nghỉ và để AI gợi ý người thay ca phù hợp. Tỷ lệ lấp ca bằng AI:{" "}
+          <b className="font-semibold tabular-nums text-slate-700">{coverageRate}%</b>
+        </>
+      }
+      actions={
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="lg" onClick={resetData}>
+          <Button type="button" variant="outline" size="md" onClick={resetData}>
             Đặt lại dữ liệu mẫu
           </Button>
-          <Button type="button" onClick={() => setCreating(true)}>
+          <Button type="button" size="md" onClick={() => setCreating(true)}>
             + Tạo đơn xin nghỉ
           </Button>
         </div>
-      </div>
-
-      <div className="px-6">
+      }
+    >
+      <div>
         {notice && (
           <div
             role={notice.type === "error" ? "alert" : "status"}
@@ -130,6 +136,6 @@ export default function LeavePage() {
           onSubmit={createLeave}
         />
       )}
-    </div>
+    </PageCard>
   );
 }

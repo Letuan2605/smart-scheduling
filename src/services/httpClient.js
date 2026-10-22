@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const httpClient = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:8000/api",
+  baseURL: import.meta.env?.VITE_API_URL || "http://localhost:8000/api",
 });
 
 // Gắn JWT vào mọi request

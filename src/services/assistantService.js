@@ -1,4 +1,4 @@
-// Dịch vụ gọi Trợ lý AI (FR13 / US24).
+// US27 - Dịch vụ Trợ lý AI hội thoại (Manager).
 // Frontend KHÔNG gọi thẳng LLM (sẽ lộ API key). Frontend chỉ gọi backend: POST /api/assistant/chat.
 // Backend mới là nơi lấy dữ liệu, ẩn danh, gọi LLM rồi trả câu trả lời về.
 
@@ -76,7 +76,7 @@ async function mockReply(question, signal) {
       { type: "table", columns: ["Nhân viên", "Ca", "Ngày"], rows: [["Nguyễn Văn An", "Sáng", "Hôm qua"], ["Trần Thị Bích", "Tối", "Thứ Ba"]] },
       { type: "insight", tone: "warn", title: "Cần xử lý trước khi chốt lương", text: "Nếu không nhập giờ ra, hai nhân viên này sẽ bị tính thiếu khoảng 8 giờ làm trong kỳ lương." },
       { type: "actions", items: [{ label: "Mở Chấm công để nhập giờ ra", to: ROUTES.attendance }] },
-      { type: "source", text: "Nguồn: Chấm công 12/10 – 17/10/2026" },
+      { type: "source", text: "Nguồn: Chấm công tuần này" },
     ] };
 
   if (has("tóm tắt", "summary"))
@@ -95,7 +95,7 @@ async function mockReply(question, signal) {
         { label: "Đơn xin nghỉ", to: ROUTES.leave },
         { label: "Ca trực mở", to: ROUTES.openShifts },
       ] },
-      { type: "source", text: "Nguồn: lịch Official, chấm công, đơn nghỉ tuần 12/10 – 18/10/2026" },
+      { type: "source", text: "Nguồn: lịch Official, chấm công, đơn nghỉ tuần này" },
     ] };
 
   // Người thay thế: AI chỉ gợi ý, việc chọn người nằm ở màn hình Yêu cầu nghỉ (US18)
@@ -123,7 +123,7 @@ async function mockReply(question, signal) {
       { type: "table", columns: ["Nhân viên", "Giờ lịch", "Giờ thực tế", "Chênh lệch"], rows: [["Nguyễn Văn An", "40h", "41h", "+1h"], ["Trần Thị Bích", "40h", "38h", "-2h"], ["Lê Minh Cường", "24h", "22h", "-2h"]] },
       { type: "insight", tone: "info", title: "Nhận xét", text: "Tổng giờ thực tế đạt 97% so với lịch. Hai người làm thiếu 2 giờ là Trần Thị Bích và Lê Minh Cường, có thể do đi trễ hoặc về sớm." },
       { type: "actions", items: [{ label: "Mở Giờ làm để xem chi tiết và xuất báo cáo", to: ROUTES.hours }] },
-      { type: "source", text: "Nguồn: Tổng hợp giờ làm tuần 12/10 – 18/10/2026" },
+      { type: "source", text: "Nguồn: Tổng hợp giờ làm tuần này" },
     ] };
 
   if (has("thiếu", "understaffed", "short"))
@@ -137,7 +137,7 @@ async function mockReply(question, signal) {
       { type: "insight", tone: "warn", title: "Ca thiếu người", text: "Ca Sáng thứ Ba cần 2 Pha chế nhưng mới có 1. Hiện còn 2 Pha chế rảnh ca này nhưng chưa được xếp." },
       { type: "insight", tone: "info", title: "Gợi ý", text: "Tạo Open Shift để nhân viên đăng ký, hoặc chạy lại xếp lịch sau khi nới ràng buộc. Quyết định thuộc về bạn." },
       { type: "actions", items: [{ label: "Tạo Open Shift", to: ROUTES.openShifts }, { label: "Mở Lịch làm việc", to: ROUTES.schedule }] },
-      { type: "source", text: "Nguồn: lịch Official và nhu cầu nhân sự tuần 12/10 – 18/10/2026" },
+      { type: "source", text: "Nguồn: lịch Official và nhu cầu nhân sự tuần này" },
     ] };
 
   if (has("trễ", "late"))
@@ -150,7 +150,7 @@ async function mockReply(question, signal) {
       { type: "insight", tone: "warn", title: "Nhận xét", text: "Lê Minh Cường chiếm 57% số lần đi trễ (4/7), cả 4 lần đều ở ca Sáng. Có thể ca Sáng chưa phù hợp với bạn này." },
       { type: "insight", tone: "info", title: "Gợi ý", text: "Cân nhắc trao đổi trực tiếp hoặc xem lại lịch rảnh của nhân viên này trước khi xếp ca Sáng tiếp theo." },
       { type: "actions", items: [{ label: "Mở Chấm công", to: ROUTES.attendance }] },
-      { type: "source", text: "Nguồn: Chấm công 01/10 – 17/10/2026" },
+      { type: "source", text: "Nguồn: Chấm công kỳ hiện tại" },
     ] };
 
   if (has("vượt", "overtime", "exceed"))
@@ -161,7 +161,7 @@ async function mockReply(question, signal) {
         { label: "Lê Minh Cường", value: 24, display: "24/40h", color: "#10b981" },
       ] },
       { type: "insight", tone: "good", title: "Nhận xét", text: "Không ai vượt giới hạn 40h/tuần. Nguyễn Văn An sát ngưỡng nhất (38/40h), nên tránh xếp thêm ca cho bạn này." },
-      { type: "source", text: "Nguồn: lịch Official tuần 12/10 – 18/10/2026" },
+      { type: "source", text: "Nguồn: lịch Official tuần này" },
     ] };
 
   if (has("lương", "salary", "payroll"))
@@ -183,7 +183,7 @@ async function mockReply(question, signal) {
       { type: "table", columns: ["Nhân viên", "Vai trò", "Thời gian", "Người thay"], rows: [["Phạm Thị Dung", "Pha chế", "Thứ Hai – Thứ Tư", "Đã có"], ["Lê Minh Cường", "Phục vụ", "Thứ Sáu", "Chưa có"]] },
       { type: "insight", tone: "warn", title: "Cần xử lý", text: "Ngày nghỉ Thứ Sáu của Lê Minh Cường chưa có người thay, ca này sẽ thiếu 1 người nếu không xử lý." },
       { type: "actions", items: [{ label: "Xem gợi ý người thay", to: ROUTES.leave }, { label: "Tạo Open Shift", to: ROUTES.openShifts }] },
-      { type: "source", text: "Nguồn: Đơn xin nghỉ tuần 12/10 – 18/10/2026" },
+      { type: "source", text: "Nguồn: Đơn xin nghỉ tuần này" },
     ] };
 
   return {

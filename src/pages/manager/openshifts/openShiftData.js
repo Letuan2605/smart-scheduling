@@ -1,4 +1,4 @@
-import { MAX_NEEDED, ROLES, addDaysISO, dayLabel, todayISO } from "../../../utils/openShiftRules";
+import { MAX_NEEDED, ROLES, addDaysISO, dayLabel, todayISO } from "../../../services/openShiftService";
 
 // Nhãn hiển thị, màu và vài hàm dựng dữ liệu cho trang Ca trực mở.
 // Màu: mỗi trạng thái đúng một màu, dùng chung cho huy hiệu trên bảng và trong hộp thoại.

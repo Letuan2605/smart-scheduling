@@ -8,7 +8,8 @@ import {
   toISO,
   toVN,
   startOfDay,
-} from "./workHours";
+} from "./workHoursMock.js";
+import { getNow } from "./dateUtils.js";
 
 import {
   liveEmployeeRoster,
@@ -17,7 +18,9 @@ import {
   saveSchedules as dbSaveSchedules,
   confirmSchedule as dbConfirmSchedule,
   isScheduleConfirmed as dbIsScheduleConfirmed,
-} from "./db";
+  getShiftTemplates as dbGetShiftTemplates,
+  saveShiftTemplates as dbSaveShiftTemplates,
+} from "./db.js";
 
 // 1. DANH SÁCH NHÂN VIÊN (ĐỒNG BỘ 100% TỪ DB - SINGLE SOURCE OF TRUTH)
 export const employeeRoster = liveEmployeeRoster;
@@ -27,7 +30,7 @@ export const getEmployeeById = (id) => dbGetEmployeeById(id);
 
 
 // 2. TÍNH TOÁN 7 NGÀY TRONG TUẦN HIỆN TẠI (ĐỒNG BỘ ĐỘNG VỚI WORKHOURS)
-export const getWeekDays = (baseDate = new Date()) => {
+export const getWeekDays = (baseDate = getNow()) => {
   const mon = mondayOf(startOfDay(baseDate));
   const dayNames = [
     { id: "T2", label: "T2", name: "Thứ 2" },
@@ -56,9 +59,9 @@ export const getWeekDays = (baseDate = new Date()) => {
   });
 };
 
-export const initialDays = getWeekDays();
+export const initialDays = getWeekDays(getNow());
 
-export const getCurrentWeekLabel = (baseDate = new Date()) => {
+export const getCurrentWeekLabel = (baseDate = getNow()) => {
   const mon = mondayOf(startOfDay(baseDate));
   const sun = addDays(mon, 6);
   return `Tuần ${toVN(toISO(mon))} – ${toVN(toISO(sun))}`;
@@ -323,7 +326,7 @@ export const initialConstraints = [
   },
 ];
 
-export const WEEK_LABEL = "Tuần 12/10/2026 – 18/10/2026";
+export const WEEK_LABEL = getCurrentWeekLabel(getNow());
 
 // Hàm hợp nhất cấu hình từ Ca & Ràng buộc (ShiftConfig) sang Tạo lịch tự động
 export function mergeConfigConstraints(baseConstraints, savedConstraintsList) {
@@ -437,7 +440,7 @@ export const generateInitialSchedules = () => {
           : `evening_${dayKey}`;
 
       if (sched[shiftKey]) {
-        sched[shiftKey].assigned.push(emp);
+        sched[shiftKey].assigned.push(emp.id);
       }
     });
   });
@@ -451,25 +454,11 @@ export const saveSchedules = (schedules) => dbSaveSchedules(schedules);
 export const confirmSchedule = (schedules) => dbConfirmSchedule(schedules);
 export const isScheduleConfirmed = () => dbIsScheduleConfirmed();
 
-const TEMPLATE_STORAGE_KEY = "smart_scheduling_shift_templates";
-
-
+// Kho ca mẫu đã được hợp nhất về db.shiftConfig (SMART_SCHEDULING_DB_V1)
 export const getSavedTemplates = () => {
-  try {
-    const raw = localStorage.getItem(TEMPLATE_STORAGE_KEY);
-    if (raw) {
-      return JSON.parse(raw);
-    }
-  } catch (err) {
-    console.error("Failed to load templates from localStorage:", err);
-  }
-  return initialShiftTemplates;
+  return dbGetShiftTemplates();
 };
 
 export const saveTemplates = (templates) => {
-  try {
-    localStorage.setItem(TEMPLATE_STORAGE_KEY, JSON.stringify(templates));
-  } catch (err) {
-    console.error("Failed to save templates to localStorage:", err);
-  }
+  return dbSaveShiftTemplates(templates);
 };
