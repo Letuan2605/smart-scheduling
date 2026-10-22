@@ -8,7 +8,7 @@ import {
   FileCheck2,
 } from "lucide-react";
 
-import { PageCard, StatStrip } from "../../../components/PageKit";
+import { PageCard } from "../../../components/PageKit";
 import {
   SCHEDULE_TABS,
   WEEK_LABEL,
@@ -47,8 +47,7 @@ export default function SchedulePage() {
     selectedInfo,
     uniqueEmployeesCount,
     employeeRoster,
-    statItems,
-    handleCellClick,
+handleCellClick,
     handleOpenEditModal,
     handleGoToOpenShift,
     toggleConstraint,
@@ -142,7 +141,6 @@ export default function SchedulePage() {
           </button>
         </div>
       }
-      stats={<StatStrip items={statItems} />}
     >
       {/* 3 Cột chức năng */}
       <div className="pt-6 grid grid-cols-1 gap-6 xl:grid-cols-12">

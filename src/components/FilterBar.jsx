@@ -2,6 +2,7 @@
 // để giao diện luôn giống nhau: tiêu đề trang, ô lọc, nút "Xóa bộ lọc" và "Xuất Excel".
 
 export const PERIOD_OPTIONS = [
+  { value: "today", label: "Hôm nay" },
   { value: "week", label: "Tuần này" },
   { value: "month", label: "Tháng này" },
   { value: "range", label: "Tùy chọn" },

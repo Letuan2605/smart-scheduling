@@ -1,6 +1,8 @@
 import { pad } from "../../../utils/format";
 
 export const PERIOD_OPTIONS = [
+  { value: "today", label: "Hôm nay" },
+  { value: "week", label: "Tuần này" },
   { value: "month", label: "Theo tháng" },
   { value: "range", label: "Tùy chọn" },
 ];

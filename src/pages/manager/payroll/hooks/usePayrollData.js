@@ -6,10 +6,41 @@ import { currentMonth, monthRange } from "../payrollData";
  * Hook quản lý trạng thái, dữ liệu và bộ lọc của Bảng lương (US23)
  */
 export function usePayrollData() {
-  const [period, setPeriod] = useState("month");
+  const [period, setPeriodState] = useState(() => {
+    try {
+      return sessionStorage.getItem("SMART_SCHEDULING_HR_PERIOD") || "week";
+    } catch {
+      return "week";
+    }
+  });
   const [month, setMonth] = useState(currentMonth());
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  const [fromDate, setFromDateState] = useState(() => {
+    try {
+      return sessionStorage.getItem("SMART_SCHEDULING_HR_FROM") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [toDate, setToDateState] = useState(() => {
+    try {
+      return sessionStorage.getItem("SMART_SCHEDULING_HR_TO") || "";
+    } catch {
+      return "";
+    }
+  });
+
+  const setPeriod = (p) => {
+    setPeriodState(p);
+    try { sessionStorage.setItem("SMART_SCHEDULING_HR_PERIOD", p); } catch { /* Bỏ qua lỗi */ }
+  };
+  const setFromDate = (f) => {
+    setFromDateState(f);
+    try { sessionStorage.setItem("SMART_SCHEDULING_HR_FROM", f); } catch { /* Bỏ qua lỗi */ }
+  };
+  const setToDate = (t) => {
+    setToDateState(t);
+    try { sessionStorage.setItem("SMART_SCHEDULING_HR_TO", t); } catch { /* Bỏ qua lỗi */ }
+  };
   const [contract, setContract] = useState("all");
   const [search, setSearch] = useState("");
 
@@ -19,15 +50,14 @@ export function usePayrollData() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   const canClear =
-    period !== "month" ||
-    month !== currentMonth() ||
+    period !== "week" ||
     fromDate !== "" ||
     toDate !== "" ||
     contract !== "all" ||
     search !== "";
 
   const resetFilters = () => {
-    setPeriod("month");
+    setPeriod("week");
     setMonth(currentMonth());
     setFromDate("");
     setToDate("");
@@ -37,18 +67,23 @@ export function usePayrollData() {
 
   const rangeError = useMemo(() => {
     if (period === "month") return month ? "" : "Vui lòng chọn tháng/năm.";
-    if (!fromDate || !toDate) return "Vui lòng chọn đủ Từ ngày và Đến ngày.";
-    if (fromDate > toDate) return "“Từ ngày” không được lớn hơn “Đến ngày”.";
+    if (period === "range") {
+      if (!fromDate || !toDate) return "Vui lòng chọn đủ Từ ngày và Đến ngày.";
+      if (fromDate > toDate) return "“Từ ngày” không được lớn hơn “Đến ngày”.";
+    }
     return "";
   }, [period, month, fromDate, toDate]);
 
-  // Đổi tháng/năm thành khoảng ngày để service xử lý đồng nhất
+  // Đổi tháng/năm hoặc kỳ thành tham số truy vấn
   const query = useMemo(() => {
     if (period === "month" && month) {
       const m = monthRange(month);
       return { period: "range", from: m.from, to: m.to, label: m.label };
     }
-    return { period: "range", from: fromDate, to: toDate };
+    if (period === "range") {
+      return { period: "range", from: fromDate, to: toDate };
+    }
+    return { period };
   }, [period, month, fromDate, toDate]);
 
   // Lắng nghe cập nhật từ Single Source of Truth

@@ -170,7 +170,7 @@ export default function AttendancePage() {
           {period === "range" ? (
             <DateRangeInputs from={fromDate} to={toDate} onFrom={setFromDate} onTo={setToDate} />
           ) : (
-            <span className="whitespace-nowrap tabular-nums">{period === "today" ? fmtDate(currentTime) : weekLabel}</span>
+            <span className="whitespace-nowrap tabular-nums">{data?.periodLabel ?? (period === "today" ? fmtDate(currentTime) : weekLabel)}</span>
           )}
         </PeriodControl>
       }
@@ -305,14 +305,24 @@ export default function AttendancePage() {
             {counts.total === 0 ? (
               <p className="py-10 text-center text-[15px] text-slate-500">Chưa có dữ liệu chấm công trong khoảng đã chọn.</p>
             ) : view === "grid" ? (
-              <AttendanceGrid
-                from={data.from}
-                to={data.to}
-                employees={gridEmployees}
-                rows={allRows}
-                status={status}
-                onSelect={(row) => setDetail({ employeeId: row.employeeId, rowId: row.id })}
-              />
+              <>
+                {(period === "today" || (data?.from && data?.to && data.from === data.to)) && (
+                  <div className="mb-3 flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2 text-[13px] text-amber-800">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-amber-600">ℹ</span>
+                      <span>Đang xem 1 ngày. Chọn <strong>'Tuần này'</strong> để xem cả tuần.</span>
+                    </div>
+                  </div>
+                )}
+                <AttendanceGrid
+                  from={data.from}
+                  to={data.to}
+                  employees={gridEmployees}
+                  rows={allRows}
+                  status={status}
+                  onSelect={(row) => setDetail({ employeeId: row.employeeId, rowId: row.id })}
+                />
+              </>
             ) : rows.length === 0 ? (
               <p className="py-10 text-center text-[15px] text-slate-500">Không có bản ghi phù hợp với bộ lọc hiện tại.</p>
             ) : (

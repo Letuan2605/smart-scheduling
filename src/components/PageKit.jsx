@@ -1,7 +1,7 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import Button from "./Button";
 import { inputClass } from "./FilterBar";
-import { getPageTitle } from "../constants/menuConfig";
+import { getBreadcrumbItems } from "../constants/menuConfig";
 
 // Các phần dùng chung của trang quản lý (Chấm công, Giờ làm, Bảng lương, ...).
 // Đặt file tại: src/components/PageKit.jsx
@@ -48,30 +48,46 @@ function SubNav({ tabs }) {
   );
 }
 
-// ---------- đầu trang: Tiêu đề h1 + subtitle + actions + tabs ----------
-// Quy tắc (VIỆC 1): KHÔNG có "Home /", KHÔNG có breadcrumb.
-// Hàng 1: Bên trái là TÊN TRANG (h1 đậm, text-[18px] font-semibold text-slate-900), bên phải là bộ chọn kỳ / nút hành động.
-// Hàng 2: Dòng mô tả nhỏ màu xám (text-[14px] text-slate-500).
-// Hàng 3 (chỉ trang có tab gạch chân: Chấm công | Giờ làm, Tạo lịch tự động | Lịch đã tạo): dải tab.
+// ---------- đầu trang: Tiêu đề Breadcrumb (Mục A) + subtitle + actions + tabs ----------
+// Quy tắc Mục A:
+// Hàng 1: Trái = Breadcrumb đầy đủ (mục hiện tại chữ đậm đen, mục cha chữ xám, bấm được); Phải = bộ chọn kỳ / nút hành động.
+// Hàng 2: Dòng mô tả nhỏ màu xám (subtitle).
+// Hàng 3 (chỉ có ở nhóm có tab: Tạo lịch tự động | Lịch đã tạo, Chấm công | Giờ làm): Dải tab gạch chân.
+// KHÔNG có h1 chữ to nào nữa. Breadcrumb trong khung là tiêu đề duy nhất.
 export function PageHeader({ title, subtitle, actions, tabs, breadcrumbs }) {
   const { pathname } = useLocation();
-  const displayTitle = title ?? (breadcrumbs && breadcrumbs[breadcrumbs.length - 1]?.label) ?? getPageTitle(pathname);
-  const hasHeader = displayTitle || subtitle || actions || tabs;
-  if (!hasHeader) return null;
+  const crumbs = breadcrumbs ?? getBreadcrumbItems(pathname);
 
   return (
-    <div className={`border-b border-slate-200 px-6 pt-5 ${tabs ? "pb-0" : "pb-5"}`}>
-      {/* HÀNG 1: Tên trang bên trái (h1) + Nút hành động / Bộ chọn kỳ bên phải */}
+    <div data-title={title} className={`border-b border-slate-200 px-6 pt-5 ${tabs ? "pb-0" : "pb-5"}`}>
+      {/* HÀNG 1: Breadcrumb bên trái (tiêu đề duy nhất) + Bộ chọn kỳ / nút hành động bên phải */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-[18px] font-semibold leading-tight text-slate-900">
-          {displayTitle}
-        </h1>
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[15px]">
+          {crumbs.map((c, i) => {
+            const isLast = i === crumbs.length - 1;
+            return (
+              <span key={i} className="inline-flex items-center gap-2">
+                {i > 0 && <span className="select-none text-slate-400">/</span>}
+                {isLast ? (
+                  <span className="font-bold text-slate-900">{c.label}</span>
+                ) : (
+                  <Link
+                    to={c.to || "/manager/dashboard"}
+                    className="text-slate-500 transition-colors hover:text-slate-800"
+                  >
+                    {c.label}
+                  </Link>
+                )}
+              </span>
+            );
+          })}
+        </nav>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
 
       {/* HÀNG 2: Dòng mô tả nhỏ màu xám */}
       {subtitle && (
-        <p className="mt-1 text-[14px] leading-normal text-slate-500">
+        <p className="mt-1 text-[13.5px] leading-normal text-slate-500">
           {subtitle}
         </p>
       )}

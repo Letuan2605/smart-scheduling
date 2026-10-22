@@ -859,6 +859,10 @@ export function adjustAttendance(id, { checkIn, checkOut, reason, modifier } = {
 // ==========================================
 export function resolvePeriod({ period = "week", from = "", to = "" }) {
   const today = startOfDay(getNow());
+  if (period === "today") {
+    const d = toISO(today);
+    return { from: d, to: d, label: `Hôm nay (${toVN(d)})` };
+  }
   if (period === "month") {
     const a = new Date(today.getFullYear(), today.getMonth(), 1);
     const b = new Date(today.getFullYear(), today.getMonth() + 1, 0);

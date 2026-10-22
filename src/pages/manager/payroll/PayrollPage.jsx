@@ -140,8 +140,10 @@ export default function PayrollPage() {
         <PeriodControl label="Kiểu chọn kỳ lương" options={PERIOD_OPTIONS} value={period} onChange={setPeriod}>
           {period === "month" ? (
             <input aria-label="Tháng/năm" type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-36 bg-transparent text-[14px] outline-none" />
-          ) : (
+          ) : period === "range" ? (
             <DateRangeInputs from={fromDate} to={toDate} onFrom={setFromDate} onTo={setToDate} />
+          ) : (
+            <span className="whitespace-nowrap tabular-nums">{data?.periodLabel ?? "—"}</span>
           )}
         </PeriodControl>
       }
