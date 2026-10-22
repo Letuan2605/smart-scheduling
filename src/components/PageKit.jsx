@@ -62,18 +62,18 @@ export function PageHeader({ title, subtitle, actions, tabs, breadcrumbs }) {
     <div data-title={title} className={`border-b border-slate-200 px-6 pt-5 ${tabs ? "pb-0" : "pb-5"}`}>
       {/* HÀNG 1: Breadcrumb bên trái (tiêu đề duy nhất) + Bộ chọn kỳ / nút hành động bên phải */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[15px]">
+        <nav aria-label="Tiêu đề trang" className="flex items-center gap-2.5 text-[24px]">
           {crumbs.map((c, i) => {
             const isLast = i === crumbs.length - 1;
             return (
-              <span key={i} className="inline-flex items-center gap-2">
-                {i > 0 && <span className="select-none text-slate-400">/</span>}
+              <span key={i} className="inline-flex items-center gap-2.5">
+                {i > 0 && <span className="select-none text-slate-400 font-normal text-[22px]">›</span>}
                 {isLast ? (
-                  <span className="font-bold text-slate-900">{c.label}</span>
+                  <h1 className="text-[24px] font-bold tracking-tight text-slate-900 leading-tight">{c.label}</h1>
                 ) : (
                   <Link
                     to={c.to || "/manager/dashboard"}
-                    className="text-slate-500 transition-colors hover:text-slate-800 rounded outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0]"
+                    className="text-[24px] font-medium text-slate-500 transition-colors hover:text-slate-800 rounded outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0] leading-tight"
                   >
                     {c.label}
                   </Link>

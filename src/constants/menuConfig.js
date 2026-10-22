@@ -113,39 +113,35 @@ export function getPageTitle(pathname) {
  * @returns {Array<{label: string, to?: string}>} Mảng các mẩu breadcrumb
  */
 export function getBreadcrumbItems(pathname) {
-  // 1. Nhóm Lịch làm việc
+  // 1. Nhóm Lịch làm việc (mục xổ xuống: Cha › Con)
   if (pathname === "/manager/schedule" || pathname === "/manager/schedule/") {
     return [
-      { label: "Home", to: "/manager/dashboard" },
       { label: "Lịch làm việc", to: "/manager/schedule" },
       { label: "Tạo lịch tự động" },
     ];
   }
   if (pathname === "/manager/schedule/created" || pathname.startsWith("/manager/schedule/created")) {
     return [
-      { label: "Home", to: "/manager/dashboard" },
       { label: "Lịch làm việc", to: "/manager/schedule" },
       { label: "Lịch đã tạo" },
     ];
   }
 
-  // 2. Nhóm Chấm công & Giờ làm
+  // 2. Nhóm Chấm công & Giờ làm (mục xổ xuống: Cha › Con)
   if (pathname === "/manager/attendance" || pathname.startsWith("/manager/attendance/")) {
     return [
-      { label: "Home", to: "/manager/dashboard" },
       { label: "Chấm công & Giờ làm", to: "/manager/attendance" },
       { label: "Chấm công" },
     ];
   }
   if (pathname === "/manager/work-hours" || pathname.startsWith("/manager/work-hours/")) {
     return [
-      { label: "Home", to: "/manager/dashboard" },
       { label: "Chấm công & Giờ làm", to: "/manager/attendance" },
       { label: "Giờ làm" },
     ];
   }
 
-  // 3. Các trang đơn lẻ
+  // 3. Các trang cấp 1 (không thuộc mục xổ xuống): chỉ hiện tên trang
   const SINGLE_PAGES = {
     "/manager/dashboard": "Tổng quan",
     "/manager/shift-config": "Ca & ràng buộc",
@@ -163,14 +159,8 @@ export function getBreadcrumbItems(pathname) {
   );
 
   if (matched) {
-    return [
-      { label: "Home", to: "/manager/dashboard" },
-      { label: matched[1] },
-    ];
+    return [{ label: matched[1] }];
   }
 
-  return [
-    { label: "Home", to: "/manager/dashboard" },
-    { label: "Tổng quan" },
-  ];
+  return [{ label: "Tổng quan" }];
 }

@@ -29,30 +29,32 @@ Tài liệu này quy định các tiêu chuẩn giao diện người dùng thố
 
 ---
 
-## 2. Tiêu Đề = Breadcrumb TRONG Khung Trắng (Mục A)
-- **Xóa thanh trắng chứa breadcrumb phía trên khung nội dung (ManagerLayout)**: Toàn bộ tiêu đề nằm gọn bên trong khung trắng của trang.
-- **Trong khung trắng**:
-  - **Hàng 1**:
-    - **Bên trái**: **Breadcrumb đầy đủ** kể cả trang hiện tại. Mục hiện tại chữ đậm đen (`font-bold text-slate-900 text-[15px]`), mục cha chữ xám (`text-slate-500 hover:text-slate-800`), bấm được để chuyển trang cha.
-    - **Bên phải**: Bộ chọn kỳ / nút hành động CÓ SẴN của trang (`actions`).
-  - **Hàng 2**: Dòng mô tả nhỏ màu xám có sẵn (`subtitle` - `text-[13.5px] text-slate-500`).
-  - **Hàng 3 (chỉ có ở 2 nhóm có tab gạch chân)**: Dải tab gạch chân chuyển trang.
-- **KHÔNG có h1 chữ to nào nữa**: Breadcrumb trong khung là tiêu đề duy nhất của mọi trang Manager.
-- **Định dạng chuẩn của Breadcrumb**:
-  - `Home / Tổng quan`
-  - `Home / Quản lý nhân viên`
-  - `Home / Tính lương`
-  - `Home / Lịch làm việc / Tạo lịch tự động`
-  - `Home / Lịch làm việc / Lịch đã tạo`
-  - `Home / Chấm công & Giờ làm / Chấm công`
-  - `Home / Chấm công & Giờ làm / Giờ làm`
-  - `Home / Đơn xin nghỉ`
-  - `Home / Đổi ca`
-  - `Home / Ca trực mở`
-  - `Home / Ca & ràng buộc`
-  - `Home / Báo cáo`
-  - `Home / Trợ lý AI`
-  *(Tên nhóm thanh bên như "Chính", "Lịch và ca", "Nhân sự", "Tài chính", "Công cụ" tuyệt đối không xuất hiện trong breadcrumb).*
+## 2. Tiêu Đề Kiểu Windows Settings (Cha › Con, Không có Home)
+- **Tiêu đề nằm TRONG khung trắng** ở vị trí trên cùng của khung nội dung, chữ to đậm (cỡ ~24px, `font-bold text-slate-900`), là tiêu đề duy nhất của trang.
+- **BỎ chữ "Home" khỏi mọi tiêu đề**. Dấu phân cách là ký tự "›" màu xám, không dùng "/".
+- **Quy tắc hiển thị**:
+  - **Trang cấp 1 (không thuộc mục xổ xuống)**: Chỉ hiển thị tên trang bằng chữ to đậm (24px, `font-bold text-slate-900`). Ví dụ:
+    - `Tổng quan`
+    - `Quản lý nhân viên`
+    - `Đơn xin nghỉ`
+    - `Đổi ca`
+    - `Ca trực mở`
+    - `Ca & ràng buộc`
+    - `Tính lương`
+    - `Báo cáo`
+    - `Trợ lý AI`
+  - **Trang thuộc mục xổ xuống ở thanh bên**: Hiển thị dạng "Cha › Con", cha màu xám và bấm được để đi về trang cha, con chữ đậm đen 24px. Ví dụ:
+    - `Lịch làm việc › Tạo lịch tự động`
+    - `Lịch làm việc › Lịch đã tạo`
+    - `Chấm công & Giờ làm › Chấm công`
+    - `Chấm công & Giờ làm › Giờ làm`
+  - **Trang con thật sự (chi tiết riêng)**: `Trang › Tên chi tiết`. Cửa sổ nhỏ (modal) giữ tiêu đề modal riêng, không đổi.
+  - **Tên nhóm thanh bên** (Lịch và ca, Nhân sự, Tài chính...): Tuyệt đối KHÔNG xuất hiện trong tiêu đề.
+- **Bố cục khung trắng chuẩn**:
+  - **Hàng 1**: Bên trái là tiêu đề ("Cha › Con" hoặc tên trang đơn); Bên phải là bộ chọn kỳ (`PeriodControl`) hoặc nút hành động có sẵn.
+  - **Hàng 2**: Dòng mô tả nhỏ màu xám (`text-[13.5px] text-slate-500 mt-1`).
+  - **Hàng 3 (chỉ có ở các nhóm có tab gạch chân)**: Dải tab điều hướng (ví dụ: `Tạo lịch tự động` | `Lịch đã tạo`, hoặc `Chấm công` | `Giờ làm`).
+  - **Hàng 4 (nếu có)**: Dải thẻ thống kê (`StatStrip`).
 - Mọi trang dùng chung MỘT component tiêu đề (`PageHeader` / `PageCard`).
 
 ---
