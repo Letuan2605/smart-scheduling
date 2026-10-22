@@ -36,7 +36,7 @@ function SubNav({ tabs }) {
           to={t.to}
           end
           className={({ isActive }) =>
-            `pb-3 transition-colors ${
+            `pb-3 transition-colors outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0] ${
               isActive ? "border-b-2 border-[#3F62C4] text-[#3F62C4] font-semibold" : "text-slate-600 hover:text-slate-900"
             }`
           }
@@ -73,7 +73,7 @@ export function PageHeader({ title, subtitle, actions, tabs, breadcrumbs }) {
                 ) : (
                   <Link
                     to={c.to || "/manager/dashboard"}
-                    className="text-slate-500 transition-colors hover:text-slate-800"
+                    className="text-slate-500 transition-colors hover:text-slate-800 rounded outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0]"
                   >
                     {c.label}
                   </Link>
@@ -174,7 +174,7 @@ export function PeriodControl({ label, options, value, onChange, children }) {
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-full cursor-pointer rounded-l-lg bg-transparent pl-3 pr-2 text-[14px] text-slate-800 outline-none hover:bg-slate-50"
+        className="h-full cursor-pointer rounded-l-lg bg-transparent pl-3 pr-2 text-[14px] text-slate-800 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0] hover:bg-slate-50"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>

@@ -87,7 +87,7 @@ function MenuLink({ item, collapsed }) {
       to={item.to}
       title={collapsed ? item.label : undefined}
       className={({ isActive }) =>
-        `flex items-center rounded-xl px-3 py-2.5 text-[14px] transition-colors ${
+        `flex items-center rounded-xl px-3 py-2.5 text-[14px] transition-colors outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0] ${
           collapsed ? "gap-0 md:justify-center md:px-0" : "gap-3"
         } ${isActive ? ACTIVE_PILL : IDLE_PILL}`
       }
@@ -131,7 +131,7 @@ function MenuGroup({ item, collapsed, onExpand }) {
         onClick={handleClick}
         aria-expanded={open}
         title={collapsed ? item.label : undefined}
-        className={`flex w-full items-center rounded-xl px-3 py-2.5 text-left text-[14px] transition-colors ${
+        className={`flex w-full items-center rounded-xl px-3 py-2.5 text-left text-[14px] transition-colors outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0] ${
           collapsed ? "justify-center md:px-0" : "justify-between"
         } ${active && !open ? ACTIVE_PILL : active ? "font-semibold text-[#3F62C4]" : IDLE_PILL}`}
       >
@@ -152,7 +152,7 @@ function MenuGroup({ item, collapsed, onExpand }) {
               to={c.to}
               end
               className={({ isActive }) =>
-                `rounded-lg px-3 py-2 text-[13px] transition-colors ${
+                `rounded-lg px-3 py-2 text-[13px] transition-colors outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0] ${
                   isActive ? "bg-white font-semibold text-[#3F62C4] shadow-sm" : "text-[#4A5B80] hover:bg-white/60 hover:text-[#0E1A3A]"
                 }`
               }
@@ -218,7 +218,7 @@ export default function ManagerLayout() {
         style={{ background: "linear-gradient(180deg,#C7DCFF 0%,#DDEAFF 38%,#F0F6FF 100%)" }}
       >
         <div className={`flex h-[72px] shrink-0 items-center px-5 transition-all ${collapsed ? "md:justify-center md:px-0" : ""}`}>
-          <Link to="/manager/dashboard" aria-label="Smart Scheduling - Trang tổng quan" className="flex items-center justify-center">
+          <Link to="/manager/dashboard" aria-label="Smart Scheduling - Trang tổng quan" className="flex items-center justify-center rounded-lg outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0]">
             <span className="hidden md:inline-flex">
               <Logo compact={collapsed} theme="light" />
             </span>

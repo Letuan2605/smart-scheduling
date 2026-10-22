@@ -11,7 +11,7 @@
 
 const BASE =
   "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors " +
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A6FD0] " +
+  "outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0] focus-visible:outline-none " +
   "disabled:cursor-not-allowed disabled:opacity-50";
 
 const VARIANTS = {

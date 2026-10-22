@@ -19,4 +19,14 @@
   input[type="time"] {
     cursor: pointer;
   }
+
+  /* Loại bỏ viền đen mặc định của trình duyệt khi bấm chuột; chỉ hiện viền #4A6FD0 khi điều hướng bằng bàn phím */
+  :focus:not(:focus-visible) {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+  :focus-visible {
+    outline: 2px solid #4A6FD0 !important;
+    outline-offset: 2px !important;
+  }
 }
