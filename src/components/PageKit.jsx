@@ -69,7 +69,9 @@ export function PageHeader({ title, subtitle, actions, tabs, breadcrumbs }) {
               <span key={i} className="inline-flex items-center gap-2.5">
                 {i > 0 && <span className="select-none text-slate-400 font-normal text-[22px]">›</span>}
                 {isLast ? (
-                  <h1 className="text-[24px] font-bold tracking-tight text-slate-900 leading-tight">{c.label}</h1>
+                  <h1 className="inline-flex items-center gap-2.5 text-[24px] font-bold tracking-tight text-slate-900 leading-tight">
+                    {typeof title !== "string" && title ? title : c.label}
+                  </h1>
                 ) : (
                   <Link
                     to={c.to || "/manager/dashboard"}
