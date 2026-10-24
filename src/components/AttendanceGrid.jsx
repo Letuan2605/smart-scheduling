@@ -2,8 +2,8 @@ import { useMemo } from "react";
 import { getNow } from "../mocks/dateUtils";
 import { DayHeaderCell, AttendanceCellCard } from "./ScheduleCell";
 
-// US21-22 - Bảng chấm công dạng lưới: mỗi hàng một nhân viên, mỗi cột một ngày.
-// Ô tô màu theo trạng thái, hiện giờ vào/ra; bấm vào ô để điều chỉnh (US22).
+// US22-22 - Bảng chấm công dạng lưới: mỗi hàng một nhân viên, mỗi cột một ngày.
+// Ô tô màu theo trạng thái, hiện giờ vào/ra; bấm vào ô để điều chỉnh (US23).
 // Cột "Nhân viên" và hàng ngày dính khi cuộn. Tối đa 31 ngày.
 
 const MAX_DAYS = 31;
@@ -14,7 +14,7 @@ const COL_HOURS = 84;
 const COL_DAY_MIN = 64;
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
-// Màu ô theo trạng thái (US21)
+// Màu ô theo trạng thái (US22)
 const CELL = {
   "On-Time": "bg-emerald-100 text-emerald-800",
   Late: "bg-amber-100 text-amber-800",

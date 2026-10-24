@@ -18,7 +18,7 @@ import {
 } from "../scheduleShared";
 
 /**
- * Hook quản lý trạng thái, thuật toán xếp ca tự động (mô phỏng, sau này thay bằng Python OR-Tools US09) và tương tác lịch làm việc (US09, US10)
+ * Hook quản lý trạng thái, thuật toán xếp ca tự động (mô phỏng, sau này thay bằng Python OR-Tools US10) và tương tác lịch làm việc (US10, US11)
  */
 export function useScheduleManagement() {
   const navigate = useNavigate();

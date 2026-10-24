@@ -2,7 +2,7 @@ import * as XLSX from "xlsx";
 import { STATUS_VI, pad, fmtDate } from "./attendanceData";
 
 /**
- * Xuất file Excel Đối soát chấm công (US25)
+ * Xuất file Excel Đối soát chấm công (US26)
  */
 export function exportAttendanceExcel({ data, rows, search, status, user }) {
   if (!data || rows.length === 0) return;

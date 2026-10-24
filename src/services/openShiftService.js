@@ -1,6 +1,6 @@
 // =============================================================================
 // File: src/services/openShiftService.js
-// Tầng: Service - Nghiệp vụ và tương tác dữ liệu Ca trực mở (US14, US15)
+// Tầng: Service - Nghiệp vụ và tương tác dữ liệu Ca trực mở (US15, US16)
 // =============================================================================
 
 import httpClient from "./httpClient.js";

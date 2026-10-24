@@ -1,6 +1,6 @@
 // =============================================================================
 // File: src/mocks/openShiftRulesMock.js
-// Tầng: Kho dữ liệu giả / Quy tắc nghiệp vụ mock (US14 / US15 - Ca trực mở)
+// Tầng: Kho dữ liệu giả / Quy tắc nghiệp vụ mock (US15 / US16 - Ca trực mở)
 // Liên quan: Tính trạng thái động, kiểm tra hợp lệ và điều kiện nhận/sửa/hủy ca mở
 // =============================================================================
 

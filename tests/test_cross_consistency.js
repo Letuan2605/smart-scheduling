@@ -2,7 +2,7 @@
 // =============================================================================
 // File: tests/test_cross_consistency.js
 // Tầng: Kiểm thử tự động (Unit Test) - Khớp số liệu 100% giữa 5 màn hình
-// US: US10, US13, US23, US24, US25 (Requirement E & I)
+// US: US11, US14, US24, US25, US26 (Requirement E & I)
 // =============================================================================
 
 const store = new Map();
@@ -105,7 +105,7 @@ testCheckpoints.forEach(({ name, iso }) => {
       `[Tuần này] Tổng số ca theo lịch khớp 100% (Chấm công=${attShiftCount}, Giờ làm=${whShiftCount}, Báo cáo=${repShiftCount}, Dashboard=${dashShiftCount})`
     );
 
-    // 1b. Bảng lương chỉ tính số ca đã kết thúc (US23)
+    // 1b. Bảng lương chỉ tính số ca đã kết thúc (US24)
     const completedTotal = shifts.filter((s) => s.isCompleted).length;
     assert(
       payShiftCount === completedTotal,

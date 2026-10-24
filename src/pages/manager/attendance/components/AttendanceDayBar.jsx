@@ -1,7 +1,7 @@
 /**
  * Tầng: Thành phần hiển thị (Component) - Thanh trực quan ca làm việc
  * Chức năng: Hiển thị thanh tiến trình trực quan ca làm việc, giờ vào - ra thực tế so với lịch
- * Liên quan: US21 (Đối soát chấm công)
+ * Liên quan: US22 (Đối soát chấm công)
  */
 import { STATUS_VI, STATUS_HEX, toMin, schedParts, pct } from "../attendanceData";
 

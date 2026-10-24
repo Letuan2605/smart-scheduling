@@ -1,7 +1,7 @@
 /**
  * Tầng: Cấu hình / Tiện ích giao diện - Module Chấm công
  * Chức năng: Hằng số trạng thái, nhãn tiếng Việt, màu sắc, hàm xử lý thời gian
- * Liên quan: US21 (Đối soát chấm công), US22 (Điều chỉnh chấm công)
+ * Liên quan: US22 (Đối soát chấm công), US23 (Điều chỉnh chấm công)
  */
 
 import { getNow } from "../../../mocks/dateUtils";

@@ -26,7 +26,7 @@ import { useWorkHoursData } from "./hooks/useWorkHoursData";
 import { usePagination } from "../../../hooks/usePagination";
 
 /**
- * US12 - Tổng hợp giờ làm (Manager) + US25 - Xuất Excel
+ * US13 - Tổng hợp giờ làm (Manager) + US26 - Xuất Excel
  */
 export default function WorkHoursPage() {
   const { user } = useAuth();

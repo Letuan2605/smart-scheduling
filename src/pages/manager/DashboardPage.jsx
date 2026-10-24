@@ -26,7 +26,7 @@ import ScheduleWeekBlock from "./dashboard/components/ScheduleWeekBlock";
 import UnderstaffedBlock from "./dashboard/components/UnderstaffedBlock";
 
 /**
- * US24 - Dashboard quản lý (+ US25: Xuất Excel)
+ * US25 - Dashboard quản lý (+ US26: Xuất Excel)
  */
 export default function DashboardPage() {
   const { user } = useAuth();

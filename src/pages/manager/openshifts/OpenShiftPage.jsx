@@ -1,6 +1,6 @@
 /**
  * Tầng: Trang quản lý (Manager / Open Shifts)
- * Chức năng: Quản lý ca trực mở để nhân viên tự do đăng ký nhận ca (US16, US17, US18)
+ * Chức năng: Quản lý ca trực mở để nhân viên tự do đăng ký nhận ca (US17, US18, US19)
  * Quy tắc: Dùng chung PageCard (tiêu đề h1 + nút hành động ở hàng 1, mô tả ở hàng 2)
  */
 

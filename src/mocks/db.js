@@ -9,11 +9,11 @@ import {
 } from "./dateUtils.js";
 
 // =============================================================================
-// SEED_VERSION: Phiên bản dữ liệu mẫu (Seed Data Version - US21/US23/US24)
+// SEED_VERSION: Phiên bản dữ liệu mẫu (Seed Data Version - US22/US24/US25)
 // Tăng phiên bản này mỗi khi sửa cấu trúc initialData hoặc quy tắc sinh hạt giống.
 // v1: Khởi tạo DB SSOT tập trung ban đầu (1 key SMART_SCHEDULING_DB_V1).
 // v2: Bổ sung 3 loại đơn đổi ca A/B/C và tính ngày động theo getNow().
-// v3: Thêm trạng thái Upcoming & In-Progress, sửa mẫu số tỷ lệ ca hoàn thành (US21).
+// v3: Thêm trạng thái Upcoming & In-Progress, sửa mẫu số tỷ lệ ca hoàn thành (US22).
 // =============================================================================
 export const SEED_VERSION = 3;
 
@@ -686,7 +686,7 @@ export function unlockPayrollPeriod(monthKey) {
 }
 
 // ==========================================
-// TÍNH TOÁN DẪN XUẤT CHẤM CÔNG (ON-THE-FLY) - US21
+// TÍNH TOÁN DẪN XUẤT CHẤM CÔNG (ON-THE-FLY) - US22
 // ==========================================
 function deriveShift(b) {
   const { graceMin, holidayMap, shiftMultipliers } = getLiveSettings();
@@ -812,7 +812,7 @@ const stamp = () => {
 };
 const span = (a, b) => `${a == null ? "—" : fmtMin(a)} - ${b == null ? "—" : fmtMin(b)}`;
 
-// US22: Điều chỉnh chấm công (lưu thẳng vào DB, kiểm tra kỳ lương đã chốt)
+// US23: Điều chỉnh chấm công (lưu thẳng vào DB, kiểm tra kỳ lương đã chốt)
 export function adjustAttendance(id, { checkIn, checkOut, reason, modifier } = {}, isoFallback) {
   const db = loadDb();
   const record = db.attendance.find((s) => s.id === id);
@@ -1032,7 +1032,7 @@ function shiftPay(s, wage) {
 
 export function computePayroll(shifts = getCalculatedShifts()) {
   const db = loadDb();
-  // Bảng lương chỉ tính ca đã kết thúc (US23)
+  // Bảng lương chỉ tính ca đã kết thúc (US24)
   const completedShifts = (shifts || []).filter((s) => s.isCompleted);
   return db.employees
     .map((e) => {

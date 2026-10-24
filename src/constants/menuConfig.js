@@ -63,7 +63,7 @@ export const MENU_GROUPS = [
 ];
 
 /**
- * Danh sách tab gạch chân cho nhóm Lịch làm việc (US09, US10)
+ * Danh sách tab gạch chân cho nhóm Lịch làm việc (US10, US11)
  */
 export const SCHEDULE_TABS = [
   { to: "/manager/schedule", label: "Tạo lịch tự động" },
@@ -71,7 +71,7 @@ export const SCHEDULE_TABS = [
 ];
 
 /**
- * Danh sách tab gạch chân cho nhóm Chấm công & Giờ làm (US21, US12)
+ * Danh sách tab gạch chân cho nhóm Chấm công & Giờ làm (US22, US13)
  */
 export const ATTENDANCE_TABS = [
   { to: "/manager/attendance", label: "Chấm công" },

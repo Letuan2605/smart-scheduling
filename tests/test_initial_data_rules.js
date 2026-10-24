@@ -2,7 +2,7 @@
 // =============================================================================
 // File: tests/test_initial_data_rules.js
 // Tầng: Kiểm thử tự động (Unit Test) - Quy tắc dữ liệu mẫu & Ràng buộc nghiệp vụ
-// Liên quan: US09, US12, US13, US15, US16-19
+// Liên quan: US10, US13, US14, US16, US17-19
 // =============================================================================
 
 const store = new Map();

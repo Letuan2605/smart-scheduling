@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 
-// US25 - Tạo file Excel (.xlsx) từ dữ liệu báo cáo dạng bảng.
+// US26 - Tạo file Excel (.xlsx) từ dữ liệu báo cáo dạng bảng.
 // report: { title, sheetName, fileBase, periodLabel, columns, rows, footer?, extraSheets? }
 //   columns: [{ key, label, format?: "money" | ..., width? }]  (format "money" -> định dạng #,##0)
 // Nội dung: phần đầu (tên báo cáo, kỳ, bộ lọc, ngày xuất, người xuất), hàng tiêu đề cột,

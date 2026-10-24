@@ -25,7 +25,7 @@ import ConfirmScheduleModal from "./components/ConfirmScheduleModal";
 import { useScheduleManagement } from "./hooks/useScheduleManagement.js";
 
 /**
- * US09 - Xếp lịch tự động (Manager) & US10 - Xem, sửa, công bố lịch
+ * US10 - Xếp lịch tự động (Manager) & US11 - Xem, sửa, công bố lịch
  */
 export default function SchedulePage() {
   const navigate = useNavigate();
@@ -203,7 +203,7 @@ handleCellClick,
         onSave={handleSaveEditShift}
       />
 
-      {/* Modal Xếp ca tự động (mô phỏng) - sau này thay bằng Python OR-Tools (US09) */}
+      {/* Modal Xếp ca tự động (mô phỏng) - sau này thay bằng Python OR-Tools (US10) */}
       <AutoGenerateModal
         open={activeModal === "createSchedule"}
         isGenerating={isGenerating}

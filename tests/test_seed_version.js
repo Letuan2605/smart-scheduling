@@ -2,7 +2,7 @@
 /**
  * Tầng: Kiểm thử tự động (Unit Test)
  * Chức năng: Kiểm tra cơ chế phiên bản dữ liệu mẫu (SEED_VERSION) và tự động nạp lại khi đổi tuần
- * Liên quan: US21 (Đối soát chấm công), US23 (Bảng lương), US24 (Dashboard)
+ * Liên quan: US22 (Đối soát chấm công), US24 (Bảng lương), US25 (Dashboard)
  */
 
 const store = new Map();

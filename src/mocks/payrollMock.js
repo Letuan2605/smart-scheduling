@@ -1,4 +1,4 @@
-// Dữ liệu cho lương (US23) - dùng chung cho Bảng lương, Báo cáo (US25) và Dashboard (US24)
+// Dữ liệu cho lương (US24) - dùng chung cho Bảng lương, Báo cáo (US26) và Dashboard (US25)
 // Đọc và tính toán TRỰC TIẾP từ src/mocks/db.js (Single Source of Truth)
 import {
   getEmployees,

@@ -85,7 +85,7 @@ export default function ConstraintsTab({ saved, shifts, onSave }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Ràng buộc xếp ca - sau này nạp vào Python OR-Tools (US08 / US09) */}
+        {/* Ràng buộc xếp ca - sau này nạp vào Python OR-Tools (US08 / US10) */}
         <p className="max-w-2xl text-[15px] text-slate-600">
           Các ràng buộc này được nạp vào thuật toán tối ưu OR-Tools mỗi khi tạo lịch tự động.
         </p>

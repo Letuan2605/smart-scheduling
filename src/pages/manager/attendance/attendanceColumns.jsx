@@ -1,7 +1,7 @@
 /**
  * Tầng: Cấu hình bảng (Component / Table Columns)
  * Chức năng: Định nghĩa cột và render ô hiển thị giờ vào - ra cho bảng Đối soát chấm công
- * Liên quan: US21 (Đối soát chấm công), US22 (Điều chỉnh chấm công)
+ * Liên quan: US22 (Đối soát chấm công), US23 (Điều chỉnh chấm công)
  */
 /* eslint-disable react-refresh/only-export-components */
 import { Person, StatusPill, RowActions } from "../../../components/TableKit";

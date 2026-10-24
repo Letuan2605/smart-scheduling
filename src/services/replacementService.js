@@ -1,4 +1,4 @@
-// Gợi ý người thay thế bằng AI (US18 / FR08).
+// Gợi ý người thay thế bằng AI (US19 / FR08).
 // Backend lọc ứng viên theo ràng buộc (rảnh, đúng Role_Tag, giới hạn giờ tuần, thời gian nghỉ, không trùng ca, đang Active),
 // sau đó AI chấm điểm và giải thích. AI chỉ gợi ý, Manager chọn.
 //   GET  /api/leave-requests/:id/replacement-suggestions        -> [{ id, name, roleTag, score, reasons: [] }]  (tối đa 5, điểm giảm dần)

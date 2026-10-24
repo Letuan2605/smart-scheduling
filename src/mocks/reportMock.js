@@ -1,4 +1,4 @@
-// Dữ liệu cho US25 - Báo cáo (xuất Excel).
+// Dữ liệu cho US26 - Báo cáo (xuất Excel).
 // Mọi báo cáo đều tính từ cùng nguồn với các màn hình tương ứng nên số liệu luôn khớp.
 // Mỗi báo cáo trả về dạng bảng chung: { title, sheetName, fileBase, periodLabel, columns, rows, footer?, extraSheets? }
 // columns: [{ key, label, align?: "right", format?: "money" | "hours" | "number" | "signed", width? }]
@@ -78,7 +78,7 @@ function rosterReport({ period, from, to, employeeId, roleTag }) {
   };
 }
 
-// ---- Tổng hợp giờ làm (US12) ----
+// ---- Tổng hợp giờ làm (US13) ----
 function hoursReport({ period, from, to, employeeId, roleTag }) {
   const s = buildSummary({ period, from, to, employeeId, roleTag });
   const byId = Object.fromEntries(mockEmployees.map((e) => [e.id, e]));
@@ -126,7 +126,7 @@ function hoursReport({ period, from, to, employeeId, roleTag }) {
   };
 }
 
-// ---- Đối soát chấm công (US21-22) ----
+// ---- Đối soát chấm công (US22-22) ----
 function attendanceReport({ period, from, to, employeeId, roleTag }) {
   const a = buildAttendance({ period, from, to, employeeId, roleTag, status: "all" });
   const rows = a.rows.map((r) => ({
@@ -165,7 +165,7 @@ function attendanceReport({ period, from, to, employeeId, roleTag }) {
   };
 }
 
-// ---- Bảng lương (US23) ----
+// ---- Bảng lương (US24) ----
 // Cùng hàm tính (computePayroll), cùng dòng tổng (computeTotals) và cùng danh sách cột (PAYROLL_COLUMNS)
 // với trang Bảng lương, nên số liệu và tiêu đề cột ở hai nơi luôn giống nhau.
 function payrollReport({ period, from, to, employeeId, roleTag }) {
@@ -183,7 +183,7 @@ function payrollReport({ period, from, to, employeeId, roleTag }) {
   };
 }
 
-// ---- Dashboard (US24): số liệu các thẻ + dữ liệu đằng sau biểu đồ (không chứa hình) ----
+// ---- Dashboard (US25): số liệu các thẻ + dữ liệu đằng sau biểu đồ (không chứa hình) ----
 function dashboardReport({ period, from, to, roleTag }) {
   const d = buildDashboard({ period, from, to, roleTag });
   const c = d.cards;

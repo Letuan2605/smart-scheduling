@@ -1,4 +1,4 @@
-// US27 - Dịch vụ Trợ lý AI hội thoại (Manager).
+// US28 - Dịch vụ Trợ lý AI hội thoại (Manager).
 // Frontend KHÔNG gọi thẳng LLM (sẽ lộ API key). Frontend chỉ gọi backend: POST /api/assistant/chat.
 // Backend mới là nơi lấy dữ liệu, ẩn danh, gọi LLM rồi trả câu trả lời về.
 
@@ -98,7 +98,7 @@ async function mockReply(question, signal) {
       { type: "source", text: "Nguồn: lịch Official, chấm công, đơn nghỉ tuần này" },
     ] };
 
-  // Người thay thế: AI chỉ gợi ý, việc chọn người nằm ở màn hình Yêu cầu nghỉ (US18)
+  // Người thay thế: AI chỉ gợi ý, việc chọn người nằm ở màn hình Yêu cầu nghỉ (US19)
   if (has("thay", "replace"))
     return { blocks: [
       { type: "text", text: "Các ứng viên có thể thay ca Sáng thứ Ba của Nguyễn Văn An, xếp theo điểm phù hợp:" },

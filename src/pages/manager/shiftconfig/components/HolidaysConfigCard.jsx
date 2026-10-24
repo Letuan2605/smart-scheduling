@@ -53,7 +53,7 @@ export default function HolidaysConfigCard({ holidays = [], onChangeHolidays }) 
         <div>
           <h3 className="text-[15px] font-semibold text-slate-900">Danh mục ngày lễ & Hệ số lương lễ</h3>
           <p className="text-[13px] text-slate-500">
-            Các ca làm việc trong những ngày này sẽ được áp dụng hệ số lương ngày lễ tương ứng khi tính lương (US23).
+            Các ca làm việc trong những ngày này sẽ được áp dụng hệ số lương ngày lễ tương ứng khi tính lương (US24).
           </p>
         </div>
       </div>

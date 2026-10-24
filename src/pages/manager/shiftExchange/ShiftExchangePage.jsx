@@ -1,6 +1,6 @@
 /**
  * Tầng: Trang quản lý (Manager / Shift Exchange)
- * Chức năng: Đối soát và phê duyệt yêu cầu đổi ca giữa nhân viên (US13, US14, US15)
+ * Chức năng: Đối soát và phê duyệt yêu cầu đổi ca giữa nhân viên (US14, US15, US16)
  * Quy tắc: Dùng chung PageCard (tiêu đề h1 ở hàng 1, mô tả ở hàng 2)
  */
 

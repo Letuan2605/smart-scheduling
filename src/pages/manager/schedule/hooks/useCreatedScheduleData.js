@@ -1,6 +1,6 @@
 // =============================================================================
 // HOOK: useCreatedScheduleData
-// Tầng: Hook giao diện (Custom Hook) - US10: Xem, sửa và công bố lịch đã tạo
+// Tầng: Hook giao diện (Custom Hook) - US11: Xem, sửa và công bố lịch đã tạo
 // Mô tả: Quản lý danh sách ca theo tuần (tuần trước, tuần này, tuần sau),
 //        lọc nhân viên, tính toán thống kê và kiểm tra ca thiếu định biên.
 // =============================================================================
@@ -58,7 +58,7 @@ export function useCreatedScheduleData({ showToast }) {
     return getCurrentWeekLabel(addDays(getNow(), offset));
   }, [period]);
 
-  // Tuần sau ban đầu chưa có lịch để Manager demo xếp ca tự động (mô phỏng, sau này thay bằng Python OR-Tools - US09)
+  // Tuần sau ban đầu chưa có lịch để Manager demo xếp ca tự động (mô phỏng, sau này thay bằng Python OR-Tools - US10)
   const activeSchedules = useMemo(() => {
     if (period === "next" && !location.state?.schedules) {
       const empty = {};

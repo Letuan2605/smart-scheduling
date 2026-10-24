@@ -16,7 +16,7 @@ import AttendanceHistoryModal from "./components/AttendanceHistoryModal";
 import AttendanceDetailStats from "./components/AttendanceDetailStats";
 
 /**
- * Hộp thoại chi tiết chấm công nhân viên (US21 / US22)
+ * Hộp thoại chi tiết chấm công nhân viên (US22 / US23)
  */
 export default function AttendanceDetailModal({
   open,
@@ -155,7 +155,7 @@ export default function AttendanceDetailModal({
         </div>
       </div>
 
-      {/* Form điều chỉnh (US22) */}
+      {/* Form điều chỉnh (US23) */}
       {adjusting && (
         <AttendanceAdjustModal
           key={adjusting.id}

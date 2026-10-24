@@ -6,7 +6,7 @@ import Button from "../../../../components/Button";
 import { Field, inputClass } from "../../../../components/FilterBar";
 
 /**
- * Hộp thoại điều chỉnh chấm công (US22)
+ * Hộp thoại điều chỉnh chấm công (US23)
  */
 export default function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
   const { user } = useAuth();

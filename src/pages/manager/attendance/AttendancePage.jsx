@@ -1,7 +1,7 @@
 /**
  * Tầng: Trang (Page) - Chấm công (Manager)
  * Chức năng: Theo dõi, đối soát và điều chỉnh giờ làm việc thực tế so với lịch phân công
- * Liên quan: US21 (Đối soát chấm công), US22 (Điều chỉnh chấm công)
+ * Liên quan: US22 (Đối soát chấm công), US23 (Điều chỉnh chấm công)
  * Quy tắc: Dùng chung khung, component và thứ tự với trang Giờ làm
  */
 
@@ -337,7 +337,7 @@ export default function AttendancePage() {
         <Pagination page={page} pageCount={pageCount} total={rows.length} pageSize={pageSize} onPage={setPage} onPageSize={setPageSize} />
       )}
 
-      {/* Chi tiết nhân viên + điều chỉnh (US22) + lịch sử */}
+      {/* Chi tiết nhân viên + điều chỉnh (US23) + lịch sử */}
       <AttendanceDetailModal
         open={!!detail}
         employeeId={detail?.employeeId}

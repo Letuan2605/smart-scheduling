@@ -9,12 +9,12 @@ const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
 
 export const subscribeAttendance = (listener) => dbSubscribe(listener);
 
-// ---------- Staff (US20 - Check-in/out) - giữ nguyên như cũ ----------
+// ---------- Staff (US21 - Check-in/out) - giữ nguyên như cũ ----------
 export const checkIn = (data) => httpClient.post("/attendance/check-in", data).then((r) => r.data);
 export const checkOut = (data) => httpClient.post("/attendance/check-out", data).then((r) => r.data);
 export const getAttendance = (params) => httpClient.get("/attendance", { params }).then((r) => r.data);
 
-// ---------- Manager (US21-22) ----------
+// ---------- Manager (US22-22) ----------
 
 // Đối soát chấm công: danh sách bản ghi + thẻ tổng hợp theo trạng thái.
 // params: { period: "week"|"month"|"range", from, to, employeeId, status }

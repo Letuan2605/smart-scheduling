@@ -21,7 +21,7 @@ export const unlockPayrollPeriod = (periodKey) => dbUnlockPayrollPeriod(periodKe
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
 const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// US23 - Tổng hợp bảng lương theo kỳ
+// US24 - Tổng hợp bảng lương theo kỳ
 // Trả về: { periodLabel, from, to, rows, totals, isLocked, issues: { missingCheckout, missingShifts } }
 export async function getPayrollSummary({ period = "month", from = "", to = "", label } = {}) {
   if (USE_MOCK) {
@@ -52,7 +52,7 @@ export async function getPayrollSummary({ period = "month", from = "", to = "", 
   return res.data;
 }
 
-// Chi tiết phiếu lương của từng nhân viên (US23): từng ca + từng khoản thưởng Open Shift
+// Chi tiết phiếu lương của từng nhân viên (US24): từng ca + từng khoản thưởng Open Shift
 export async function getEmployeePayslip(employeeId, { period = "month", from = "", to = "", label } = {}) {
   if (USE_MOCK) {
     await delay(100);

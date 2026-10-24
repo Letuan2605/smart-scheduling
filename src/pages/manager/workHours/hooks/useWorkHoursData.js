@@ -3,7 +3,7 @@ import { getEmployeeOptions, getWorkHoursSummary, subscribeWorkHours, getEmploye
 import { round1 } from "../workHoursData";
 
 /**
- * Hook quản lý trạng thái, dữ liệu và bộ lọc của Tổng hợp giờ làm việc (US12)
+ * Hook quản lý trạng thái, dữ liệu và bộ lọc của Tổng hợp giờ làm việc (US13)
  */
 export function useWorkHoursData() {
   const [period, setPeriodState] = useState(() => {

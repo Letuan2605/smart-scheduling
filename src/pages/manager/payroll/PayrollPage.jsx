@@ -34,7 +34,7 @@ function Icon({ d }) {
 }
 
 /**
- * US23 - Bảng lương (Manager)
+ * US24 - Bảng lương (Manager)
  * Khôi phục đầy đủ 5 thẻ thống kê, bộ lọc, bảng, nút Xuất Excel như cũ
  */
 export default function PayrollPage() {

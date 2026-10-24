@@ -3,7 +3,7 @@ import { getPayrollSummary, subscribePayroll, computeTotals } from "../../../../
 import { currentMonth, monthRange } from "../payrollData";
 
 /**
- * Hook quản lý trạng thái, dữ liệu và bộ lọc của Bảng lương (US23)
+ * Hook quản lý trạng thái, dữ liệu và bộ lọc của Bảng lương (US24)
  */
 export function usePayrollData() {
   const [period, setPeriodState] = useState(() => {
