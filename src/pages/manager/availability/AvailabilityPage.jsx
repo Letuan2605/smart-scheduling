@@ -12,7 +12,7 @@ import {
 import Button from "../../../components/Button";
 import { usePagination } from "../../../hooks/usePagination";
 import { useAvailabilityData } from "./hooks/useAvailabilityData";
-import { ROLE_OPTIONS, STATUS_TABS, buildAvailabilityStats } from "./availabilityShared";
+import { ROLE_OPTIONS, STATUS_TABS, buildAvailabilityStats } from "./availabilityShared.jsx";
 import AvailabilityTable from "./components/AvailabilityTable";
 import AvailabilityHeaderActions from "./components/AvailabilityHeaderActions";
 import EmployeeDetailModal from "./components/EmployeeDetailModal";
