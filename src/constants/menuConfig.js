@@ -15,26 +15,10 @@ export const MENU_GROUPS = [
     ],
   },
   {
-    title: "Nhân sự",
-    items: [
-      { to: "/manager/employees", icon: "users", label: "Quản lý nhân viên" },
-      { to: "/manager/availability", icon: "calendarClock", label: "Khả năng làm việc" },
-      { to: "/manager/leave", icon: "fileText", label: "Đơn xin nghỉ" },
-      {
-        label: "Chấm công & Giờ làm",
-        icon: "clipboardCheck",
-        matchPaths: ["/manager/attendance", "/manager/work-hours"],
-        children: [
-          { to: "/manager/attendance", label: "Chấm công" },
-          { to: "/manager/work-hours", label: "Giờ làm" },
-        ],
-      },
-    ],
-  },
-  {
     title: "Lịch và ca",
     items: [
       { to: "/manager/shift-config", icon: "sliders", label: "Ca & ràng buộc" },
+      { to: "/manager/availability", icon: "calendarClock", label: "Khả năng làm việc" },
       {
         label: "Lịch làm việc",
         icon: "calendar",
@@ -46,6 +30,22 @@ export const MENU_GROUPS = [
       },
       { to: "/manager/shift-exchange", icon: "swap", label: "Đổi ca" },
       { to: "/manager/open-shifts", icon: "userPlus", label: "Ca trực mở" },
+    ],
+  },
+  {
+    title: "Nhân sự",
+    items: [
+      { to: "/manager/employees", icon: "users", label: "Quản lý nhân viên" },
+      { to: "/manager/leave", icon: "fileText", label: "Đơn xin nghỉ" },
+      {
+        label: "Chấm công & Giờ làm",
+        icon: "clipboardCheck",
+        matchPaths: ["/manager/attendance", "/manager/work-hours"],
+        children: [
+          { to: "/manager/attendance", label: "Chấm công" },
+          { to: "/manager/work-hours", label: "Giờ làm" },
+        ],
+      },
     ],
   },
   {
