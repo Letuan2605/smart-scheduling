@@ -1,10 +1,8 @@
-/**
- * Tầng: Thành phần giao diện (Component / Modal)
- * Chức năng: Xem thông tin chi tiết nhân viên, Role_Tag và thời điểm gửi đăng ký lịch rảnh (US09)
- */
+// US09 - Modal hiển thị chi tiết thông tin và thời gian nộp đăng ký của nhân viên (Chuẩn theo UI_RULES)
 import Modal from "../../../../components/Modal";
 import Button from "../../../../components/Button";
-import { roleLabel, contractLabel } from "../../../../components/PageKit";
+import { roleLabel, contractLabel, StatusBadge } from "../../../../components/PageKit";
+import { Avatar } from "../../../../components/TableKit";
 
 function formatDateTime(isoString) {
   if (!isoString) return "Chưa gửi đăng ký";
@@ -35,39 +33,38 @@ export default function EmployeeDetailModal({ employee, onClose }) {
             <img
               src={employee.avatar}
               alt={employee.name}
-              className="h-12 w-12 rounded-full object-cover border border-slate-200"
+              className="h-11 w-11 rounded-full object-cover border border-slate-200"
             />
           ) : (
-            <div className="grid h-12 w-12 place-items-center rounded-full bg-[#3F62C4] text-base font-bold text-white">
-              {employee.name.charAt(0)}
-            </div>
+            <Avatar name={employee.name} size="lg" />
           )}
           <div>
-            <h3 className="text-base font-bold text-slate-900">{employee.name}</h3>
-            <p className="text-xs text-slate-500">Mã NV: {employee.id}</p>
+            <h3 className="text-[15px] font-semibold text-slate-900">{employee.name}</h3>
+            <p className="text-[12px] text-slate-500">Mã NV: {employee.id}</p>
           </div>
         </div>
 
         {/* Thông tin vai trò & thời điểm gửi */}
-        <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3.5 text-sm">
+        <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 text-[13.5px]">
           <div>
-            <span className="text-xs text-slate-500">Vai trò (Role_Tag):</span>
+            <span className="text-[12px] font-medium text-slate-500">Vai trò (Role_Tag):</span>
             <p className="font-semibold text-slate-900">{roleLabel(employee.roleTag)} ({employee.roleTag})</p>
           </div>
           <div>
-            <span className="text-xs text-slate-500">Hợp đồng:</span>
+            <span className="text-[12px] font-medium text-slate-500">Hợp đồng:</span>
             <p className="font-semibold text-slate-900">{contractLabel(employee.contract)}</p>
           </div>
           <div className="col-span-2 border-t border-slate-200/60 pt-2.5">
-            <span className="text-xs text-slate-500">Trạng thái gửi đăng ký:</span>
+            <span className="text-[12px] font-medium text-slate-500">Trạng thái đăng ký tuần:</span>
             {employee.registered ? (
-              <p className="mt-0.5 font-semibold text-emerald-700">
-                Đã gửi lúc {formatDateTime(employee.submittedAt)}
-              </p>
+              <div className="mt-1 flex items-center gap-2">
+                <StatusBadge tone="success">Đã đăng ký</StatusBadge>
+                <span className="text-[13px] text-slate-700">lúc {formatDateTime(employee.submittedAt)}</span>
+              </div>
             ) : (
-              <p className="mt-0.5 font-semibold text-amber-700">
-                Chưa gửi đăng ký
-              </p>
+              <div className="mt-1">
+                <StatusBadge tone="neutral">Chưa gửi đăng ký</StatusBadge>
+              </div>
             )}
           </div>
         </div>

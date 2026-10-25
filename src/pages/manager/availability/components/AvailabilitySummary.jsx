@@ -1,8 +1,6 @@
-/**
- * Tầng: Thành phần giao diện (Component / Summary Card)
- * Chức năng: Khung tổng quan số lượng nhân viên, trạng thái đăng ký, tổng ca Rảnh và Bận (US09)
- */
+// US09 - Khung tổng quan khả năng làm việc cuối bảng (Dải thống kê chuẩn theo UI_RULES)
 import { Users, CheckCircle2, AlertCircle, Sun, Moon } from "lucide-react";
+import { StatStrip } from "../../../../components/PageKit";
 
 export default function AvailabilitySummary({ summary }) {
   if (!summary) return null;
@@ -15,78 +13,61 @@ export default function AvailabilitySummary({ summary }) {
     totalBusy = 0,
   } = summary;
 
-  const cards = [
+  const items = [
     {
-      label: "Tổng số nhân viên",
+      key: "total",
+      icon: <Users size={18} strokeWidth={1.8} />,
+      label: "Tổng nhân viên",
       value: totalEmployees,
-      unit: "nhân viên",
-      icon: <Users size={18} className="text-[#3F62C4]" />,
-      bg: "bg-[#EEF2FB] border-[#DCE6F5]",
+      note: "nhân viên",
+      color: "#3F62C4",
     },
     {
+      key: "registered",
+      icon: <CheckCircle2 size={18} strokeWidth={1.8} />,
       label: "Đã đăng ký",
       value: registeredCount,
-      unit: "nhân viên",
-      icon: <CheckCircle2 size={18} className="text-emerald-600" />,
-      bg: "bg-emerald-50 border-emerald-200 text-emerald-900",
-      valueClass: "text-emerald-700",
+      note: "nhân viên",
+      color: "#10b981",
+      dot: "#10b981",
     },
     {
+      key: "unregistered",
+      icon: <AlertCircle size={18} strokeWidth={1.8} />,
       label: "Chưa đăng ký",
       value: unregisteredCount,
-      unit: "nhân viên",
-      icon: <AlertCircle size={18} className="text-amber-600" />,
-      bg: "bg-amber-50 border-amber-200 text-amber-900",
-      valueClass: "text-amber-700",
+      note: "nhân viên",
+      color: "#94a3b8",
+      dot: "#94a3b8",
     },
     {
-      label: "Tổng số ca Rảnh",
+      key: "available",
+      icon: <Sun size={18} strokeWidth={1.8} />,
+      label: "Tổng ca Rảnh",
       value: totalAvailable,
-      unit: "ca",
-      icon: <Sun size={18} className="text-emerald-600" />,
-      bg: "bg-emerald-50/70 border-emerald-200 text-emerald-900",
-      valueClass: "text-emerald-700",
+      note: "ca",
+      color: "#10b981",
+      dot: "#10b981",
     },
     {
-      label: "Tổng số ca Bận",
+      key: "busy",
+      icon: <Moon size={18} strokeWidth={1.8} />,
+      label: "Tổng ca Bận",
       value: totalBusy,
-      unit: "ca",
-      icon: <Moon size={18} className="text-rose-600" />,
-      bg: "bg-rose-50 border-rose-200 text-rose-900",
-      valueClass: "text-rose-700",
+      note: "ca",
+      color: "#f43f5e",
+      dot: "#f43f5e",
     },
   ];
 
   return (
-    <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
-      <div className="mb-3.5 flex items-center justify-between">
-        <h3 className="text-[15px] font-bold text-slate-900">
+    <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="border-b border-slate-200 bg-slate-50/70 px-5 py-2.5">
+        <h3 className="text-[13px] font-semibold text-slate-700">
           Tổng quan khả năng làm việc
         </h3>
-        <span className="text-xs text-slate-500">
-          (Dữ liệu tổng hợp từ lịch rảnh các nhân viên đã nộp)
-        </span>
       </div>
-
-      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
-        {cards.map((c, i) => (
-          <div
-            key={i}
-            className={`flex flex-col justify-between rounded-xl border p-3.5 shadow-2xs ${c.bg}`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-600">{c.label}</span>
-              {c.icon}
-            </div>
-            <div className="mt-2.5 flex items-baseline gap-1.5">
-              <span className={`text-2xl font-bold tracking-tight tabular-nums ${c.valueClass || "text-slate-900"}`}>
-                {c.value}
-              </span>
-              <span className="text-xs text-slate-500">{c.unit}</span>
-            </div>
-          </div>
-        ))}
-      </div>
+      <StatStrip items={items} />
     </div>
   );
 }
