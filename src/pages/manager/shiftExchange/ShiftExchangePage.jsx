@@ -73,26 +73,39 @@ export default function ShiftExchangePage() {
   };
 
   const counts = useMemo(() => {
-    const acc = { all: requests.length };
+    const acc = {};
     TABS.forEach((t) => {
-      acc[t.id] = requests.filter((r) => inTab(r, t.id)).length;
+      const id = Array.isArray(t) ? t[0] : t.id ?? t.value;
+      acc[id] = requests.filter((r) => inTab(r, id)).length;
     });
     return acc;
   }, [requests]);
 
   const rows = useMemo(() => {
     return requests.filter((r) => {
-      if (filters.tab !== "all" && !inTab(r, filters.tab)) return false;
-      if (filters.status !== "all" && r.status !== filters.status) return false;
-      if (filters.type !== "all" && r.exchangeType !== filters.type) return false;
-      if (filters.role !== "all" && r.requesterRoleTag !== filters.role && r.targetRoleTag !== filters.role) {
+      // Lọc theo tab trạng thái
+      if (filters.status && filters.status !== "all" && !inTab(r, filters.status)) {
         return false;
       }
+      // Lọc theo vai trò (hỗ trợ cả tên tiếng Việt và Role_Tag)
+      if (filters.role && filters.role !== "all") {
+        const matchReq = r.requesterRole === filters.role || r.requesterRoleTag === filters.role;
+        const matchTgt =
+          r.targetEmployeeRole === filters.role ||
+          r.targetEmployeeRoleTag === filters.role ||
+          r.targetRoleTag === filters.role;
+        if (!matchReq && !matchTgt) {
+          return false;
+        }
+      }
+      // Tìm kiếm theo từ khóa
       if (filters.q) {
         const query = filters.q.toLowerCase().trim();
         const reqName = (r.requesterName || "").toLowerCase();
-        const tgtName = (r.targetName || "").toLowerCase();
-        if (!reqName.includes(query) && !tgtName.includes(query) && !r.id.toLowerCase().includes(query)) {
+        const tgtName = (r.targetEmployeeName || r.targetName || "").toLowerCase();
+        const id = (r.id || "").toLowerCase();
+        const reason = (r.reason || "").toLowerCase();
+        if (!reqName.includes(query) && !tgtName.includes(query) && !id.includes(query) && !reason.includes(query)) {
           return false;
         }
       }

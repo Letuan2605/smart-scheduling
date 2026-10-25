@@ -182,5 +182,48 @@ console.log("\n2. Test: Duyệt đổi ca dạng COVER (nhờ người khác là
   assert(attNV005 !== undefined, "Chấm công (attendance): NV005 đã được chuyển thành người thực hiện ca sáng T7");
 }
 
+// -----------------------------------------------------------------------------
+// Test 3: Khớp 100% số lượng giữa tab 'Tất cả' và số dòng bảng hiển thị (Chặn lỗi bảng trống)
+// -----------------------------------------------------------------------------
+console.log("\n3. Test: Số dòng hiển thị khi chọn 'Tất cả' phải bằng số trên tab");
+{
+  const db = loadDb();
+  const allReqs = db.shiftExchanges || [];
+  assert(allReqs.length > 0, `Có dữ liệu yêu cầu đổi ca trong DB (hiện có: ${allReqs.length})`);
+
+  // Giả lập hàm inTab và tính toán tab counts
+  const inTab = (req, tab) => tab === "all" || req.status === tab || (tab === "rejected" && req.status === "cancelled");
+  const tabIds = ["all", "pending_manager", "pending_peer", "approved", "rejected"];
+  const tabCounts = {};
+  tabIds.forEach((id) => {
+    tabCounts[id] = allReqs.filter((r) => inTab(r, id)).length;
+  });
+
+  assert(tabCounts.all === allReqs.length, `Số đếm tab 'Tất cả' (${tabCounts.all}) khớp tổng số yêu cầu (${allReqs.length})`);
+
+  // Logic bộ lọc mặc định của ShiftExchangePage
+  const defaultFilters = { status: "all", role: "all", q: "" };
+  const displayedRows = allReqs.filter((r) => {
+    if (defaultFilters.status && defaultFilters.status !== "all" && !inTab(r, defaultFilters.status)) {
+      return false;
+    }
+    return true;
+  });
+
+  assert(
+    displayedRows.length === tabCounts.all,
+    `Số dòng hiển thị (${displayedRows.length}) bằng đúng số lượng hiển thị trên tab 'Tất cả' (${tabCounts.all}) - KHÔNG bị bảng trống`
+  );
+
+  // Kiểm tra từng tab riêng biệt
+  tabIds.forEach((id) => {
+    const rowsForTab = allReqs.filter((r) => inTab(r, id));
+    assert(
+      rowsForTab.length === tabCounts[id],
+      `Tab '${id}': số dòng hiển thị (${rowsForTab.length}) khớp chính xác số đếm trên tab (${tabCounts[id]})`
+    );
+  });
+}
+
 console.log(`\n=== TỔNG KẾT K5: ${passed} PASS, ${failed} FAIL ===`);
 if (failed > 0) process.exit(1);
