@@ -4,13 +4,22 @@ Tài liệu này xác lập quy chuẩn giao diện người dùng duy nhất, n
 
 ---
 
+## 0. Thứ Tự Khối Chuẩn Của Trang (Block Order)
+Áp dụng cho mọi trang thuộc nhóm "Lịch và ca" và "Nhân sự" (Mẫu chuẩn đối chiếu: trang *Ca trực mở* và *Giờ làm*):
+1. **Đầu khung (PageHeader)**: Tên trang (18px, đậm, slate-900) + 1 dòng mô tả ngắn (14px, slate-500) bên trái; nút hành động chính hoặc bộ chọn tuần/kỳ bên phải; đường kẻ ngang phân cách.
+2. **Dải thống kê (StatStrip)**: Nằm **NGAY DƯỚI đầu khung** (qua prop `stats` của `PageCard`, nếu trang có thống kê).
+3. **Hàng công cụ (Toolbar)**: Tab trạng thái có số đếm (`StatusTabs`) bên trái; ô tìm kiếm (`SearchInput`), các dropdown lọc danh mục (`inputClass`), nút "Xóa bộ lọc" bên phải.
+4. **Bảng dữ liệu / Lưới ma trận**: Đặt trong khung viền bo (`rounded-xl border border-slate-200`). Nếu là bảng dạng lịch thì có hàng chú thích trạng thái đặt ngay trên đầu lưới.
+5. **Phân trang (Pagination)**: Đặt ngay dưới chân bảng ("Hiển thị 1–5 trong 5 …", chọn kích thước "7 / trang").
+
+---
+
 ## 1. Khung Trang (Page Container & Card)
-- **Bố cục tổng thể**: Nền ứng dụng màu xám nhạt (`bg-slate-50` hoặc `bg-[#f8fafc]`). Toàn bộ nội dung trang nằm gọn trong **duy nhất 1 khung trắng bo góc**.
+- **Bố cục tổng thể**: Nền ứng dụng màu xám nhạt (`bg-slate-50`). Toàn bộ nội dung trang nằm gọn trong **duy nhất 1 khung trắng bo góc**.
 - **Thông số Tailwind chuẩn**:
   - Khung bao: `rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden`
   - Đệm nội dung bên dưới đầu khung: `px-6 pb-4` (hoặc `p-6`)
-- **Component dùng chung**:
-  - `PageCard` (`src/components/PageKit.jsx`)
+- **Component dùng chung**: `PageCard` (`src/components/PageKit.jsx`)
 
 ---
 
@@ -23,65 +32,73 @@ Tài liệu này xác lập quy chuẩn giao diện người dùng duy nhất, n
   - **Hàng 2**: Dòng mô tả ngắn màu xám ngay dưới tiêu đề: `mt-1 text-[14px] leading-normal text-slate-500`.
   - **Hàng 3 (nếu có)**: Dải tab gạch chân điều hướng (`SubNav`): `mt-3 flex items-center gap-8 text-[15px] font-medium`, tab đang chọn có `border-b-2 border-[#3F62C4] text-[#3F62C4] font-semibold pb-3`.
   - **Đường kẻ ngăn**: Đường viền ngang phân cách nội dung: `border-b border-slate-200 px-6 pt-5 pb-5` (nếu có tab: `pb-0`).
-- **Component dùng chung**:
-  - `PageHeader`, `PeriodControl`, `DateRangeInputs` (`src/components/PageKit.jsx`)
+- **Component dùng chung**: `PageHeader`, `PeriodControl`, `DateRangeInputs` (`src/components/PageKit.jsx`)
 
 ---
 
 ## 3. Thanh Công Cụ (Toolbar & Filters)
-- **Quy tắc thẳng hàng & đồng nhất**: Toàn bộ các điều khiển lọc nằm trên **cùng 1 hàng** (cho phép tự xuống dòng gọn gàng trên màn hình nhỏ), **cùng chiều cao chuẩn `h-9` (36px)**, **cùng bán kính bo góc `rounded-lg`**.
+- **Quy tắc thẳng hàng & đồng nhất**: Toàn bộ các điều khiển lọc nằm trên **cùng 1 hàng**, **cùng chiều cao chuẩn `h-9` (36px)**, **cùng bán kính bo góc `rounded-lg`**.
 - **Cấu trúc hàng**:
-  - **Bên trái**: Ô tìm kiếm `SearchInput` (hoặc cụm tab đếm trạng thái `StatusTabs`).
-  - **Bên phải**: Các dropdown lọc danh mục (`select` với `inputClass`), nút "Xóa bộ lọc" (`Button variant="ghost" size="md"`), nút "Xuất Excel" (`ExportButton size="md"`).
+  - **Bên trái**: Cụm tab đếm trạng thái `StatusTabs` (hoặc ô tìm kiếm `SearchInput`).
+  - **Bên phải**: Ô tìm kiếm `SearchInput`, các dropdown lọc danh mục (`select` với `inputClass`), nút "Xóa bộ lọc" (`Button variant="ghost" size="md"`), nút "Xuất Excel" (`ExportButton size="md"`).
 - **Thông số Tailwind chuẩn**:
   - Hàng chứa: `flex flex-wrap items-center justify-between gap-3 py-4`
   - Ô tìm kiếm (`SearchInput`): `h-9 w-full sm:w-80 rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[13.5px] text-slate-900 focus:border-[#3F62C4] focus:ring-2 focus:ring-[#3F62C4]/15`
   - Ô chọn (`inputClass`): `h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] text-slate-800 focus:border-[#3F62C4] focus:ring-2 focus:ring-[#3F62C4]/15`
   - Tab đếm trạng thái (`StatusTabs`): Container `inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[14px]`, nút tab active `bg-white text-slate-900 shadow-sm rounded-md px-3 py-1.5`, badge số lượng `rounded-full px-1.5 text-[11px] font-semibold`.
   - Nút Xóa bộ lọc: `Button variant="ghost" size="md"` (cao `h-9`, `px-3.5 text-[13.5px] text-[#3B4C70] hover:bg-[#F2F6FC]`).
-  - Nút Xuất Excel: `ExportButton` (dùng `Button variant="outline" size="md"`, cao `h-9`, viền `#BFD0F5`, chữ `#3452A8`).
 - **Component dùng chung**:
   - `Toolbar`, `SearchInput`, `ExportButton`, `inputClass` (`src/components/PageKit.jsx`)
-  - `StatusTabs` (`src/components/StatusTabs.jsx`)
-  - `Button` (`src/components/Button.jsx`)
+  - `StatusTabs` (`src/components/StatusTabs.jsx`), `Button` (`src/components/Button.jsx`)
 
 ---
 
 ## 4. Dải Thống Kê (Stat Strip)
-- **Quy tắc tuyệt đối**: **KHÔNG dùng các thẻ card đổ màu nền riêng rẽ**. Toàn bộ số liệu tóm tắt được đặt trong **1 dải trắng duy nhất chia ô bằng đường kẻ mảnh**.
+- **Quy tắc tuyệt đối**: **KHÔNG dùng các thẻ card đổ màu nền riêng rẽ**. Toàn bộ số liệu tóm tắt được đặt trong **1 dải trắng duy nhất chia ô bằng đường kẻ mảnh** (`xl:divide-x xl:divide-slate-200`), đặt ngay dưới đầu khung.
 - **Bố cục dải**:
-  - Dải nằm sát viền dưới đầu khung, có đường kẻ dưới: `grid border-b border-slate-200 sm:grid-cols-2 xl:divide-x xl:divide-slate-200`.
+  - Dải nằm sát viền dưới đầu khung: `grid border-b border-slate-200 sm:grid-cols-2 xl:divide-x xl:divide-slate-200`.
   - Mỗi ô thống kê: `flex items-center gap-3 px-5 py-5` (hoặc `px-4 py-2.5` nếu compact).
   - Cấu trúc bên trong ô:
     1. Icon trong ô vuông bo góc: `h-10 w-10 shrink-0 grid place-items-center rounded-lg border border-slate-200 bg-white shadow-sm`.
     2. Nhãn thống kê: `text-[14px] font-medium text-slate-600` (có thể kèm chấm màu `dot`).
     3. Giá trị số: `text-[24px] font-semibold leading-tight tabular-nums text-slate-900` (kèm ghi chú phụ `text-[12px] text-slate-500` nếu có).
-- **Component dùng chung**:
-  - `StatStrip` (`src/components/PageKit.jsx`)
+- **Component dùng chung**: `StatStrip` (`src/components/PageKit.jsx`)
 
 ---
 
-## 5. Bảng Dữ Liệu & Phân Trang (Table & Pagination)
-- **Bố cục bảng**:
-  - Khung bao: `overflow-x-auto rounded-xl border border-slate-200`.
-  - Hàng tiêu đề cột (`thead`): Nền xám nhạt `bg-slate-50 border-b border-slate-200`, chữ nhỏ xám `text-[13px] font-semibold text-slate-600 px-4 py-3.5`.
-  - Thân bảng (`tbody`): Cao thoáng, viền kẻ ngang `divide-y divide-slate-100 text-[14px] text-slate-800`. Mỗi ô `px-4 py-3.5`.
-  - Hàng có thể click: `cursor-pointer hover:bg-slate-50/80 transition-colors`.
-  - Hàng tổng cộng (`tfoot`): `border-t-2 border-slate-200 bg-slate-50 font-semibold text-slate-900 px-4 py-3.5 tabular-nums`.
-  - Cột thao tác cuối hàng: Nút menu ba chấm "⋮" (`RowActions`).
-- **Phân trang cuối bảng**:
-  - Vị trí: Đặt ngay dưới chân bảng, phân cách bằng đường kẻ ngang `mt-2 border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-3 text-[14px] text-slate-600`.
-  - Bên trái: Số trang và tổng số bản ghi (`Trang 1 / 5 • 32 bản ghi`).
-  - Ở giữa: Nút chuyển trang vuông bo góc (`h-9 min-w-9 rounded-lg border border-slate-200 bg-white text-[14px]`).
-  - Bên phải: Dropdown chọn số dòng mỗi trang (`7 / trang`, `10 / trang`, `20 / trang`).
-- **Component dùng chung**:
-  - `Table` với `variant="clean"` (`src/components/Table.jsx`)
-  - `RowActions`, `Avatar`, `Person` (`src/components/TableKit.jsx`)
-  - `Pagination` (`src/components/PageKit.jsx`)
+## 5. Bảng Dữ Liệu Tiêu Chuẩn (Standard Table & Pagination)
+- **Bố cục bảng**: Khung bao `overflow-x-auto rounded-xl border border-slate-200`.
+- **Hàng tiêu đề cột (`thead`)**: Nền xám nhạt `bg-slate-50 border-b border-slate-200`, chữ nhỏ xám `text-[13px] font-semibold text-slate-600 px-4 py-3.5`.
+- **Thân bảng (`tbody`)**: Cao thoáng, viền kẻ ngang `divide-y divide-slate-100 text-[14px] text-slate-800`. Mỗi ô `px-4 py-3.5`.
+- **Cột thao tác cuối hàng**: Nút menu ba chấm "⋮" (`RowActions`).
+- **Phân trang cuối bảng**: Đặt ngay dưới chân bảng, phân cách bằng đường kẻ ngang `mt-2 border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-3 text-[14px] text-slate-600`.
+- **Component dùng chung**: `Table` với `variant="clean"`, `Pagination` (`src/components/PageKit.jsx`), `RowActions` (`src/components/TableKit.jsx`).
 
 ---
 
-## 6. Nhãn Trạng Thái Dùng Chung (Status Badge / Pill)
+## 6. Bảng Dạng Lịch (Ma trận theo ngày - WeekGrid)
+Mọi bảng dạng lịch (ma trận theo ngày) trên toàn hệ thống phải dùng chung 1 mẫu chuẩn trích xuất từ tab "Bảng chấm công" (`src/components/WeekGrid.jsx`):
+- **Khung lưới**: Viền bo tròn `rounded-xl border border-slate-200 bg-white`, cuộn ngang mượt mà trong khung bảng khi màn hình hẹp (`overflow-auto`).
+- **Hàng chú thích trên bảng**: Đặt ngay mép trên bảng, gồm các chấm màu vuông bo nhỏ `h-2.5 w-2.5 rounded-sm` + tên trạng thái (`text-xs text-slate-600 border-b border-slate-100 px-4 py-2.5`).
+- **Cột cố định (Sticky Left)**: Cột "Nhân viên" rộng cố định (`width: 200px`), ghim cố định ở bên trái (`sticky left-0 z-30`) khi cuộn ngang bảng.
+- **Ô thông tin nhân viên**: Gồm tên đậm `text-[13px] font-medium text-[#141f33]` + dòng nhỏ `text-[11px] text-slate-400` hiển thị "Mã NV • Vai trò" (ví dụ: `NV001 • Cashier`). **Tuyệt đối KHÔNG dùng ảnh chân dung**.
+- **Tiêu đề cột ngày 2 dòng**:
+  - Dòng 1: Thứ trong tuần (`T2`, `T3`... `T7`, `CN`), cuối tuần (`T7`, `CN`) chữ màu đỏ `text-rose-500`.
+  - Dòng 2: Ngày/tháng nhỏ màu xám nhạt (`19/10`).
+  - Cột ngày "Hôm nay": Nền nhạt nổi bật `bg-[#EEF2FB]`.
+- **Ô dữ liệu ca**: Ô bo góc `rounded-lg border`, nền nhạt theo trạng thái, viền mảnh dịu mắt, chữ nhỏ `text-[11.5px] font-semibold`.
+- **Các cột tổng hợp bên phải**: Đặt ở cuối bảng (ví dụ: "Số ca", "Giờ làm" hoặc "Ca rảnh", "Ca bận"), phân cách bằng đường viền dọc `border-l border-slate-200`.
+- **Component dùng chung**: `WeekGrid` (`src/components/WeekGrid.jsx`).
+
+---
+
+## 7. Quy Định Về Ảnh Đại Diện (Avatar)
+- **Quy tắc tuyệt đối**: **CHỈ dùng vòng tròn chứa chữ cái đầu của tên** (như `NA`, `TB` ở trang Quản lý nhân viên bằng component `Avatar` từ `TableKit.jsx`).
+- **KHÔNG dùng ảnh chân dung thật** ở bất kỳ bảng biểu, modal hay danh sách nào trên hệ thống.
+
+---
+
+## 8. Nhãn Trạng Thái Dùng Chung (Status Badge / Pill)
 - **Component dùng chung**: `StatusBadge` (hoặc `StatusPill` từ `src/components/TableKit.jsx`).
 - **Hình thức chuẩn**: MỘT kích thước đồng nhất `inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-medium`, có chấm tròn `h-1.5 w-1.5 shrink-0 rounded-full`.
 - **Quy ước màu chuẩn theo nghiệp vụ**:
@@ -95,30 +112,7 @@ Tài liệu này xác lập quy chuẩn giao diện người dùng duy nhất, n
 
 ---
 
-## 7. Quy Chuẩn Thông Số Kỹ Thuật (Tailwind Tokens)
-- **Màu chủ đạo (Primary)**: `#3F62C4`, hover `#3452A8`, active `#2B448C`.
-- **Viền focus bàn phím**: `focus-visible:ring-2 focus-visible:ring-[#4A6FD0] outline-none` (không để hiện viền đen trình duyệt khi click chuột).
-- **Bo góc (Border Radius)**:
-  - Khung trang chính (`PageCard`): `rounded-2xl` (16px)
-  - Khung bảng, khung lọc (`Table`, `Alert`): `rounded-xl` (12px)
-  - Nút bấm, ô nhập, dropdown, nút phân trang: `rounded-lg` (8px)
-  - Nhóm tab công cụ (`StatusTabs`): vỏ ngoài `rounded-lg`, nút con bên trong `rounded-md` (6px)
-  - Nhãn trạng thái (`StatusBadge`): `rounded-full` (9999px)
-- **Cỡ chữ (Typography)**:
-  - Tiêu đề trang: `text-[18px] font-semibold leading-tight text-slate-900`
-  - Dòng mô tả trang: `text-[14px] text-slate-500`
-  - Số thống kê dải tóm tắt: `text-[24px] font-semibold tabular-nums text-slate-900`
-  - Nội dung bảng, ô nhập, nút bấm: `text-[13.5px]` hoặc `text-[14px]`
-  - Tiêu đề cột bảng: `text-[13px] font-semibold text-slate-600`
-  - Nhãn trạng thái, nhãn phụ: `text-[12px] font-medium`
-- **Nút bấm (`Button`)**:
-  - `size="md"`: `h-9 px-3.5 text-[13.5px]` (chuẩn cho thanh công cụ)
-  - `size="lg"`: `h-10 px-4 text-[14px]` (nút tiêu đề / modal)
-  - `size="sm"`: `h-8 px-3 text-[13px]` (nút nhỏ trong bảng)
-
----
-
-## 8. Bảng Tổng Hợp Component Dùng Chung
+## 9. Bảng Tổng Hợp Component Dùng Chung
 
 | Thành phần UI | Tên Component | File nguồn | Mô tả sử dụng |
 | :--- | :--- | :--- | :--- |
@@ -128,12 +122,12 @@ Tài liệu này xác lập quy chuẩn giao diện người dùng duy nhất, n
 | **Dải thống kê** | `StatStrip` | `src/components/PageKit.jsx` | Dải ô thống kê phân cách bằng đường kẻ dọc |
 | **Thanh công cụ** | `Toolbar` | `src/components/PageKit.jsx` | Hàng ngang chứa tìm kiếm, lọc, nút xóa, nút xuất |
 | **Ô tìm kiếm** | `SearchInput` | `src/components/PageKit.jsx` | Ô tìm kiếm cao `h-9` có sẵn icon kính lúp |
-| **Nút Xuất Excel** | `ExportButton` | `src/components/PageKit.jsx` | Nút xuất Excel viền xanh outline cao `h-9` |
 | **Bộ chọn Dropdown** | `inputClass` | `src/components/PageKit.jsx` | Class chuẩn cho thẻ `<select>` và `<input>` cao `h-9` |
 | **Tab đếm trạng thái** | `StatusTabs` | `src/components/StatusTabs.jsx` | Cụm tab lọc trạng thái có số đếm badge |
 | **Bảng dữ liệu** | `Table` (`clean`) | `src/components/Table.jsx` | Bảng dữ liệu chuẩn header xám, thân thoáng |
+| **Bảng dạng lịch** | `WeekGrid` | `src/components/WeekGrid.jsx` | Bảng ma trận theo ngày trích xuất từ Chấm công |
 | **Thao tác hàng** | `RowActions` | `src/components/TableKit.jsx` | Nút menu ba chấm "⋮" mở danh sách thao tác |
+| **Ảnh đại diện chữ** | `Avatar` | `src/components/TableKit.jsx` | Vòng tròn chữ cái đầu (NA, TB), không dùng ảnh thật |
 | **Nhãn trạng thái** | `StatusBadge` / `StatusPill` | `src/components/TableKit.jsx` | Nhãn trạng thái bo tròn kèm chấm màu theo chuẩn 5 tone |
-| **Nút bấm** | `Button` | `src/components/Button.jsx` | Hệ thống nút chuẩn primary, secondary, outline, ghost |
-| **Hộp thông báo** | `Alert` | `src/components/PageKit.jsx` | Banner thông báo thành công, lỗi, cảnh báo |
+| **Nút bấm** | `Button`, `ExportButton` | `src/components/Button.jsx`, `PageKit.jsx` | Hệ thống nút chuẩn primary, secondary, outline, ghost |
 | **Phân trang** | `Pagination` | `src/components/PageKit.jsx` | Phân trang chuẩn với số bản ghi và chọn page size |

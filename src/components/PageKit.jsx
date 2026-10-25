@@ -328,3 +328,4 @@ export function Pagination({ page, pageCount, total, pageSize, onPage, onPageSiz
 export { inputClass } from "./FilterBar";
 export { StatusPill, StatusBadge } from "./TableKit";
 export { default as StatusTabs } from "./StatusTabs";
+export { default as WeekGrid } from "./WeekGrid";
