@@ -11,8 +11,7 @@ import {
   managerRejectExchange,
   subscribeShiftExchange,
 } from "../../../services/shiftExchangeService";
-import { PageCard } from "../../../components/PageKit";
-import TablePagination from "../../../components/TablePagination";
+import { PageCard, Pagination } from "../../../components/PageKit";
 import { ExchangeDetailModal, RejectModal } from "./ExchangeModals";
 import ExchangeToolbar from "./ExchangeToolbar";
 import ExchangeTable from "./ExchangeTable";
@@ -151,15 +150,15 @@ export default function ShiftExchangePage() {
 
         {/* PHÂN TRANG */}
         {rows.length > 0 && (
-          <TablePagination
+          <Pagination
             page={safePage}
             pageCount={pageCount}
             pageSize={pageSize}
             total={rows.length}
             unit="yêu cầu"
-            pageSizes={PAGE_SIZES}
-            onPageChange={setPage}
-            onPageSizeChange={handlePageSizeChange}
+            sizes={PAGE_SIZES}
+            onPage={setPage}
+            onPageSize={handlePageSizeChange}
           />
         )}
       </div>

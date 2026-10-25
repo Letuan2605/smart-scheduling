@@ -1,3 +1,4 @@
+import { Avatar } from "../../../../components/TableKit";
 import Modal from "../../../../components/Modal";
 import Button from "../../../../components/Button";
 import { Calendar, Trash2, Plus } from "lucide-react";
@@ -53,11 +54,7 @@ export default function EditShiftModal({
                 className="flex items-center justify-between rounded-xl border border-slate-100 bg-white p-2.5 shadow-2xs"
               >
                 <div className="flex items-center gap-3">
-                  <img
-                    src={emp.avatar}
-                    alt={emp.name}
-                    className="h-9 w-9 rounded-full border border-slate-200 object-cover"
-                  />
+                  <Avatar name={emp.name} size="md" />
                   <div>
                     <div className="text-xs font-semibold text-slate-800">{emp.name}</div>
                     <div className="text-[11px] font-medium text-[#3F62C4]">{emp.role}</div>
@@ -110,11 +107,7 @@ export default function EditShiftModal({
                     className="flex cursor-pointer items-center justify-between rounded-lg p-2 hover:bg-slate-50 transition"
                   >
                     <div className="flex items-center gap-2.5">
-                      <img
-                        src={cand.avatar}
-                        alt={cand.name}
-                        className="h-7 w-7 rounded-full object-cover"
-                      />
+                      <Avatar name={cand.name} size="sm" />
                       <div>
                         <div className="text-xs font-semibold text-slate-800">{cand.name}</div>
                         <div className="text-[10px] text-[#3F62C4]">{cand.role}</div>

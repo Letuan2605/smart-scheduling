@@ -11,6 +11,7 @@ import {
   PeriodControl,
   DateRangeInputs,
   ExportButton,
+  Toolbar,
   Alert,
   roleLabel,
 } from "../../components/PageKit";
@@ -85,33 +86,37 @@ export default function DashboardPage() {
       }
       stats={statItems && <StatStrip items={statItems} compact />}
     >
-      {/* THANH CÔNG CỤ */}
-      <div className="flex flex-wrap items-center justify-end gap-2 py-4">
-        <div className="w-44">
-          <select aria-label="Ca" value={shiftName} onChange={(e) => setShiftName(e.target.value)} className={inputClass}>
-            <option value="all">Tất cả ca</option>
-            {SHIFT_OPTIONS.map((sn) => (
-              <option key={sn} value={sn}>
-                {sn}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="w-48">
-          <select aria-label="Vai trò" value={roleTag} onChange={(e) => setRoleTag(e.target.value)} className={inputClass}>
-            <option value="all">Tất cả vai trò</option>
-            {roleTags.map((t) => (
-              <option key={t} value={t}>
-                {roleLabel(t)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Button type="button" variant="ghost" size="md" onClick={resetFilters} disabled={!canClear}>
-          Xóa bộ lọc
-        </Button>
-        <ExportButton onClick={handleExportExcel} disabled={exportDisabled} loading={exporting} />
-      </div>
+      {/* THANH CÔNG CỤ (Toolbar chuẩn) */}
+      <Toolbar
+        right={
+          <>
+            <div className="w-44">
+              <select aria-label="Ca" value={shiftName} onChange={(e) => setShiftName(e.target.value)} className={inputClass}>
+                <option value="all">Tất cả ca</option>
+                {SHIFT_OPTIONS.map((sn) => (
+                  <option key={sn} value={sn}>
+                    {sn}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="w-48">
+              <select aria-label="Vai trò" value={roleTag} onChange={(e) => setRoleTag(e.target.value)} className={inputClass}>
+                <option value="all">Tất cả vai trò</option>
+                {roleTags.map((t) => (
+                  <option key={t} value={t}>
+                    {roleLabel(t)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Button type="button" variant="ghost" size="md" onClick={resetFilters} disabled={!canClear}>
+              Xóa bộ lọc
+            </Button>
+            <ExportButton onClick={handleExportExcel} disabled={exportDisabled} loading={exporting} />
+          </>
+        }
+      />
 
       {(rangeError || exportError) && <Alert tone="error">{rangeError || exportError}</Alert>}
       {error && <ErrorMessage message={error} />}

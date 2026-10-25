@@ -71,8 +71,8 @@ Tài liệu này xác lập quy chuẩn giao diện người dùng duy nhất, n
 - **Hàng tiêu đề cột (`thead`)**: Nền xám nhạt `bg-slate-50 border-b border-slate-200`, chữ nhỏ xám `text-[13px] font-semibold text-slate-600 px-4 py-3.5`.
 - **Thân bảng (`tbody`)**: Cao thoáng, viền kẻ ngang `divide-y divide-slate-100 text-[14px] text-slate-800`. Mỗi ô `px-4 py-3.5`.
 - **Cột thao tác cuối hàng**: Nút menu ba chấm "⋮" (`RowActions`).
-- **Phân trang cuối bảng**: Đặt ngay dưới chân bảng, phân cách bằng đường kẻ ngang `mt-2 border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-3 text-[14px] text-slate-600`.
-- **Component dùng chung**: `Table` với `variant="clean"`, `Pagination` (`src/components/PageKit.jsx`), `RowActions` (`src/components/TableKit.jsx`).
+- **Phân trang cuối bảng**: Đặt ngay dưới chân bảng, phân cách bằng đường kẻ ngang `mt-2 border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-3 text-[14px] text-slate-600`. Cú pháp nhãn hiển thị: `"Hiển thị x–y trong z [đơn vị]"` (ví dụ: `"Hiển thị 1–7 trong 22 ca trực"`). Hỗ trợ chọn số dòng `[7, 10, 20] / trang`.
+- **Component dùng chung**: `Table` với `variant="clean"`, `Pagination` (`src/components/PageKit.jsx`), `RowActions` (`src/components/TableKit.jsx`). Tệp `TablePagination.jsx` đóng vai trò cầu nối tái sử dụng `Pagination`.
 
 ---
 

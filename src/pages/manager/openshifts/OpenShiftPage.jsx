@@ -6,8 +6,7 @@
 
 import { Plus } from "lucide-react";
 import Button from "../../../components/Button";
-import { PageCard } from "../../../components/PageKit";
-import TablePagination from "../../../components/TablePagination";
+import { PageCard, Pagination, SearchInput, StatusTabs, Toolbar } from "../../../components/PageKit";
 import { RowActions, StatusPill } from "../../../components/TableKit";
 import { inputClass } from "../../../components/FilterBar";
 import { formatMoney } from "../../../utils/format";
@@ -77,48 +76,40 @@ export default function OpenShiftPage() {
           </div>
         )}
 
-        {/* TAB TRẠNG THÁI + BỘ LỌC */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 pt-4">
-          <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[14px]">
-            {TABS.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={filters.status === id}
-                onClick={() => setFilters({ ...filters, status: id })}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors ${
-                  filters.status === id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"
-                }`}
-              >
-                {label}
-                <span className="text-[12px] tabular-nums text-slate-400">{countOf(id)}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              value={filters.q}
-              onChange={(e) => setFilters({ ...filters, q: e.target.value })}
-              placeholder="Tìm ca, ngày hoặc tên nhân viên..."
-              aria-label="Tìm ca trực mở"
-              className="h-10 w-full rounded-lg border border-slate-200 px-3 text-[14px] outline-none placeholder:text-slate-400 focus:border-slate-400 focus:ring-4 focus:ring-slate-100 sm:w-72"
+        {/* TAB TRẠNG THÁI + BỘ LỌC (Toolbar chuẩn) */}
+        <Toolbar
+          left={
+            <StatusTabs
+              tabs={TABS}
+              value={filters.status}
+              onChange={(st) => setFilters({ ...filters, status: st })}
+              counts={Object.fromEntries(TABS.map(([id]) => [id, countOf(id)]))}
             />
-            <div className="w-44">
-              <select aria-label="Role_Tag" value={filters.role} onChange={(e) => setFilters({ ...filters, role: e.target.value })} className={inputClass}>
-                <option value="all">Tất cả Role_Tag</option>
-                {ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <Button type="button" variant="ghost" size="lg" onClick={resetFilters} disabled={!canClear}>
-              Xóa bộ lọc
-            </Button>
-          </div>
-        </div>
+          }
+          right={
+            <>
+              <SearchInput
+                value={filters.q}
+                onChange={(val) => setFilters({ ...filters, q: val })}
+                placeholder="Tìm ca, ngày hoặc tên nhân viên..."
+                size="md"
+              />
+              <div className="w-44">
+                <select aria-label="Role_Tag" value={filters.role} onChange={(e) => setFilters({ ...filters, role: e.target.value })} className={inputClass}>
+                  <option value="all">Tất cả Role_Tag</option>
+                  {ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Button type="button" variant="ghost" size="md" onClick={resetFilters} disabled={!canClear}>
+                Xóa bộ lọc
+              </Button>
+            </>
+          }
+        />
 
         {/* BẢNG */}
         {loadError ? (
@@ -195,15 +186,15 @@ export default function OpenShiftPage() {
 
         <div className="mt-4">
           {rows.length > 0 && (
-            <TablePagination
+            <Pagination
               page={page}
               pageCount={pageCount}
               pageSize={pageSize}
               total={rows.length}
               unit="ca trực"
-              pageSizes={PAGE_SIZES}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
+              sizes={PAGE_SIZES}
+              onPage={setPage}
+              onPageSize={setPageSize}
             />
           )}
         </div>

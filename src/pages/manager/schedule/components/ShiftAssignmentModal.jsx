@@ -1,3 +1,4 @@
+import { Avatar } from "../../../../components/TableKit";
 import { useState } from "react";
 import { Plus, AlertTriangle, UserPlus, CalendarDays } from "lucide-react";
 import Modal from "../../../../components/Modal";
@@ -142,11 +143,7 @@ export default function ShiftAssignmentModal({
                         className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-[#E8EEFB]"
                       >
                         <div className="flex items-center gap-2">
-                          <img
-                            src={emp.avatar}
-                            alt={emp.name}
-                            className="h-5 w-5 rounded-full object-cover"
-                          />
+                          <Avatar name={emp.name} size="sm" />
                           <span className="font-medium text-slate-800">{emp.name}</span>
                         </div>
                         <span className="text-[10px] text-slate-400">{emp.role}</span>

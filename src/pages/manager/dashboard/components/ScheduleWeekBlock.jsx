@@ -20,7 +20,7 @@ export default function ScheduleWeekBlock({ weekLabel = "", schedule = [] }) {
         </div>
       }
     >
-      <div className="max-h-[380px] overflow-auto">
+      <div className="max-h-[380px] overflow-auto rounded-xl border border-slate-200 bg-white p-2">
         <table className="w-full min-w-[640px] border-separate border-spacing-x-1 border-spacing-y-1.5">
           <thead>
             <tr>

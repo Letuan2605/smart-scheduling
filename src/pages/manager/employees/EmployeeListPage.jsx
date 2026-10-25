@@ -1,11 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
+import { Plus } from "lucide-react";
 import Button from "../../../components/Button";
-import { PageCard, Pagination, SearchInput, Alert } from "../../../components/PageKit";
+import { PageCard, Pagination, SearchInput, StatusTabs, Toolbar, Alert } from "../../../components/PageKit";
 import { inputClass } from "../../../components/FilterBar";
-import AddEmployeeModal from "./AddEmployeeModal";
-import EditEmployeeModal from "./components/EditEmployeeModal";
-import { GrantAccountModal, AccountSuccessModal } from "./components/AccountModals";
-import TerminateEmployeeModal from "./components/TerminateEmployeeModal";
+import EmployeeModalsContainer from "./components/EmployeeModalsContainer";
 import EmployeeTable from "./components/EmployeeTable";
 import { ROLES, CONTRACTS } from "./employeeShared";
 import { STATUSES, PAGE_SIZES } from "./employeeData";
@@ -81,12 +79,15 @@ export default function EmployeeListPage() {
     </div>
   );
 
+  const statusTabs = useMemo(() => [["", "Tất cả"], ...STATUSES.map((s) => [s, s])], []);
+  const statusCounts = useMemo(() => Object.fromEntries([["", countOf("")], ...STATUSES.map((s) => [s, countOf(s)])]), [countOf]);
+
   return (
     <>
       <PageCard
         title="Quản lý nhân viên"
         subtitle="Danh sách nhân viên và thông tin phục vụ việc xếp lịch."
-        actions={<Button onClick={() => openModal("add")}>+ Thêm nhân viên</Button>}
+        actions={<Button icon={<Plus size={16} />} onClick={() => openModal("add")}>Thêm nhân viên</Button>}
       >
         {notice && (
           <Alert tone="success" className="mb-4">
@@ -94,54 +95,48 @@ export default function EmployeeListPage() {
           </Alert>
         )}
 
-        {/* TAB TRẠNG THÁI + BỘ LỌC */}
-        <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[14px]">
-            {["", ...STATUSES].map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={statusFilter === s}
-                onClick={() => {
-                  setStatusFilter(s);
-                  resetPage();
-                }}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors ${
-                  statusFilter === s ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"
-                }`}
-              >
-                {s || "Tất cả"}
-                <span className="text-[12px] tabular-nums text-slate-400">{countOf(s)}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <SearchInput
-              value={search}
-              onChange={(val) => {
-                setSearch(val);
+        {/* TAB TRẠNG THÁI + BỘ LỌC (Toolbar chuẩn) */}
+        <Toolbar
+          left={
+            <StatusTabs
+              tabs={statusTabs}
+              value={statusFilter}
+              onChange={(s) => {
+                setStatusFilter(s);
                 resetPage();
               }}
-              placeholder="Tìm tên hoặc mã nhân viên..."
+              counts={statusCounts}
             />
-            {select("Vai trò", roleFilter, setRoleFilter, "Tất cả vai trò", ROLES, "w-40")}
-            {select("Loại hợp đồng", contractFilter, setContractFilter, "Tất cả hợp đồng", CONTRACTS, "w-44")}
-            {canClear && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="md"
-                onClick={() => {
-                  resetFilters();
+          }
+          right={
+            <>
+              <SearchInput
+                value={search}
+                onChange={(val) => {
+                  setSearch(val);
                   resetPage();
                 }}
-              >
-                Xóa bộ lọc
-              </Button>
-            )}
-          </div>
-        </div>
+                placeholder="Tìm tên hoặc mã nhân viên..."
+                size="md"
+              />
+              {select("Vai trò", roleFilter, setRoleFilter, "Tất cả vai trò", ROLES, "w-40")}
+              {select("Loại hợp đồng", contractFilter, setContractFilter, "Tất cả hợp đồng", CONTRACTS, "w-44")}
+              {canClear && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="md"
+                  onClick={() => {
+                    resetFilters();
+                    resetPage();
+                  }}
+                >
+                  Xóa bộ lọc
+                </Button>
+              )}
+            </>
+          }
+        />
 
         {/* BẢNG */}
         {rows.length === 0 ? (
@@ -169,50 +164,20 @@ export default function EmployeeListPage() {
         )}
       </PageCard>
 
-      {/* THÊM NHÂN VIÊN */}
-      <AddEmployeeModal
-        open={modal === "add"}
-        nextId={`NV${String(employees.length + 1).padStart(3, "0")}`}
-        isEmailTaken={isEmailTaken}
-        onClose={closeModal}
-        onCreate={handleAdd}
-      />
-
-      {/* SỬA NHÂN VIÊN */}
-      <EditEmployeeModal
-        open={modal === "edit"}
+      <EmployeeModalsContainer
+        modal={modal}
+        employees={employees}
         selected={selected}
         form={form}
-        onChange={handleChange}
         error={error}
-        onClose={closeModal}
-        onSubmit={handleUpdate}
-      />
-
-      {/* CẤP TÀI KHOẢN */}
-      <GrantAccountModal
-        open={modal === "account"}
-        selected={selected}
-        form={form}
-        onChange={handleChange}
-        error={error}
-        onClose={closeModal}
-        onSubmit={handleCreateAccount}
-      />
-
-      {/* CẤP TÀI KHOẢN THÀNH CÔNG */}
-      <AccountSuccessModal
-        open={modal === "success"}
         created={created}
-        onClose={closeModal}
-      />
-
-      {/* XÁC NHẬN CHO NGHỈ VIỆC */}
-      <TerminateEmployeeModal
-        open={modal === "delete"}
-        selected={selected}
-        onClose={closeModal}
-        onConfirm={confirmDelete}
+        isEmailTaken={isEmailTaken}
+        closeModal={closeModal}
+        handleChange={handleChange}
+        handleAdd={handleAdd}
+        handleUpdate={handleUpdate}
+        handleCreateAccount={handleCreateAccount}
+        confirmDelete={confirmDelete}
       />
     </>
   );

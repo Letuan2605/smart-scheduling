@@ -170,14 +170,15 @@ export default function PayrollPage() {
             Xóa bộ lọc
           </Button>
           <ExportButton onClick={handleExport} disabled={!calculated || rows.length === 0 || exporting || !!rangeError} loading={exporting} />
-          <button
+          <Button
             type="button"
+            size="md"
             onClick={handleRun}
             disabled={!!rangeError || loading}
-            className="h-9 whitespace-nowrap rounded-lg bg-[#3F62C4] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#3452A8] disabled:cursor-not-allowed disabled:opacity-40"
+            loading={loading}
           >
             Tính lương
-          </button>
+          </Button>
         </div>
       </div>
 

@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import Button from "../../../../components/Button";
+import { Avatar } from "../../../../components/TableKit";
 
 // Một ứng viên thay thế do hệ thống gợi ý.
 export default function LeaveCandidateItem({ cand, best, onPick }) {
@@ -7,7 +8,7 @@ export default function LeaveCandidateItem({ cand, best, onPick }) {
     <li className={`rounded-lg border p-4 ${best ? "border-slate-900" : "border-slate-300"}`}>
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-3">
-          <img src={cand.avatar} alt="" className="h-10 w-10 rounded-full border border-slate-200 object-cover" />
+          <Avatar name={cand.name} size="md" />
           <span>
             <span className="block font-medium text-slate-900">
               {cand.name} {best && <span className="ml-1 rounded border border-slate-300 px-1.5 py-0.5 text-[12px] font-medium">Tối ưu nhất</span>}

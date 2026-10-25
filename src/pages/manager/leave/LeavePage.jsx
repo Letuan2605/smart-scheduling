@@ -1,13 +1,13 @@
 /**
  * Tầng: Trang quản lý (Manager / Leave)
  * Chức năng: Quản lý đơn xin nghỉ của nhân viên (US07, US08)
- * Quy tắc: Dùng chung PageCard (tiêu đề h1 + nút hành động ở hàng 1, mô tả ở hàng 2)
+ * Quy tắc: Dùng chung PageCard theo UI_RULES
  */
 
+import { Plus } from "lucide-react";
 import { employeeRoster } from "../../../services/scheduleService";
 import Button from "../../../components/Button";
-import { PageCard } from "../../../components/PageKit";
-import TablePagination from "../../../components/TablePagination";
+import { PageCard, Pagination } from "../../../components/PageKit";
 import LeaveDetailModal from "./components/LeaveDetailModal";
 import RejectLeaveModal from "./components/RejectLeaveModal";
 import CreateLeaveModal from "./components/CreateLeaveModal";
@@ -15,10 +15,6 @@ import LeaveToolbar from "./LeaveToolbar";
 import LeaveTable from "./LeaveTable";
 import { NOTICE_STYLE, PAGE_SIZES } from "./leaveShared";
 import { useLeaveRequests } from "./hooks/useLeaveRequests";
-
-// Ảnh đại diện cho hộp thoại chi tiết: lấy từ danh sách nhân viên, không có thì dùng chữ cái đầu.
-const avatarOf = (id) =>
-  employeeRoster.find((e) => e.id === id)?.avatar || `https://ui-avatars.com/api/?background=F1F5F9&color=475569&name=${id}`;
 
 export default function LeavePage() {
   const {
@@ -67,8 +63,8 @@ export default function LeavePage() {
           <Button type="button" variant="outline" size="md" onClick={resetData}>
             Đặt lại dữ liệu mẫu
           </Button>
-          <Button type="button" size="md" onClick={() => setCreating(true)}>
-            + Tạo đơn xin nghỉ
+          <Button type="button" size="md" icon={<Plus size={16} />} onClick={() => setCreating(true)}>
+            Tạo đơn xin nghỉ
           </Button>
         </div>
       }
@@ -97,22 +93,21 @@ export default function LeavePage() {
 
         {/* PHÂN TRANG */}
         {rows.length > 0 && (
-          <TablePagination
+          <Pagination
             page={page}
             pageCount={pageCount}
             pageSize={pageSize}
             total={rows.length}
             unit="đơn"
-            pageSizes={PAGE_SIZES}
-            onPageChange={setPage}
-            onPageSizeChange={handlePageSizeChange}
+            sizes={PAGE_SIZES}
+            onPage={setPage}
+            onPageSize={handlePageSizeChange}
           />
         )}
       </div>
 
       <LeaveDetailModal
         req={selected}
-        avatar={selected && avatarOf(selected.employeeId)}
         candidates={candidates}
         loading={loadingCands}
         onClose={() => setSelected(null)}

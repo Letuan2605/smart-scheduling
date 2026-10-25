@@ -290,31 +290,49 @@ function PageBtn({ children, active, ...props }) {
   );
 }
 
-export function Pagination({ page, pageCount, total, pageSize, onPage, onPageSize, sizes = [7, 10, 20], unit = "bản ghi" }) {
+export function Pagination({
+  page = 1,
+  pageCount,
+  total = 0,
+  pageSize = 7,
+  onPage,
+  onPageChange,
+  onPageSize,
+  onPageSizeChange,
+  sizes,
+  pageSizes = [7, 10, 20],
+  unit = "bản ghi",
+}) {
+  const handlePage = onPage || onPageChange || (() => {});
+  const handlePageSize = onPageSize || onPageSizeChange || (() => {});
+  const availableSizes = sizes || pageSizes;
   const count = pageCount ?? Math.max(1, Math.ceil((total || 0) / (pageSize || 10)));
+  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, total);
+
   return (
     <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-[14px] text-slate-600">
       <span>
-        Trang {page} / {count} • {total} {unit}
+        {total === 0 ? `0 ${unit}` : `Hiển thị ${from}–${to} trong ${total} ${unit}`}
       </span>
       <div className="flex items-center gap-1.5">
-        <PageBtn onClick={() => onPage(1)} disabled={page === 1} aria-label="Trang đầu">«</PageBtn>
-        <PageBtn onClick={() => onPage(page - 1)} disabled={page === 1} aria-label="Trang trước">‹</PageBtn>
+        <PageBtn onClick={() => handlePage(1)} disabled={page === 1} aria-label="Trang đầu">«</PageBtn>
+        <PageBtn onClick={() => handlePage(page - 1)} disabled={page === 1} aria-label="Trang trước">‹</PageBtn>
         {pageList(page, count).map((n) =>
           typeof n === "number" ? (
-            <PageBtn key={n} active={n === page} onClick={() => onPage(n)} aria-current={n === page ? "page" : undefined}>
+            <PageBtn key={n} active={n === page} onClick={() => handlePage(n)} aria-current={n === page ? "page" : undefined}>
               {n}
             </PageBtn>
           ) : (
             <span key={n} className="px-1 text-slate-400">…</span>
           )
         )}
-        <PageBtn onClick={() => onPage(page + 1)} disabled={page === count} aria-label="Trang sau">›</PageBtn>
-        <PageBtn onClick={() => onPage(count)} disabled={page === count} aria-label="Trang cuối">»</PageBtn>
+        <PageBtn onClick={() => handlePage(page + 1)} disabled={page === count} aria-label="Trang sau">›</PageBtn>
+        <PageBtn onClick={() => handlePage(count)} disabled={page === count} aria-label="Trang cuối">»</PageBtn>
       </div>
       <div className="w-32">
-        <select aria-label="Số dòng mỗi trang" value={pageSize} onChange={(e) => onPageSize(Number(e.target.value))} className={inputClass}>
-          {sizes.map((n) => (
+        <select aria-label="Số dòng mỗi trang" value={pageSize} onChange={(e) => handlePageSize(Number(e.target.value))} className={inputClass}>
+          {availableSizes.map((n) => (
             <option key={n} value={n}>
               {n} / trang
             </option>
@@ -326,6 +344,6 @@ export function Pagination({ page, pageCount, total, pageSize, onPage, onPageSiz
 }
 
 export { inputClass } from "./FilterBar";
-export { StatusPill, StatusBadge } from "./TableKit";
+export { StatusPill, StatusBadge, Avatar, initialsOf } from "./TableKit";
 export { default as StatusTabs } from "./StatusTabs";
 export { default as WeekGrid } from "./WeekGrid";

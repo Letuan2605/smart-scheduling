@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import {
   Calendar, ChevronLeft, ChevronRight, Cpu, CalendarDays, FileCheck2,
 } from "lucide-react";
+import Button from "../../../components/Button";
 import { PageCard } from "../../../components/PageKit";
 import { SCHEDULE_TABS, WEEK_LABEL } from "./scheduleShared";
 import ScheduleConstraintsCard from "./components/ScheduleConstraintsCard";
@@ -36,31 +37,46 @@ export default function SchedulePage() {
       subtitle="Cấu hình nhu cầu nhân sự và các ràng buộc để hệ thống sử dụng OR-Tools tạo lịch làm việc tự động (bản mô phỏng)."
       tabs={SCHEDULE_TABS}
       actions={
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-xs">
-            <Calendar size={16} className="text-slate-600" />
-            <span className="text-sm font-medium text-slate-700">{WEEK_LABEL}</span>
-            <div className="ml-1 flex items-center border-l border-slate-200 pl-2">
-              <button type="button" className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600" title="Tuần trước">
-                <ChevronLeft size={16} />
-              </button>
-              <button type="button" className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600" title="Tuần sau">
-                <ChevronRight size={16} />
-              </button>
-            </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Bộ chọn tuần chuẩn */}
+          <div className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white shadow-sm">
+            <span className="flex items-center gap-2 pl-3 pr-2 text-[13.5px] font-medium text-slate-800">
+              <Calendar size={15} className="text-slate-500" />
+              <span className="tabular-nums">{WEEK_LABEL}</span>
+            </span>
+            <span className="h-5 w-px bg-slate-200" />
+            <button
+              type="button"
+              className="flex h-full w-8 items-center justify-center text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+              title="Tuần trước"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span className="h-5 w-px bg-slate-200" />
+            <button
+              type="button"
+              className="flex h-full w-8 items-center justify-center text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+              title="Tuần sau"
+            >
+              <ChevronRight size={16} />
+            </button>
           </div>
 
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="md"
+            icon={<CalendarDays size={16} />}
             onClick={() => navigate("/manager/schedule/created", { state: { schedules } })}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-xs transition hover:border-[#3F62C4]/40 hover:bg-slate-50 hover:text-[#3F62C4] active:scale-[0.98]"
           >
-            <CalendarDays size={16} />
-            <span>Xem lịch chi tiết</span>
-          </button>
+            Xem lịch chi tiết
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="md"
+            icon={<FileCheck2 size={16} />}
             onClick={() => {
               if (isConfirmedState) {
                 alert("Lịch tuần này đã được xác nhận chính thức.");
@@ -69,16 +85,15 @@ export default function SchedulePage() {
               setActiveModal("confirmSchedule");
             }}
             disabled={isConfirmedState}
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold text-white shadow-xs transition ${
-              isConfirmedState ? "bg-slate-400 cursor-not-allowed" : "bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98]"
-            }`}
+            className={isConfirmedState ? "" : "border-emerald-600 text-emerald-700 hover:bg-emerald-50"}
           >
-            <FileCheck2 size={16} />
-            <span>{isConfirmedState ? "Đã xác nhận" : "Xác nhận lịch"}</span>
-          </button>
+            {isConfirmedState ? "Đã xác nhận" : "Xác nhận lịch"}
+          </Button>
 
-          <button
+          <Button
             type="button"
+            size="md"
+            icon={<Cpu size={16} />}
             onClick={() => {
               if (isConfirmedState) {
                 alert("Lịch tuần này đã được xác nhận chính thức, không thể tạo lại.");
@@ -87,13 +102,9 @@ export default function SchedulePage() {
               setActiveModal("createSchedule");
             }}
             disabled={isConfirmedState}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-xs transition ${
-              isConfirmedState ? "bg-slate-400 cursor-not-allowed" : "bg-[#3F62C4] hover:bg-[#3452A8] active:scale-[0.98]"
-            }`}
           >
-            <Cpu size={16} />
-            <span>Tạo lịch bằng OR-Tools</span>
-          </button>
+            Tạo lịch bằng OR-Tools
+          </Button>
         </div>
       }
     >

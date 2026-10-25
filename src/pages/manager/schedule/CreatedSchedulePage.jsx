@@ -164,7 +164,7 @@ export default function CreatedSchedulePage() {
               ))}
             </div>
 
-            <Button type="button" variant="ghost" size="lg" onClick={resetFilters} disabled={!canClear}>
+            <Button type="button" variant="ghost" size="md" onClick={resetFilters} disabled={!canClear}>
               Xóa bộ lọc
             </Button>
             <ExportButton onClick={handleExport} disabled={filteredAssignments.length === 0} />

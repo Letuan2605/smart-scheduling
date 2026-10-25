@@ -1,4 +1,4 @@
-import { RowActions } from "../../../../components/TableKit";
+import { RowActions, StatusPill } from "../../../../components/TableKit";
 import { Pagination } from "../../../../components/PageKit";
 import {
   SHIFT_STATUS,
@@ -7,17 +7,12 @@ import {
   isOvernightShift,
 } from "../shiftConfigData";
 
-const th = "px-4 py-3 text-left text-[13px] font-semibold text-slate-600";
+const th = "px-4 py-3.5 text-left text-[13px] font-semibold text-slate-600 bg-slate-50 border-b border-slate-200";
 
-// Huy hiệu: nền màu nhạt + chấm màu (giống trang Quản lý nhân viên)
-function Pill({ hex, children }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-medium text-slate-800" style={{ backgroundColor: `${hex}1f` }}>
-      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: hex }} />
-      {children}
-    </span>
-  );
-}
+const STATUS_TONE = {
+  active: "success",
+  inactive: "neutral",
+};
 
 export default function ShiftTemplatesTab({
   shifts,
@@ -40,19 +35,19 @@ export default function ShiftTemplatesTab({
 
   return (
     <>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto rounded-xl border border-slate-200">
         <table className="w-full min-w-[640px] text-[14px]">
           <thead>
-            <tr className="bg-slate-50">
-              <th className={`${th} rounded-l-lg`}>Tên ca</th>
+            <tr className="bg-slate-50 border-b border-slate-200">
+              <th className={th}>Tên ca</th>
               <th className={th}>Giờ làm</th>
               <th className={th}>Thời lượng</th>
               <th className={th}>Hệ số lương</th>
               <th className={th}>Trạng thái</th>
-              <th className={`${th} rounded-r-lg`} />
+              <th className={`${th} text-right`} />
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-100 text-[14px] text-slate-800">
             {pageRows.map((s) => {
               const duration = getShiftDurationMin(s.startTime, s.endTime);
               const isOvernight = isOvernightShift(s.startTime, s.endTime);
@@ -60,9 +55,9 @@ export default function ShiftTemplatesTab({
                 <tr
                   key={s.id}
                   onClick={() => onEdit(s)}
-                  className="cursor-pointer border-b border-slate-100 text-slate-900 transition-colors last:border-0 hover:bg-slate-50"
+                  className="cursor-pointer transition-colors hover:bg-slate-50/80"
                 >
-                  <td className="px-4 py-3.5 font-medium">{s.name}</td>
+                  <td className="px-4 py-3.5 font-medium text-slate-900">{s.name}</td>
                   <td className="whitespace-nowrap px-4 py-3.5 tabular-nums">
                     {s.startTime} – {s.endTime}
                     {isOvernight && (
@@ -78,7 +73,9 @@ export default function ShiftTemplatesTab({
                     </span>
                   </td>
                   <td className="px-4 py-3.5">
-                    <Pill hex={SHIFT_STATUS[s.status].hex}>{SHIFT_STATUS[s.status].label}</Pill>
+                    <StatusPill tone={STATUS_TONE[s.status] || "neutral"}>
+                      {SHIFT_STATUS[s.status]?.label || s.status}
+                    </StatusPill>
                   </td>
                   <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                     <RowActions
@@ -99,10 +96,9 @@ export default function ShiftTemplatesTab({
         page={page}
         pageSize={pageSize}
         total={rows.length}
-        unit="ca"
+        unit="ca mẫu"
         onPage={onPageChange}
         onPageSize={onPageSizeChange}
-        sizes={[7, 10, 20]}
       />
     </>
   );

@@ -8,9 +8,9 @@ export default function CreatedScheduleGridView({
   onOpenShiftModal,
 }) {
   return (
-    <div>
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       {/* Chú thích màu ca */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-slate-100 px-4 py-2.5 text-xs text-slate-500">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-slate-100 bg-slate-50/50 px-4 py-2.5 text-xs text-slate-600">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm bg-sky-400" />
           Ca sáng (06:00 - 12:00)

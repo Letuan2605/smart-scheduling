@@ -1,3 +1,4 @@
+import { Avatar } from "../../../../components/TableKit";
 import { Trash2 } from "lucide-react";
 
 const ROLE_BADGE = {
@@ -10,7 +11,7 @@ export default function ShiftEmployeeRow({ emp, isConfirmed, onRemove }) {
   return (
     <div className="flex items-center justify-between p-2.5 hover:bg-slate-50">
       <div className="flex items-center gap-2.5">
-        <img src={emp.avatar} alt={emp.name} className="h-7 w-7 rounded-full object-cover" />
+        <Avatar name={emp.name} size="sm" />
         <div>
           <div className="text-xs font-semibold text-slate-800">{emp.name}</div>
           <div className="text-[11px] text-slate-400">{emp.id} • {emp.phone || "09xxxx"}</div>

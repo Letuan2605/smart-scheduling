@@ -1,3 +1,4 @@
+import { Avatar } from "../../../../components/TableKit";
 import Modal from "../../../../components/Modal";
 import Button from "../../../../components/Button";
 import { Calendar, Edit3, PlusCircle } from "lucide-react";
@@ -132,11 +133,7 @@ export default function ShiftDetailModal({
                   className="flex items-center justify-between rounded-lg bg-slate-50/70 px-3 py-2"
                 >
                   <div className="flex items-center gap-3">
-                    <img
-                      src={emp.avatar}
-                      alt={emp.name}
-                      className="h-8 w-8 rounded-full border border-slate-200 object-cover"
-                    />
+                    <Avatar name={emp.name} size="sm" />
                     <div>
                       <span className="text-xs font-semibold text-slate-800">{emp.name}</span>
                       <span className="ml-2 text-[10px] text-slate-400">({emp.id})</span>

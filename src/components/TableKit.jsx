@@ -10,10 +10,17 @@ export const initialsOf = (name = "") => {
   return (p.length === 1 ? p[0].slice(0, 2) : p[p.length - 2][0] + p[p.length - 1][0]).toUpperCase();
 };
 
-export function Avatar({ name, size = "md" }) {
-  const cls = size === "lg" ? "h-11 w-11 text-[14px]" : "h-9 w-9 text-[12px]";
+export function Avatar({ name, size = "md", className = "" }) {
+  const cls =
+    size === "sm"
+      ? "h-7 w-7 text-[11px]"
+      : size === "lg"
+      ? "h-11 w-11 text-[14px]"
+      : size === "xl"
+      ? "h-12 w-12 text-[15px]"
+      : "h-9 w-9 text-[12px]";
   return (
-    <span className={`grid shrink-0 place-items-center rounded-full bg-slate-100 font-semibold text-slate-600 ${cls}`}>
+    <span className={`grid shrink-0 place-items-center rounded-full bg-slate-100 font-semibold text-slate-600 ${cls} ${className}`}>
       {initialsOf(name)}
     </span>
   );

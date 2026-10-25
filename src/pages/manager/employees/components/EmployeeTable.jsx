@@ -1,11 +1,16 @@
-import { RowActions, StatusPill } from "../../../../components/TableKit";
-import { initialsOf } from "../../../../utils/format";
-import { fmtBirth, STATUS_HEX } from "../employeeData";
+import { RowActions, StatusPill, Avatar } from "../../../../components/TableKit";
+import { fmtBirth } from "../employeeData";
 
 const th = "px-4 py-3.5 text-left text-[13px] font-semibold text-slate-600 bg-slate-50 border-b border-slate-200";
 
+const STATUS_TONE = {
+  "Đang làm việc": "success",
+  "Tạm nghỉ": "warning",
+  "Nghỉ việc": "error",
+};
+
 /**
- * Bảng hiển thị danh sách nhân viên
+ * Bảng hiển thị danh sách nhân viên chuẩn UI_RULES
  */
 export default function EmployeeTable({
   pageRows = [],
@@ -37,9 +42,7 @@ export default function EmployeeTable({
               >
                 <td className="px-4 py-3.5">
                   <span className="flex items-center gap-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-[12px] font-semibold text-slate-600">
-                      {initialsOf(emp.name)}
-                    </span>
+                    <Avatar name={emp.name} />
                     <span>
                       <span className="block font-medium">{emp.name}</span>
                       <span className="block text-[12px] text-slate-500">
@@ -54,7 +57,7 @@ export default function EmployeeTable({
                 <td className="px-4 py-3.5">
                   {emp.account ? (
                     <>
-                      <StatusPill hex={locked ? "#f43f5e" : "#10b981"}>{locked ? "Đã khóa" : "Đã cấp"}</StatusPill>
+                      <StatusPill tone={locked ? "error" : "success"}>{locked ? "Đã khóa" : "Đã cấp"}</StatusPill>
                       <span className="mt-1 block text-[12px] text-slate-500">{emp.account.email}</span>
                     </>
                   ) : (
@@ -62,7 +65,7 @@ export default function EmployeeTable({
                   )}
                 </td>
                 <td className="px-4 py-3.5">
-                  <StatusPill hex={STATUS_HEX[emp.status]}>{emp.status}</StatusPill>
+                  <StatusPill tone={STATUS_TONE[emp.status] || "neutral"}>{emp.status}</StatusPill>
                 </td>
                 <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                   <RowActions label={`Thao tác với ${emp.name}`} items={menuItems(emp)} />

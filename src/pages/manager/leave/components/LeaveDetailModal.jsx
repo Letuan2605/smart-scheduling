@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import Button from "../../../../components/Button";
 import Loading from "../../../../components/Loading";
+import { Avatar } from "../../../../components/TableKit";
 import { roleLabel } from "../leaveShared";
 import LeaveStatus from "./LeaveStatus";
 import LeaveCandidateItem from "./LeaveCandidateItem";
@@ -19,7 +20,6 @@ const Notice = ({ children }) => (
 // Chi tiết đơn + danh sách người thay được gợi ý + nút duyệt / từ chối.
 export default function LeaveDetailModal({
   req,
-  avatar,
   candidates,
   loading,
   onClose,
@@ -62,7 +62,7 @@ export default function LeaveDetailModal({
           {/* Trái: thông tin đơn */}
           <div className="space-y-5 p-6 md:col-span-2">
             <div className="flex items-center gap-3">
-              <img src={avatar} alt="" className="h-12 w-12 rounded-full border border-slate-200 object-cover" />
+              <Avatar name={req.employeeName} size="xl" />
               <div>
                 <p className="font-semibold text-slate-900">{req.employeeName}</p>
                 <p className="text-[14px] text-slate-600">{req.employeeId} • {roleLabel(req.roleTag)}</p>
