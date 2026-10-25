@@ -190,7 +190,8 @@ export function DateRangeInputs({ from, to, onFrom, onTo }) {
 }
 
 // ---------- ô tìm kiếm ----------
-export function SearchInput({ value, onChange, placeholder = "Tìm tên hoặc mã nhân viên..." }) {
+export function SearchInput({ value, onChange, placeholder = "Tìm tên hoặc mã nhân viên...", size = "md" }) {
+  const hCls = size === "sm" ? "h-8 text-[13px]" : size === "lg" ? "h-10 text-[14px]" : "h-9 text-[13.5px]";
   return (
     <label className="relative block w-full sm:w-80">
       <span className="sr-only">Tìm nhân viên</span>
@@ -202,19 +203,19 @@ export function SearchInput({ value, onChange, placeholder = "Tìm tên hoặc m
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[14px] text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-400 focus:ring-4 focus:ring-slate-100"
+        className={`${hCls} w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-slate-900 outline-none placeholder:text-slate-400 focus:border-[#3F62C4] focus:ring-2 focus:ring-[#3F62C4]/15`}
       />
     </label>
   );
 }
 
 // ---------- nút "Xuất Excel" ----------
-export function ExportButton({ onClick, disabled, loading }) {
+export function ExportButton({ onClick, disabled, loading, size = "md" }) {
   return (
     <Button
       type="button"
       variant="outline"
-      size="lg"
+      size={size}
       className="whitespace-nowrap"
       onClick={onClick}
       disabled={disabled}
@@ -229,6 +230,17 @@ export function ExportButton({ onClick, disabled, loading }) {
     >
       {loading ? "Đang xuất..." : "Xuất Excel"}
     </Button>
+  );
+}
+
+// ---------- thanh công cụ chuẩn (Toolbar) ----------
+export function Toolbar({ left, right, children, className = "" }) {
+  return (
+    <div className={`flex flex-wrap items-center justify-between gap-3 py-4 ${className}`}>
+      {left && <div className="flex flex-wrap items-center gap-2">{left}</div>}
+      {children}
+      {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}
+    </div>
   );
 }
 
@@ -312,3 +324,7 @@ export function Pagination({ page, pageCount, total, pageSize, onPage, onPageSiz
     </div>
   );
 }
+
+export { inputClass } from "./FilterBar";
+export { StatusPill, StatusBadge } from "./TableKit";
+export { default as StatusTabs } from "./StatusTabs";
