@@ -27,17 +27,9 @@ export default function EmployeeDetailModal({ employee, onClose }) {
   return (
     <Modal open={Boolean(employee)} title="Chi tiết đăng ký của nhân viên" onClose={onClose}>
       <div className="space-y-4">
-        {/* Thông tin định danh */}
+        {/* Thông tin định danh: Chỉ dùng Avatar chữ cái đầu, KHÔNG dùng ảnh thật */}
         <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          {employee.avatar ? (
-            <img
-              src={employee.avatar}
-              alt={employee.name}
-              className="h-11 w-11 rounded-full object-cover border border-slate-200"
-            />
-          ) : (
-            <Avatar name={employee.name} size="lg" />
-          )}
+          <Avatar name={employee.name} size="lg" />
           <div>
             <h3 className="text-[15px] font-semibold text-slate-900">{employee.name}</h3>
             <p className="text-[12px] text-slate-500">Mã NV: {employee.id}</p>

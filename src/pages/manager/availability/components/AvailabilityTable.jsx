@@ -1,8 +1,43 @@
-// US09 - Bảng hiển thị ma trận khả năng làm việc theo tuần (Chuẩn theo UI_RULES)
-import { roleLabel, StatusBadge } from "../../../../components/PageKit";
-import { Avatar } from "../../../../components/TableKit";
+// US09 - Bảng ma trận khả năng làm việc theo tuần (Tái sử dụng WeekGrid theo UI_RULES)
+import { useMemo } from "react";
+import WeekGrid from "../../../../components/WeekGrid";
 
-export default function AvailabilityTable({ days, shifts, employees, onSelectEmployee }) {
+export default function AvailabilityTable({
+  days = [],
+  shifts = [],
+  employees = [],
+  onSelectEmployee,
+  legend = null,
+}) {
+  // 2 cột tổng hợp ở cuối bảng: "Ca rảnh" và "Ca bận"
+  const summaryColumns = useMemo(
+    () => [
+      {
+        key: "availableShifts",
+        label: "Ca rảnh",
+        width: 76,
+        cellClassName: "font-semibold text-emerald-700 bg-emerald-50/20",
+        render: (emp) => {
+          if (!emp.registered) return <span className="font-normal text-slate-400">0</span>;
+          const count = Object.values(emp.slots || {}).filter((v) => v === "available").length;
+          return count;
+        },
+      },
+      {
+        key: "busyShifts",
+        label: "Ca bận",
+        width: 76,
+        cellClassName: "font-semibold text-rose-700 bg-rose-50/20",
+        render: (emp) => {
+          if (!emp.registered) return <span className="font-normal text-slate-400">0</span>;
+          const count = Object.values(emp.slots || {}).filter((v) => v === "busy").length;
+          return count;
+        },
+      },
+    ],
+    []
+  );
+
   if (employees.length === 0) {
     return (
       <div className="py-12 text-center text-sm text-slate-500">
@@ -12,135 +47,50 @@ export default function AvailabilityTable({ days, shifts, employees, onSelectEmp
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-      <table className="w-full min-w-[960px] border-collapse text-center text-[13.5px]">
-        <thead>
-          {/* Hàng 1: Tiêu đề các ngày trong tuần */}
-          <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
-            <th
-              rowSpan={2}
-              className="sticky left-0 z-10 w-60 border-r border-slate-200 bg-slate-50 px-4 py-3 text-left text-[13px] font-semibold text-slate-600"
-            >
-              Nhân viên ({employees.length})
-            </th>
-            {days.map((d) => (
-              <th
-                key={d.dayIndex}
-                colSpan={shifts.length}
-                className="border-r border-slate-200 px-2 py-2 font-semibold text-slate-800 last:border-r-0"
-              >
-                <div>{d.dayName}</div>
-                <div className="text-[11px] font-normal text-slate-500">{d.dateVn}</div>
-              </th>
-            ))}
-          </tr>
-
-          {/* Hàng 2: Tiêu đề từng ca làm việc trong ngày */}
-          <tr className="border-b border-slate-200 bg-slate-50/60 text-[11.5px] font-medium text-slate-600">
-            {days.map((d) =>
-              shifts.map((s) => (
-                <th
-                  key={`${d.dayIndex}_${s.id || s.name}`}
-                  className="border-r border-slate-100 px-1 py-1.5 last:border-r-slate-200"
-                  title={`${s.name} (${s.start} - ${s.end})`}
+    <WeekGrid
+      days={days}
+      employees={employees}
+      employeeWidth={210}
+      dayMinWidth={96}
+      legend={legend}
+      summaryColumns={summaryColumns}
+      onEmployeeClick={onSelectEmployee}
+      renderCell={(emp, d) => (
+        <div className="flex flex-col gap-1 p-0.5">
+          {shifts.map((s) => {
+            if (!emp.registered) {
+              return (
+                <div
+                  key={s.name}
+                  className="flex h-5 items-center justify-between rounded border border-dashed border-slate-200 bg-slate-100/70 px-1.5 text-[10.5px] font-medium text-slate-400"
+                  title={`${emp.name}: Chưa gửi đăng ký (${s.name})`}
                 >
-                  {s.name}
-                </th>
-              ))
-            )}
-          </tr>
-        </thead>
+                  <span className="font-medium text-slate-500">{s.name}</span>
+                  <span>—</span>
+                </div>
+              );
+            }
 
-        <tbody className="divide-y divide-slate-100 text-slate-800">
-          {employees.map((emp) => {
-            const isRegistered = emp.registered;
+            const slotStatus = emp.slots?.[`${d.dayIndex}_${s.name}`];
+            const isAvail = slotStatus === "available";
 
             return (
-              <tr key={emp.id} className="transition-colors hover:bg-slate-50/80">
-                {/* Cột 1: Thông tin nhân viên */}
-                <td className="sticky left-0 z-10 border-r border-slate-200 bg-white px-4 py-3 text-left">
-                  <div className="flex items-center gap-2.5">
-                    {emp.avatar ? (
-                      <img
-                        src={emp.avatar}
-                        alt={emp.name}
-                        className="h-9 w-9 shrink-0 rounded-full object-cover border border-slate-200"
-                      />
-                    ) : (
-                      <Avatar name={emp.name} size="md" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <button
-                        type="button"
-                        onClick={() => onSelectEmployee(emp)}
-                        className="truncate text-[13.5px] font-semibold text-slate-900 hover:text-[#3F62C4] hover:underline cursor-pointer block text-left"
-                        title="Bấm để xem Role_Tag và thời điểm gửi đăng ký"
-                      >
-                        {emp.name}
-                      </button>
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        <span className="rounded bg-slate-100 px-1.5 py-0.2 text-[11px] font-medium text-slate-600">
-                          {roleLabel(emp.roleTag)}
-                        </span>
-                        {!isRegistered && (
-                          <StatusBadge tone="neutral" className="text-[10.5px] py-0 px-1.5">
-                            Chưa đăng ký
-                          </StatusBadge>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </td>
-
-                {/* Các cột ca của từng ngày */}
-                {days.map((d) =>
-                  shifts.map((s) => {
-                    if (!isRegistered) {
-                      return (
-                        <td
-                          key={`${d.dayIndex}_${s.id || s.name}`}
-                          className="border-r border-slate-100 bg-slate-100/60 p-1 text-slate-400"
-                          title={`${emp.name}: Chưa gửi đăng ký tuần này`}
-                        >
-                          <span className="inline-block text-[12px] select-none text-slate-400 font-medium">
-                            —
-                          </span>
-                        </td>
-                      );
-                    }
-
-                    const slotStatus = emp.slots?.[`${d.dayIndex}_${s.name}`];
-                    const isAvail = slotStatus === "available";
-
-                    return (
-                      <td
-                        key={`${d.dayIndex}_${s.id || s.name}`}
-                        className="border-r border-slate-100 p-1.5"
-                      >
-                        {isAvail ? (
-                          <span
-                            className="inline-flex h-6 w-full items-center justify-center rounded-md bg-emerald-50 px-1 text-[11.5px] font-semibold text-emerald-700 border border-emerald-200"
-                            title={`${emp.name} rảnh ca ${s.name} ${d.dayName}`}
-                          >
-                            Rảnh
-                          </span>
-                        ) : (
-                          <span
-                            className="inline-flex h-6 w-full items-center justify-center rounded-md bg-rose-50 px-1 text-[11.5px] font-semibold text-rose-700 border border-rose-200"
-                            title={`${emp.name} bận ca ${s.name} ${d.dayName}`}
-                          >
-                            Bận
-                          </span>
-                        )}
-                      </td>
-                    );
-                  })
-                )}
-              </tr>
+              <div
+                key={s.name}
+                className={`flex h-5 items-center justify-between rounded border px-1.5 text-[10.5px] font-semibold ${
+                  isAvail
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : "border-rose-200 bg-rose-50 text-rose-700"
+                }`}
+                title={`${emp.name} ${isAvail ? "Rảnh" : "Bận"} ca ${s.name} ${d.label || d.dayName}`}
+              >
+                <span className="font-medium text-slate-600">{s.name}</span>
+                <span>{isAvail ? "Rảnh" : "Bận"}</span>
+              </div>
             );
           })}
-        </tbody>
-      </table>
-    </div>
+        </div>
+      )}
+    />
   );
 }

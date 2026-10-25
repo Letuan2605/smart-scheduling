@@ -1,15 +1,8 @@
-/**
- * Tầng: Hook trạng thái (Hook / Availability Data)
- * Chức năng: Quản lý bộ lọc, tuần đang xem và dữ liệu khả năng làm việc nhân viên (US09)
- * Nguồn dữ liệu: availabilityService -> db.js
- */
+// US09 - Hook quản lý dữ liệu khả năng làm việc theo tuần (Chuẩn theo UI_RULES)
 import { useEffect, useMemo, useState } from "react";
 import { getNow, mondayOf, startOfDay, addDays, toISO } from "../../../../mocks/dateUtils.js";
 import { getWeeklyStaffAvailability, subscribeAvailability } from "../../../../services/availabilityService";
 
-/**
- * Hook cung cấp dữ liệu khả năng làm việc cho Manager (US09)
- */
 export function useAvailabilityData(initialWeekMonday) {
   // Mặc định là tuần kế tiếp (Next Week)
   const [weekMonday, setWeekMonday] = useState(() => {
@@ -22,6 +15,7 @@ export function useAvailabilityData(initialWeekMonday) {
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [selectedEmp, setSelectedEmp] = useState(null);
   const [, setRefreshKey] = useState(0);
 
@@ -47,13 +41,20 @@ export function useAvailabilityData(initialWeekMonday) {
     setWeekMonday(toISO(next));
   };
 
-  // Lọc danh sách nhân viên theo ô tìm kiếm và Role_Tag
+  // Lọc danh sách nhân viên theo trạng thái đăng ký, ô tìm kiếm và Role_Tag
   const filteredEmployees = useMemo(() => {
     if (!data?.employees) return [];
     return data.employees.filter((emp) => {
+      // 1. Lọc theo tab đăng ký
+      if (statusFilter === "registered" && !emp.registered) return false;
+      if (statusFilter === "unregistered" && emp.registered) return false;
+
+      // 2. Lọc theo vai trò Role_Tag
       if (roleFilter !== "all" && emp.roleTag !== roleFilter) {
         return false;
       }
+
+      // 3. Tìm kiếm theo tên hoặc mã
       if (search.trim()) {
         const q = search.trim().toLowerCase();
         const matchName = emp.name.toLowerCase().includes(q);
@@ -62,7 +63,15 @@ export function useAvailabilityData(initialWeekMonday) {
       }
       return true;
     });
-  }, [data, search, roleFilter]);
+  }, [data, search, roleFilter, statusFilter]);
+
+  const canClear = search.trim() !== "" || roleFilter !== "all" || statusFilter !== "all";
+
+  const resetFilters = () => {
+    setSearch("");
+    setRoleFilter("all");
+    setStatusFilter("all");
+  };
 
   return {
     weekMonday,
@@ -71,6 +80,7 @@ export function useAvailabilityData(initialWeekMonday) {
     days: data?.days || [],
     shifts: data?.shifts || [],
     employees: filteredEmployees,
+    allEmployees: data?.employees || [],
     rawEmployeesCount: data?.employees?.length || 0,
     summary: data?.summary || {
       totalEmployees: 0,
@@ -83,6 +93,10 @@ export function useAvailabilityData(initialWeekMonday) {
     setSearch,
     roleFilter,
     setRoleFilter,
+    statusFilter,
+    setStatusFilter,
+    canClear,
+    resetFilters,
     selectedEmp,
     setSelectedEmp,
     handlePrevWeek,
