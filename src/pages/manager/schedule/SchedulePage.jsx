@@ -1,23 +1,13 @@
 import { useNavigate } from "react-router-dom";
 import {
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-  Cpu,
-  CalendarDays,
-  FileCheck2,
+  Calendar, ChevronLeft, ChevronRight, Cpu, CalendarDays, FileCheck2,
 } from "lucide-react";
-
 import { PageCard } from "../../../components/PageKit";
-import {
-  SCHEDULE_TABS,
-  WEEK_LABEL,
-} from "./scheduleShared";
-
+import { SCHEDULE_TABS, WEEK_LABEL } from "./scheduleShared";
 import ScheduleConstraintsCard from "./components/ScheduleConstraintsCard";
 import ShiftDemandCard from "./components/ShiftDemandCard";
 import ScheduleMatrixCard from "./components/ScheduleMatrixCard";
-
+import SchedulePreparationBar from "./components/SchedulePreparationBar";
 import ShiftDetailModal from "./components/ShiftDetailModal";
 import EditShiftModal from "./components/EditShiftModal";
 import AutoGenerateModal from "./components/AutoGenerateModal";
@@ -25,42 +15,19 @@ import ConfirmScheduleModal from "./components/ConfirmScheduleModal";
 import { useScheduleManagement } from "./hooks/useScheduleManagement.js";
 
 /**
- * US10 - Xếp lịch tự động (Manager) & US11 - Xem, sửa, công bố lịch
+ * US11 - Xếp lịch tự động (Manager) & US12 - Xem, sửa, công bố lịch
  */
 export default function SchedulePage() {
   const navigate = useNavigate();
   const {
-    activeModal,
-    setActiveModal,
-    constraints,
-    days,
-    shiftDemands,
-    schedules,
-    selectedShiftKey,
-    isConfirmedState,
-    editEmployeesList,
-    showAddEmployeeDropdown,
-    setShowAddEmployeeDropdown,
-    weekendConfigured,
-    isGenerating,
-    generationSuccess,
-    selectedInfo,
-    uniqueEmployeesCount,
-    employeeRoster,
-handleCellClick,
-    handleOpenEditModal,
-    handleGoToOpenShift,
-    toggleConstraint,
-    updateConstraintValue,
-    updateDemandField,
-    toggleDay,
-    handleCopyWeekendDemand,
-    handleCustomWeekendDemand,
-    handleRemoveFromEditShift,
-    handleAddEmployeeToEditShift,
-    handleSaveEditShift,
-    handleConfirmSchedule,
-    handleRunORTools,
+    activeModal, setActiveModal, constraints, days, shiftDemands, schedules,
+    selectedShiftKey, isConfirmedState, editEmployeesList, showAddEmployeeDropdown,
+    setShowAddEmployeeDropdown, weekendConfigured, isGenerating, generationSuccess,
+    selectedInfo, uniqueEmployeesCount, employeeRoster, handleCellClick,
+    handleOpenEditModal, handleGoToOpenShift, toggleConstraint, updateConstraintValue,
+    updateDemandField, toggleDay, handleCopyWeekendDemand, handleCustomWeekendDemand,
+    handleRemoveFromEditShift, handleAddEmployeeToEditShift, handleSaveEditShift,
+    handleConfirmSchedule, handleRunORTools,
   } = useScheduleManagement();
 
   return (
@@ -70,29 +37,19 @@ handleCellClick,
       tabs={SCHEDULE_TABS}
       actions={
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Bộ chọn tuần */}
           <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-xs">
             <Calendar size={16} className="text-slate-600" />
             <span className="text-sm font-medium text-slate-700">{WEEK_LABEL}</span>
             <div className="ml-1 flex items-center border-l border-slate-200 pl-2">
-              <button
-                type="button"
-                className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                title="Tuần trước"
-              >
+              <button type="button" className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600" title="Tuần trước">
                 <ChevronLeft size={16} />
               </button>
-              <button
-                type="button"
-                className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                title="Tuần sau"
-              >
+              <button type="button" className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600" title="Tuần sau">
                 <ChevronRight size={16} />
               </button>
             </div>
           </div>
 
-          {/* Xem lịch chi tiết */}
           <button
             type="button"
             onClick={() => navigate("/manager/schedule/created", { state: { schedules } })}
@@ -102,7 +59,6 @@ handleCellClick,
             <span>Xem lịch chi tiết</span>
           </button>
 
-          {/* Xác nhận lịch */}
           <button
             type="button"
             onClick={() => {
@@ -121,7 +77,6 @@ handleCellClick,
             <span>{isConfirmedState ? "Đã xác nhận" : "Xác nhận lịch"}</span>
           </button>
 
-          {/* Tạo lịch bằng OR-Tools (mô phỏng) */}
           <button
             type="button"
             onClick={() => {
@@ -142,9 +97,11 @@ handleCellClick,
         </div>
       }
     >
+      {/* TÌNH TRẠNG CHUẨN BỊ (US11 / US09) */}
+      <SchedulePreparationBar fallbackCount={uniqueEmployeesCount} />
+
       {/* 3 Cột chức năng */}
-      <div className="pt-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
-        {/* Cột 1: Ràng buộc */}
+      <div className="pt-5 grid grid-cols-1 gap-6 xl:grid-cols-12">
         <div className="xl:col-span-4">
           <ScheduleConstraintsCard
             constraints={constraints}
@@ -153,7 +110,6 @@ handleCellClick,
           />
         </div>
 
-        {/* Cột 2: Nhu cầu nhân sự */}
         <div className="xl:col-span-4">
           <ShiftDemandCard
             days={days}
@@ -166,7 +122,6 @@ handleCellClick,
           />
         </div>
 
-        {/* Cột 3: Kết quả & ma trận */}
         <div className="xl:col-span-4">
           <ScheduleMatrixCard
             days={days}
@@ -180,7 +135,6 @@ handleCellClick,
         </div>
       </div>
 
-      {/* Modal Chi tiết ca */}
       <ShiftDetailModal
         open={activeModal === "shiftDetail"}
         selectedInfo={selectedInfo}
@@ -189,7 +143,6 @@ handleCellClick,
         onGoToOpenShift={handleGoToOpenShift}
       />
 
-      {/* Modal Chỉnh sửa ca */}
       <EditShiftModal
         open={activeModal === "editShift"}
         selectedInfo={selectedInfo}
@@ -203,7 +156,6 @@ handleCellClick,
         onSave={handleSaveEditShift}
       />
 
-      {/* Modal Xếp ca tự động (mô phỏng) - sau này thay bằng Python OR-Tools (US10) */}
       <AutoGenerateModal
         open={activeModal === "createSchedule"}
         isGenerating={isGenerating}
@@ -213,7 +165,6 @@ handleCellClick,
         onRun={handleRunORTools}
       />
 
-      {/* Modal Xác nhận lịch */}
       <ConfirmScheduleModal
         open={activeModal === "confirmSchedule"}
         assignedEmployeesCount={uniqueEmployeesCount}

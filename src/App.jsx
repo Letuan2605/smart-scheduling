@@ -7,6 +7,7 @@ import ManagerLayout from "./layouts/ManagerLayout";
 import EmployeeLayout from "./layouts/EmployeeLayout";
 
 import EmployeeListPage from "./pages/manager/employees/EmployeeListPage";
+import StaffAvailabilityPage from "./pages/manager/availability/AvailabilityPage";
 import ShiftConfigPage from "./pages/manager/shiftconfig/ShiftConfigPage";
 import SchedulePage from "./pages/manager/schedule/SchedulePage";
 import CreatedSchedulePage from "./pages/manager/schedule/CreatedSchedulePage";
@@ -48,6 +49,7 @@ export default function App() {
       <Route path="/manager" element={<Protected role={ROLES.MANAGER}><ManagerLayout /></Protected>}>
         <Route index element={<Navigate to="schedule" replace />} />
         <Route path="employees" element={<EmployeeListPage />} />
+        <Route path="availability" element={<StaffAvailabilityPage />} />
         <Route path="shift-config" element={<ShiftConfigPage />} />
         {/* Menu "Lịch làm việc" sổ ra 3 mục con: Tạo lịch tự động, Lịch đã tạo, Quản lý ca mẫu */}
         <Route path="schedule" element={<SchedulePage />} />

@@ -184,6 +184,20 @@ const defaultEmployees = [
     avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop&crop=faces",
     account: null,
   },
+  {
+    id: "NV006",
+    name: "Đỗ Kim Ngân",
+    phone: "0905123461",
+    birthDate: "2000-03-10",
+    role: "Phục vụ",
+    roleTag: "Waiter",
+    contract: "Bán thời gian",
+    hourlyWage: 25000,
+    status: "Nghỉ việc",
+    email: "dokimngan@gmail.com",
+    avatar: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop&crop=faces",
+    account: null,
+  },
 ];
 
 // Cấu hình ca và ràng buộc mặc định
@@ -390,6 +404,7 @@ export function initDb(baseDate = getNow()) {
     leaveRequests: buildInitialLeaveRequests(baseDate),
     shiftExchanges: buildInitialExchangeRequests(baseDate),
     openShifts: buildInitialOpenShifts(baseDate),
+    availabilities: buildInitialAvailabilities(baseDate),
   };
   saveDb();
   notifyListeners();
@@ -427,6 +442,12 @@ export function loadDb() {
   }
 
   // === MIGRATION CHO GIAI ĐOẠN 1A (MỘT NGUỒN DỮ LIỆU) ===
+  // 0. Staff Availabilities (US08 / US09)
+  if (!state.availabilities || !Array.isArray(state.availabilities)) {
+    state.availabilities = buildInitialAvailabilities(getNow());
+    needsSave = true;
+  }
+
   // 1. Leave Requests
   if (!state.leaveRequests || !Array.isArray(state.leaveRequests)) {
     let migratedLeave = null;
@@ -1966,6 +1987,290 @@ export function syncAttendanceOpenShiftClaim({ openShift, employee }) {
   return true;
 }
 
+
+
+
+// =============================================================================
+// US08 & US09: KHẢ NĂNG LÀM VIỆC CỦA NHÂN VIÊN (STAFF AVAILABILITY)
+// =============================================================================
+
+/**
+ * Khởi tạo lịch rảnh đã đăng ký của nhân viên theo tuần (US08 / US09)
+ * Nguồn dữ liệu giả lập chuẩn hóa ban đầu, hỗ trợ tuần hiện tại và tuần kế tiếp.
+ */
+export function buildInitialAvailabilities(baseDate = getNow()) {
+  const currentMonday = mondayOf(startOfDay(baseDate));
+  const nextMonday = addDays(currentMonday, 7);
+  const currentMondayIso = toISO(currentMonday);
+  const nextMondayIso = toISO(nextMonday);
+
+  // Mẫu tuần kế tiếp (mặc định xem): NV001, NV002, NV003, NV005 đã gửi; NV004 chưa đăng ký
+  const patternNextWeek = {
+    NV001: {
+      submittedAt: `${toISO(addDays(currentMonday, 4))}T15:30:00`,
+      // 15 Rảnh, 6 Bận = 21 ô
+      slots: {
+        "0_Sáng": "available", "0_Chiều": "available", "0_Tối": "busy",
+        "1_Sáng": "available", "1_Chiều": "available", "1_Tối": "available",
+        "2_Sáng": "busy", "2_Chiều": "available", "2_Tối": "available",
+        "3_Sáng": "available", "3_Chiều": "available", "3_Tối": "busy",
+        "4_Sáng": "available", "4_Chiều": "busy", "4_Tối": "available",
+        "5_Sáng": "available", "5_Chiều": "available", "5_Tối": "busy",
+        "6_Sáng": "available", "6_Chiều": "available", "6_Tối": "busy",
+      },
+    },
+    NV002: {
+      submittedAt: `${toISO(addDays(currentMonday, 4))}T16:15:00`,
+      // 14 Rảnh, 7 Bận = 21 ô
+      slots: {
+        "0_Sáng": "busy", "0_Chiều": "available", "0_Tối": "available",
+        "1_Sáng": "available", "1_Chiều": "busy", "1_Tối": "available",
+        "2_Sáng": "available", "2_Chiều": "available", "2_Tối": "busy",
+        "3_Sáng": "busy", "3_Chiều": "available", "3_Tối": "available",
+        "4_Sáng": "available", "4_Chiều": "available", "4_Tối": "busy",
+        "5_Sáng": "available", "5_Chiều": "busy", "5_Tối": "available",
+        "6_Sáng": "available", "6_Chiều": "available", "6_Tối": "busy",
+      },
+    },
+    NV003: {
+      submittedAt: `${toISO(addDays(currentMonday, 4))}T17:00:00`,
+      // 13 Rảnh, 8 Bận = 21 ô
+      slots: {
+        "0_Sáng": "available", "0_Chiều": "busy", "0_Tối": "available",
+        "1_Sáng": "available", "1_Chiều": "available", "1_Tối": "busy",
+        "2_Sáng": "busy", "2_Chiều": "available", "2_Tối": "busy",
+        "3_Sáng": "available", "3_Chiều": "busy", "3_Tối": "available",
+        "4_Sáng": "available", "4_Chiều": "available", "4_Tối": "busy",
+        "5_Sáng": "busy", "5_Chiều": "available", "5_Tối": "available",
+        "6_Sáng": "available", "6_Chiều": "busy", "6_Tối": "available",
+      },
+    },
+    NV005: {
+      submittedAt: `${toISO(addDays(currentMonday, 4))}T18:20:00`,
+      // 16 Rảnh, 5 Bận = 21 ô
+      slots: {
+        "0_Sáng": "available", "0_Chiều": "available", "0_Tối": "available",
+        "1_Sáng": "busy", "1_Chiều": "available", "1_Tối": "available",
+        "2_Sáng": "available", "2_Chiều": "available", "2_Tối": "busy",
+        "3_Sáng": "available", "3_Chiều": "busy", "3_Tối": "available",
+        "4_Sáng": "available", "4_Chiều": "available", "4_Tối": "available",
+        "5_Sáng": "available", "5_Chiều": "busy", "5_Tối": "available",
+        "6_Sáng": "available", "6_Chiều": "available", "6_Tối": "busy",
+      },
+    },
+  };
+
+  // Mẫu tuần hiện tại: cả 5 nhân viên đang làm việc đều đã gửi đăng ký
+  const patternCurrentWeek = {
+    NV001: {
+      submittedAt: `${toISO(addDays(currentMonday, -3))}T14:10:00`,
+      slots: {
+        "0_Sáng": "available", "0_Chiều": "available", "0_Tối": "available",
+        "1_Sáng": "available", "1_Chiều": "busy", "1_Tối": "available",
+        "2_Sáng": "available", "2_Chiều": "available", "2_Tối": "busy",
+        "3_Sáng": "available", "3_Chiều": "available", "3_Tối": "busy",
+        "4_Sáng": "available", "4_Chiều": "busy", "4_Tối": "available",
+        "5_Sáng": "available", "5_Chiều": "available", "5_Tối": "available",
+        "6_Sáng": "available", "6_Chiều": "busy", "6_Tối": "available",
+      },
+    },
+    NV002: {
+      submittedAt: `${toISO(addDays(currentMonday, -3))}T15:20:00`,
+      slots: {
+        "0_Sáng": "busy", "0_Chiều": "available", "0_Tối": "available",
+        "1_Sáng": "available", "1_Chiều": "available", "1_Tối": "busy",
+        "2_Sáng": "available", "2_Chiều": "busy", "2_Tối": "available",
+        "3_Sáng": "available", "3_Chiều": "available", "3_Tối": "busy",
+        "4_Sáng": "busy", "4_Chiều": "available", "4_Tối": "available",
+        "5_Sáng": "available", "5_Chiều": "available", "5_Tối": "available",
+        "6_Sáng": "available", "6_Chiều": "available", "6_Tối": "busy",
+      },
+    },
+    NV003: {
+      submittedAt: `${toISO(addDays(currentMonday, -3))}T16:05:00`,
+      slots: {
+        "0_Sáng": "available", "0_Chiều": "busy", "0_Tối": "available",
+        "1_Sáng": "available", "1_Chiều": "available", "1_Tối": "busy",
+        "2_Sáng": "available", "2_Chiều": "available", "2_Tối": "available",
+        "3_Sáng": "busy", "3_Chiều": "available", "3_Tối": "available",
+        "4_Sáng": "available", "4_Chiều": "busy", "4_Tối": "available",
+        "5_Sáng": "available", "5_Chiều": "available", "5_Tối": "busy",
+        "6_Sáng": "busy", "6_Chiều": "available", "6_Tối": "available",
+      },
+    },
+    NV004: {
+      submittedAt: `${toISO(addDays(currentMonday, -3))}T16:45:00`,
+      slots: {
+        "0_Sáng": "available", "0_Chiều": "available", "0_Tối": "busy",
+        "1_Sáng": "busy", "1_Chiều": "available", "1_Tối": "available",
+        "2_Sáng": "available", "2_Chiều": "busy", "2_Tối": "available",
+        "3_Sáng": "available", "3_Chiều": "available", "3_Tối": "busy",
+        "4_Sáng": "available", "4_Chiều": "available", "4_Tối": "available",
+        "5_Sáng": "busy", "5_Chiều": "available", "5_Tối": "available",
+        "6_Sáng": "available", "6_Chiều": "busy", "6_Tối": "available",
+      },
+    },
+    NV005: {
+      submittedAt: `${toISO(addDays(currentMonday, -3))}T17:30:00`,
+      slots: {
+        "0_Sáng": "available", "0_Chiều": "available", "0_Tối": "busy",
+        "1_Sáng": "available", "1_Chiều": "busy", "1_Tối": "available",
+        "2_Sáng": "available", "2_Chiều": "available", "2_Tối": "available",
+        "3_Sáng": "available", "3_Chiều": "available", "3_Tối": "busy",
+        "4_Sáng": "busy", "4_Chiều": "available", "4_Tối": "available",
+        "5_Sáng": "available", "5_Chiều": "available", "5_Tối": "available",
+        "6_Sáng": "available", "6_Chiều": "busy", "6_Tối": "available",
+      },
+    },
+  };
+
+  const list = [];
+  Object.entries(patternNextWeek).forEach(([empId, data]) => {
+    list.push({
+      id: `avail_${empId}_${nextMondayIso}`,
+      employeeId: empId,
+      weekMonday: nextMondayIso,
+      submittedAt: data.submittedAt,
+      slots: data.slots,
+    });
+  });
+  Object.entries(patternCurrentWeek).forEach(([empId, data]) => {
+    list.push({
+      id: `avail_${empId}_${currentMondayIso}`,
+      employeeId: empId,
+      weekMonday: currentMondayIso,
+      submittedAt: data.submittedAt,
+      slots: data.slots,
+    });
+  });
+
+  return list;
+}
+
+/**
+ * Lấy dữ liệu khả năng làm việc theo tuần cho Manager (US09)
+ * Ràng buộc:
+ * 1. Mặc định là tuần kế tiếp nếu không truyền tuần.
+ * 2. Nhân viên có status === 'Nghỉ việc' bị loại bỏ hoàn toàn.
+ * 3. Nhân viên chưa gửi đăng ký hiển thị 'Chưa đăng ký', không tính là Rảnh.
+ * 4. Chú thích ca lấy động từ db.shiftConfig.shifts (US10).
+ * 5. Tổng Rảnh + Bận khớp chính xác tổng số ô của nhân viên đã đăng ký.
+ */
+export function getWeeklyAvailability(weekMondayIso) {
+  const db = loadDb();
+  const currentMonday = mondayOf(startOfDay(getNow()));
+  const targetMondayIso = weekMondayIso || toISO(addDays(currentMonday, 7));
+  const targetMonday = new Date(targetMondayIso);
+
+  // Danh mục ca lấy từ cấu hình US10 (chỉ lấy ca đang kích hoạt)
+  const shiftList = (db.shiftConfig?.shifts || []).filter((s) => s.active !== false);
+
+  // Loại bỏ hoàn toàn nhân viên trạng thái 'Nghỉ việc'
+  const activeEmployees = (db.employees || []).filter((e) => e.status !== "Nghỉ việc");
+
+  // 7 cột Thứ 2 đến Chủ nhật kèm ngày cụ thể
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(targetMonday, i);
+    const dayNames = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
+    const dIso = toISO(d);
+    return {
+      dayIndex: i,
+      dayName: dayNames[i],
+      dateIso: dIso,
+      dateVn: toVN(dIso).slice(0, 5), // 'dd/mm'
+    };
+  });
+
+  const availList = db.availabilities || [];
+
+  let totalAvailable = 0;
+  let totalBusy = 0;
+  let registeredCount = 0;
+
+  const employees = activeEmployees.map((emp) => {
+    const reg = availList.find((a) => a.employeeId === emp.id && a.weekMonday === targetMondayIso);
+    const registered = Boolean(reg && reg.submittedAt);
+    let slots = {};
+    if (registered) {
+      registeredCount++;
+      slots = reg.slots || {};
+      days.forEach((day) => {
+        shiftList.forEach((shift) => {
+          const val = slots[`${day.dayIndex}_${shift.name}`];
+          if (val === "available") {
+            totalAvailable++;
+          } else if (val === "busy") {
+            totalBusy++;
+          }
+        });
+      });
+    }
+
+    return {
+      id: emp.id,
+      name: emp.name,
+      role: emp.role,
+      roleTag: emp.roleTag,
+      contract: emp.contract,
+      status: emp.status,
+      email: emp.email,
+      phone: emp.phone,
+      avatar: emp.avatar,
+      registered,
+      submittedAt: reg?.submittedAt || null,
+      slots,
+    };
+  });
+
+  const unregisteredCount = activeEmployees.length - registeredCount;
+  const sundayDate = addDays(targetMonday, 6);
+  const weekLabel = `Tuần ${toVN(targetMondayIso)} – ${toVN(toISO(sundayDate))}`;
+
+  return {
+    weekMonday: targetMondayIso,
+    weekLabel,
+    days,
+    shifts: shiftList,
+    employees,
+    summary: {
+      totalEmployees: activeEmployees.length,
+      registeredCount,
+      unregisteredCount,
+      totalAvailable,
+      totalBusy,
+    },
+  };
+}
+
+/**
+ * Lưu đăng ký lịch rảnh của nhân viên cho 1 tuần (US08)
+ */
+export function saveStaffAvailability(employeeId, weekMondayIso, slots) {
+  const db = loadDb();
+  if (!db.availabilities) db.availabilities = [];
+
+  const existingIdx = db.availabilities.findIndex(
+    (a) => a.employeeId === employeeId && a.weekMonday === weekMondayIso
+  );
+
+  const newRecord = {
+    id: `avail_${employeeId}_${weekMondayIso}`,
+    employeeId,
+    weekMonday: weekMondayIso,
+    submittedAt: new Date().toISOString(),
+    slots: slots || {},
+  };
+
+  if (existingIdx >= 0) {
+    db.availabilities[existingIdx] = newRecord;
+  } else {
+    db.availabilities.push(newRecord);
+  }
+
+  saveDb();
+  notifyListeners();
+  return newRecord;
+}
 
 
 export function resetDemoData({ clearClock = true } = {}) {
