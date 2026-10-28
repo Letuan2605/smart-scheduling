@@ -210,9 +210,11 @@ export default function LoginPage() {
           <p className="mt-6 text-center text-[13px] text-[#62718F]">Chưa có tài khoản? Liên hệ Quản lý để được cấp tài khoản.</p>
 
           {import.meta.env.VITE_USE_MOCK !== "false" && (
-            <p className="mt-5 rounded-xl border border-dashed border-[#C9D8F0] bg-[#F7FAFF] px-3.5 py-3 text-[12.5px] text-[#62718F]">
-              Chế độ mock: email bắt đầu bằng "manager" = Manager, còn lại = Staff. Mật khẩu nhập gì cũng được.
-            </p>
+            <div className="mt-5 rounded-xl border border-dashed border-[#C9D8F0] bg-[#F7FAFF] px-3.5 py-3 text-[12.5px] text-[#62718F] space-y-1">
+              <p className="font-semibold text-[#3F62C4]">Tài khoản thử nghiệm (Demo):</p>
+              <p>• Quản lý: <code className="font-mono text-slate-800">manager@gmail.com</code> / <code className="font-mono text-slate-800">123456</code></p>
+              <p>• Nhân viên: <code className="font-mono text-slate-800">nguyenvanan@gmail.com</code> (hoặc tranthibich, leminhcuong, hoangvannam, vuminhthao, danghoangyen) / <code className="font-mono text-slate-800">123456</code></p>
+            </div>
           )}
         </div>
 

@@ -1,6 +1,6 @@
 /**
  * Tầng: Bố cục chính (Layout - Employee / Staff)
- * Chức năng: Khung điều hướng giao diện Nhân viên gồm Thanh bên, Đầu trang, Đồng hồ thời gian thực và Nội dung
+ * Chức năng: Khung điều hướng giao diện Nhân viên gồm Thanh bên chia nhóm chuẩn Manager, Đầu trang, Đồng hồ thời gian thực và Chuyển vai demo
  * Bố cục đồng bộ 100% với ManagerLayout theo UI_RULES.md
  */
 
@@ -11,6 +11,8 @@ import NotificationBell from "../components/NotificationBell";
 import Logo from "../components/Logo";
 import MenuIcon from "../components/MenuIcon";
 import { getTodayAttendanceStatus, subscribeAttendance } from "../services/attendanceService";
+import { resetDemo } from "../services/demoService.js";
+import RoleSwitcherModal from "../components/RoleSwitcherModal";
 
 const FONT = '"Be Vietnam Pro", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
 
@@ -78,20 +80,32 @@ function IconButton({ label, onClick, className = "", children }) {
   );
 }
 
-const MENU_ITEMS = [
-  { to: "/employees/schedule", icon: "calendar", label: "Lịch của tôi" },
-  { to: "/employees/availability", icon: "calendarClock", label: "Đăng ký rảnh/bận" },
-  { to: "/employees/shift-exchange", icon: "swap", label: "Đổi ca" },
-  { to: "/employees/open-shifts", icon: "userPlus", label: "Ca trực mở" },
-  { to: "/employees/leave", icon: "fileText", label: "Nghỉ phép" },
-  { to: "/employees/attendance", icon: "clipboardCheck", label: "Chấm công" },
-  { to: "/employees/profile", icon: "user", label: "Thông tin cá nhân" },
+// Danh mục menu Staff chia nhóm như Manager theo yêu cầu VIỆC B.1
+const MENU_GROUPS = [
+  {
+    title: "Lịch và ca",
+    items: [
+      { to: "/employees/schedule", icon: "calendar", label: "Lịch của tôi" },
+      { to: "/employees/availability", icon: "calendarClock", label: "Đăng ký rảnh/bận" },
+      { to: "/employees/shift-exchange", icon: "swap", label: "Đổi ca" },
+      { to: "/employees/open-shifts", icon: "userPlus", label: "Ca trực mở" },
+    ],
+  },
+  {
+    title: "Cá nhân",
+    items: [
+      { to: "/employees/leave", icon: "fileText", label: "Nghỉ phép" },
+      { to: "/employees/attendance", icon: "clipboardCheck", label: "Chấm công" },
+      { to: "/employees/profile", icon: "user", label: "Thông tin cá nhân" },
+    ],
+  },
 ];
 
 export default function EmployeeLayout() {
   const { user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [roleModalOpen, setRoleModalOpen] = useState(false);
   const [attendanceStatus, setAttendanceStatus] = useState(() =>
     getTodayAttendanceStatus(user?.employeeId || user?.id || "NV001")
   );
@@ -137,26 +151,34 @@ export default function EmployeeLayout() {
           </IconButton>
         </div>
 
-        {/* Danh sách mục menu */}
-        <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden px-3 pb-4 pt-3 [scrollbar-width:thin] [scrollbar-color:rgba(63,98,196,0.25)_transparent]">
-          <p className={`px-3 pb-1 text-[12px] font-medium text-[#5D7099] ${collapsed ? "md:hidden" : ""}`}>
-            Không gian làm việc
-          </p>
-          {MENU_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              onClick={() => setMobileOpen(false)}
-              title={collapsed ? item.label : undefined}
-              className={({ isActive }) =>
-                `flex items-center rounded-xl px-3 py-2.5 text-[14px] transition-colors outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0] ${
-                  collapsed ? "gap-0 md:justify-center md:px-0" : "gap-3"
-                } ${isActive ? ACTIVE_PILL : IDLE_PILL}`
-              }
-            >
-              <MenuIcon name={item.icon} />
-              <span className={collapsed ? "md:hidden" : ""}>{item.label}</span>
-            </NavLink>
+        {/* Danh sách mục menu chia 2 nhóm */}
+        <nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 pb-4 pt-3 [scrollbar-width:thin] [scrollbar-color:rgba(63,98,196,0.25)_transparent]">
+          {MENU_GROUPS.map((group) => (
+            <div key={group.title} className="flex flex-col gap-1">
+              <p
+                className={`px-3 pb-1 text-[12px] font-semibold text-[#5D7099] uppercase tracking-wider ${
+                  collapsed ? "md:hidden" : ""
+                }`}
+              >
+                {group.title}
+              </p>
+              {group.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileOpen(false)}
+                  title={collapsed ? item.label : undefined}
+                  className={({ isActive }) =>
+                    `flex items-center rounded-xl px-3 py-2.5 text-[14px] transition-colors outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0] ${
+                      collapsed ? "gap-0 md:justify-center md:px-0" : "gap-3"
+                    } ${isActive ? ACTIVE_PILL : IDLE_PILL}`
+                  }
+                >
+                  <MenuIcon name={item.icon} />
+                  <span className={collapsed ? "md:hidden" : ""}>{item.label}</span>
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
 
@@ -164,7 +186,7 @@ export default function EmployeeLayout() {
         <div className={`shrink-0 transition-all ${collapsed ? "p-2" : "p-3"}`}>
           <div
             className={`flex items-center rounded-2xl bg-white shadow-[0_1px_3px_rgba(63,98,196,0.12)] transition-all ${
-              collapsed ? "flex-col gap-2 p-2 justify-center" : "gap-3 p-3"
+              collapsed ? "flex-col gap-2 p-2 justify-center" : "gap-2.5 p-3"
             }`}
           >
             <span
@@ -182,6 +204,57 @@ export default function EmployeeLayout() {
                 {user?.roleTags?.[0] || user?.role || "Nhân viên"}
               </p>
             </div>
+
+            {/* Nút Chuyển vai (demo) */}
+            {import.meta.env.VITE_USE_MOCK !== "false" && (
+              <button
+                type="button"
+                onClick={() => setRoleModalOpen(true)}
+                aria-label="Chuyển vai (demo)"
+                title="Chuyển vai (demo)"
+                className={`grid shrink-0 place-items-center rounded-xl text-[#3F62C4] transition-colors hover:bg-[#EEF2FB] hover:text-[#3452A8] focus-visible:outline-2 focus-visible:outline-[#4A6FD0] ${
+                  collapsed ? "h-8 w-8" : "h-9 w-9"
+                }`}
+              >
+                <svg {...svgProps} className={collapsed ? "h-4 w-4" : "h-[18px] w-[18px]"}>
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              </button>
+            )}
+
+            {/* Nút Đặt lại dữ liệu demo */}
+            {import.meta.env.VITE_USE_MOCK !== "false" && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Bạn có chắc chắn muốn đặt lại toàn bộ dữ liệu demo về trạng thái ban đầu không? Mọi thay đổi thử nghiệm sẽ được làm mới."
+                    )
+                  ) {
+                    resetDemo();
+                    window.location.reload();
+                  }
+                }}
+                aria-label="Đặt lại dữ liệu demo"
+                title="Đặt lại dữ liệu demo"
+                className={`grid shrink-0 place-items-center rounded-xl text-[#3F62C4] transition-colors hover:bg-[#EEF2FB] hover:text-[#3452A8] focus-visible:outline-2 focus-visible:outline-[#4A6FD0] ${
+                  collapsed ? "h-8 w-8" : "h-9 w-9"
+                }`}
+              >
+                <svg {...svgProps} className={collapsed ? "h-4 w-4" : "h-[18px] w-[18px]"}>
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                  <path d="M16 21h5v-5" />
+                </svg>
+              </button>
+            )}
+
+            {/* Nút Đăng xuất */}
             <button
               type="button"
               onClick={logout}
@@ -274,6 +347,9 @@ export default function EmployeeLayout() {
           </div>
         </main>
       </div>
+
+      {/* Modal Chuyển vai (demo) */}
+      <RoleSwitcherModal open={roleModalOpen} onClose={() => setRoleModalOpen(false)} />
     </div>
   );
 }

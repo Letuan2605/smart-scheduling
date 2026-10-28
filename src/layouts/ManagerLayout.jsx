@@ -12,6 +12,7 @@ import Logo from "../components/Logo";
 import MenuIcon from "../components/MenuIcon";
 import { resetDemo } from "../services/demoService.js";
 import { MENU_GROUPS } from "../constants/menuConfig";
+import RoleSwitcherModal from "../components/RoleSwitcherModal";
 
 const FONT = '"Be Vietnam Pro", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
 
@@ -196,6 +197,7 @@ export default function ManagerLayout() {
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [roleModalOpen, setRoleModalOpen] = useState(false);
 
   const [prevPathname, setPrevPathname] = useState(pathname);
   if (prevPathname !== pathname) {
@@ -270,6 +272,24 @@ export default function ManagerLayout() {
               </p>
               <p className="text-[12px] text-[#62718F]">Quản lý</p>
             </div>
+            {import.meta.env.VITE_USE_MOCK !== "false" && (
+              <button
+                type="button"
+                onClick={() => setRoleModalOpen(true)}
+                aria-label="Chuyển vai (demo)"
+                title="Chuyển vai (demo)"
+                className={`grid shrink-0 place-items-center rounded-xl text-[#3F62C4] transition-colors hover:bg-[#EEF2FB] hover:text-[#3452A8] focus-visible:outline-2 focus-visible:outline-[#4A6FD0] ${
+                  collapsed ? "h-8 w-8" : "h-9 w-9"
+                }`}
+              >
+                <svg {...svgProps} className={collapsed ? "h-4 w-4" : "h-[18px] w-[18px]"}>
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -368,6 +388,8 @@ export default function ManagerLayout() {
           </div>
         </main>
       </div>
+
+      <RoleSwitcherModal open={roleModalOpen} onClose={() => setRoleModalOpen(false)} />
     </div>
   );
 }

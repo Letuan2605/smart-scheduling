@@ -55,8 +55,10 @@ export {
   mergeConfigShifts,
   WEEK_LABEL,
   WEEKLY_PATTERN,
+  mondayOf,
   addDays,
   toISO,
+  toVN,
   getNow,
 };
 
@@ -121,22 +123,72 @@ function getShiftTimingStatus(shiftDateIso, start, end, now) {
   return "upcoming";
 }
 
-function initials(name = "") {
-  if (!name || typeof name !== "string") return "NV";
-  const clean = name.replace(/\([^)]*\)/g, "").trim();
-  const words = clean.split(/\s+/).filter((w) => /[a-zA-Z0-9\u00C0-\u024F\u1EA0-\u1EF9]/.test(w));
-  if (words.length === 0) return "NV";
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  const first = words[0].match(/[a-zA-Z0-9\u00C0-\u024F\u1EA0-\u1EF9]/)?.[0] || "";
-  const last = words[words.length - 1].match(/[a-zA-Z0-9\u00C0-\u024F\u1EA0-\u1EF9]/)?.[0] || "";
-  return (first + last).toUpperCase() || "NV";
+/**
+ * Chuyển đổi một ca làm việc thành định dạng Event chuẩn của FullCalendar
+ */
+export function shiftToCalendarEvent(shift) {
+  const [sh, sm] = (shift.startTime || "06:00").split(":");
+  const [eh, em] = (shift.endTime || "12:00").split(":");
+  const start = `${shift.date}T${sh.padStart(2, "0")}:${sm.padStart(2, "0")}:00`;
+  const end = `${shift.date}T${eh.padStart(2, "0")}:${em.padStart(2, "0")}:00`;
+
+  const colorMap = {
+    morning: "#3F62C4",
+    afternoon: "#D97706",
+    evening: "#6366F1",
+  };
+  const color = colorMap[shift.shiftCode] || "#3F62C4";
+
+  return {
+    id: shift.id,
+    title: `Ca ${shift.shiftName} • ${shift.roleTag || shift.role || "Nhân viên"}`,
+    start,
+    end,
+    backgroundColor: color,
+    borderColor: color,
+    textColor: "#FFFFFF",
+    extendedProps: {
+      ...shift,
+      isLeave: false,
+    },
+  };
+}
+
+/**
+ * Chuyển đổi một đơn nghỉ phép đã duyệt thành Event cả ngày của FullCalendar
+ */
+export function leaveToCalendarEvent(leave) {
+  return {
+    id: `leave_${leave.id}`,
+    title: `Nghỉ phép (Đã duyệt: ${leave.shiftName || "Cả ngày"})`,
+    start: leave.isoDate,
+    allDay: true,
+    backgroundColor: "#FEE2E2",
+    borderColor: "#FCA5A5",
+    textColor: "#991B1B",
+    extendedProps: {
+      isLeave: true,
+      ...leave,
+    },
+  };
 }
 
 /**
  * Lấy lịch làm việc của nhân viên đăng nhập (US13 - Staff)
- * Chỉ hiển thị lịch đã ban hành (tuần quá khứ / tuần hiện tại, hoặc tuần tương lai đã công bố).
+ * Quy tắc US13 & US03: Staff CHỈ xem ca của chính mình, chỉ lịch Official.
+ * Không trả cả quán rồi lọc ở giao diện. Gọi dữ liệu nhân viên khác thì bị từ chối ("Không đủ quyền").
  */
-export async function getMySchedule({ week_start, employeeId } = {}) {
+export async function getMySchedule({ week_start, employeeId, currentUserId } = {}) {
+  // Kiểm tra quyền truy cập bảo mật
+  if (
+    currentUserId &&
+    currentUserId !== employeeId &&
+    !String(currentUserId).startsWith("QL") &&
+    currentUserId !== "manager"
+  ) {
+    throw new Error("Không đủ quyền truy cập lịch của nhân viên khác.");
+  }
+
   if (!USE_MOCK) {
     return httpClient
       .get("/me/schedule", { params: { week_start, employeeId } })
@@ -195,12 +247,7 @@ export async function getMySchedule({ week_start, employeeId } = {}) {
 
   const empMap = new Map((db.employees || []).map((e) => [e.id, e]));
 
-  // Ca trực mở trong tuần
-  const weekOpenShifts = (db.openShifts || []).filter(
-    (os) => !os.cancelled && os.date >= weekStartIso && os.date <= weekEndIso
-  );
-
-  // Đơn nghỉ phép đã duyệt trong tuần
+  // Đơn nghỉ phép đã duyệt của chính nhân viên trong tuần
   const approvedLeaves = (db.leaveRequests || []).filter(
     (lr) =>
       lr.status === "approved" &&
@@ -218,16 +265,18 @@ export async function getMySchedule({ week_start, employeeId } = {}) {
       shifts: [],
       myShifts: [],
       allCoworkerShifts: [],
-      openShifts: weekOpenShifts,
+      openShifts: [],
       approvedLeaves,
+      calendarEvents: approvedLeaves.map(leaveToCalendarEvent),
       stats: {
         totalHours: 0,
         contractHours: 40,
         shiftCount: 0,
-        openShiftCount: weekOpenShifts.length,
+        openShiftCount: 0,
         nextShift: null,
         published: false,
       },
+      todayShift: null,
       todaySummary: {
         todayDateIso: todayIso,
         todayShift: null,
@@ -239,8 +288,8 @@ export async function getMySchedule({ week_start, employeeId } = {}) {
   }
 
   const myShifts = [];
-  const allCoworkerShifts = [];
 
+  // Chỉ lấy ca của chính nhân viên đăng nhập
   days.forEach((day) => {
     configShifts.forEach((sDef) => {
       const shiftCode =
@@ -257,20 +306,6 @@ export async function getMySchedule({ week_start, employeeId } = {}) {
           const empId = typeof emp === "string" ? emp : emp.id;
           return empId === employeeId;
         });
-
-        const coworkers = slot.assigned
-          .filter((emp) => (typeof emp === "string" ? emp : emp.id) !== employeeId)
-          .map((emp) => {
-            const empId = typeof emp === "string" ? emp : emp.id;
-            const empRecord = empMap.get(empId) || (typeof emp === "object" ? emp : {});
-            return {
-              id: empId,
-              name: empRecord.name || empId,
-              role: empRecord.role || "Nhân viên",
-              roleTag: empRecord.roleTag || empRecord.role || "Nhân viên",
-              initials: initials(empRecord.name || empId),
-            };
-          });
 
         if (found) {
           const myEmpRecord = empMap.get(employeeId) || (typeof found === "object" ? found : {});
@@ -299,55 +334,22 @@ export async function getMySchedule({ week_start, employeeId } = {}) {
                 ? found.roleTag || found.role
                 : myEmpRecord.roleTag || "Nhân viên",
             status: myTimingStatus,
-            coworkers,
+            coworkers: [],
             published: true,
           });
         }
-
-        // Dành cho chế độ Cả quán
-        slot.assigned.forEach((emp) => {
-          const empId = typeof emp === "string" ? emp : emp.id;
-          if (empId !== employeeId) {
-            const empRecord = empMap.get(empId) || (typeof emp === "object" ? emp : {});
-            allCoworkerShifts.push({
-              id: `${key}_${empId}`,
-              slotKey: key,
-              shiftCode,
-              shiftName: sDef.name,
-              startTime: sDef.start || "06:00",
-              endTime: sDef.end || "12:00",
-              dayId: day.id,
-              dayName: day.dayName,
-              date: day.dateIso,
-              dateVn: day.dateVn,
-              employeeId: empId,
-              employeeName: empRecord.name || empId,
-              role: empRecord.role || "Nhân viên",
-              roleTag: empRecord.roleTag || empRecord.role || "Nhân viên",
-              initials: initials(empRecord.name || empId),
-            });
-          }
-        });
       }
     });
   });
 
   const enrichedDays = days.map((day) => {
     const dayMyShifts = myShifts.filter((s) => s.date === day.dateIso);
-    const dayOpenShifts = weekOpenShifts.filter((os) => os.date === day.dateIso);
     const dayLeaves = approvedLeaves.filter((l) => l.isoDate === day.dateIso);
-    const neededSlots = dayOpenShifts.reduce(
-      (sum, os) => sum + (os.needed || os.slotsNeeded || 1),
-      0
-    );
     return {
       ...day,
       isToday: day.dateIso === todayIso,
       shiftCount: dayMyShifts.length,
       hasMyShift: dayMyShifts.length > 0,
-      openShiftCount: dayOpenShifts.length,
-      neededCount: neededSlots,
-      hasOpenShift: dayOpenShifts.length > 0,
       hasLeave: dayLeaves.length > 0,
     };
   });
@@ -388,66 +390,18 @@ export async function getMySchedule({ week_start, employeeId } = {}) {
     totalHours,
     contractHours,
     shiftCount: myShifts.length,
-    openShiftCount: weekOpenShifts.length,
+    openShiftCount: 0,
     nextShift,
     published,
   };
 
-  // Tóm tắt ngày hôm nay (Today Summary)
-  const dayIndex = (now.getDay() + 6) % 7;
-  const todayKey = DAY_IDS[dayIndex];
-  const todayCoworkers = [];
-
-  configShifts.forEach((sDef) => {
-    const shiftCode =
-      sDef.id === "shift_1" || sDef.name === "Sáng"
-        ? "morning"
-        : sDef.id === "shift_2" || sDef.name === "Chiều"
-          ? "afternoon"
-          : "evening";
-    const slot = schedules[`${shiftCode}_${todayKey}`];
-    if (slot && Array.isArray(slot.assigned)) {
-      slot.assigned.forEach((emp) => {
-        const empId = typeof emp === "string" ? emp : emp.id;
-        const empRecord = empMap.get(empId) || (typeof emp === "object" ? emp : {});
-        const timingStatus = getShiftTimingStatus(
-          todayIso,
-          sDef.start || "06:00",
-          sDef.end || "12:00",
-          now
-        );
-        const coworkerStatus =
-          timingStatus === "ongoing"
-            ? "on_duty"
-            : timingStatus === "completed"
-              ? "completed"
-              : "not_arrived";
-
-        todayCoworkers.push({
-          id: empId,
-          name: empRecord.name || empId,
-          role: empRecord.role || "Nhân viên",
-          roleTag: empRecord.roleTag || empRecord.role || "Nhân viên",
-          initials: initials(empRecord.name || empId),
-          shiftName: `Ca ${sDef.name}`,
-          shiftTime: `${sDef.start || "06:00"} - ${sDef.end || "12:00"}`,
-          status: coworkerStatus,
-          isMe: empId === employeeId,
-        });
-      });
-    }
-  });
-
-  const onDutyCount = todayCoworkers.filter((c) => c.status === "on_duty").length;
   const todayShift = myShifts.find((s) => s.date === todayIso) || null;
 
-  const todaySummary = {
-    todayDateIso: todayIso,
-    todayShift,
-    todayCoworkers,
-    onDutyCount,
-    totalTodayCount: todayCoworkers.length,
-  };
+  // Chuyển toàn bộ ca và đơn nghỉ sang Event FullCalendar
+  const calendarEvents = [
+    ...myShifts.map(shiftToCalendarEvent),
+    ...approvedLeaves.map(leaveToCalendarEvent),
+  ];
 
   return {
     weekStart: targetMondayIso,
@@ -456,10 +410,16 @@ export async function getMySchedule({ week_start, employeeId } = {}) {
     days: enrichedDays,
     shifts: myShifts,
     myShifts,
-    allCoworkerShifts,
-    openShifts: weekOpenShifts,
+    calendarEvents,
     approvedLeaves,
     stats,
-    todaySummary,
+    todayShift,
+    todaySummary: {
+      todayDateIso: todayIso,
+      todayShift,
+      todayCoworkers: [],
+      onDutyCount: 0,
+      totalTodayCount: 0,
+    },
   };
 }

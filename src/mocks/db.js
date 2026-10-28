@@ -586,7 +586,7 @@ export function addEmployee(data) {
     status,
     email: data.account?.email || data.email || `${id.toLowerCase()}@coffeeshop.vn`,
     avatar: data.avatar || "",
-    account: data.account ?? (data.email && data.password ? { email: data.email, password: data.password, status: "active" } : null),
+    account: data.account ?? (data.email ? { email: data.email, password: data.password || "123456", status: "active" } : null),
   };
 
   db.employees.push(newEmp);

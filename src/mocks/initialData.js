@@ -567,7 +567,7 @@ export const initialEmployees = [
     status: "Đang làm việc",
     email: "nguyenvanan@gmail.com",
     avatar: "",
-    account: { email: "nguyenvanan@gmail.com", password: "12345678", status: "active" },
+    account: { email: "nguyenvanan@gmail.com", password: "123456", status: "active" },
   },
 
   // ---------------------------------------------------------------------------
@@ -592,7 +592,7 @@ export const initialEmployees = [
     status: "Đang làm việc",
     email: "tranthibich@gmail.com",
     avatar: "",
-    account: { email: "tranthibich@gmail.com", password: "12345678", status: "active" },
+    account: { email: "tranthibich@gmail.com", password: "123456", status: "active" },
   },
 
   // ---------------------------------------------------------------------------
@@ -616,7 +616,7 @@ export const initialEmployees = [
     status: "Đang làm việc",
     email: "leminhcuong@gmail.com",
     avatar: "",
-    account: null,
+    account: { email: "leminhcuong@gmail.com", password: "123456", status: "active" },
   },
 
   // ---------------------------------------------------------------------------
@@ -640,7 +640,7 @@ export const initialEmployees = [
     status: "Nghỉ phép",
     email: "phamthidung@gmail.com",
     avatar: "",
-    account: { email: "phamthidung@gmail.com", password: "12345678", status: "active" },
+    account: { email: "phamthidung@gmail.com", password: "123456", status: "active" },
   },
 
   // ---------------------------------------------------------------------------
@@ -663,7 +663,7 @@ export const initialEmployees = [
     status: "Đang làm việc",
     email: "hoangvannam@gmail.com",
     avatar: "",
-    account: null,
+    account: { email: "hoangvannam@gmail.com", password: "123456", status: "active" },
   },
 
   // ---------------------------------------------------------------------------
@@ -710,7 +710,7 @@ export const initialEmployees = [
     status: "Đang làm việc",
     email: "vuminhthao@gmail.com",
     avatar: "",
-    account: null,
+    account: { email: "vuminhthao@gmail.com", password: "123456", status: "active" },
   },
 
   // ---------------------------------------------------------------------------
@@ -735,6 +735,6 @@ export const initialEmployees = [
     status: "Đang làm việc",
     email: "danghoangyen@gmail.com",
     avatar: "",
-    account: null,
+    account: { email: "danghoangyen@gmail.com", password: "123456", status: "active" },
   },
 ];

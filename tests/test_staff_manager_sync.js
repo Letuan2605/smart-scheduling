@@ -131,7 +131,7 @@ test("Staff US13: Lịch của tôi đọc từ db.schedules lọc theo nhân vi
   assert.ok(monMorning, "NV001 phải có ca sáng Thứ 2");
   assert.equal(monMorning.shiftName, "Sáng");
   assert.equal(monMorning.roleTag, "Shift_Leader");
-  assert.ok(monMorning.coworkers.length > 0, "Phải thấy đồng nghiệp cùng ca");
+  assert.equal(mySched.shifts.every(s => !s.coworkers || s.coworkers.length === 0), true, "Staff chỉ xem ca của chính mình, không lộ đồng nghiệp");
 });
 
 test("Staff US19 -> Manager US18 & US27: Staff nhận ca mở -> ca vào lịch, vào chấm công, thưởng vào bảng lương", async () => {

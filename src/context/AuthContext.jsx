@@ -9,10 +9,18 @@ export function AuthProvider({ children }) {
   });
 
   // Gọi sau khi đăng nhập thành công
-  const saveLogin = ({ user, token }) => {
-    localStorage.setItem("user", JSON.stringify(user));
+  const saveLogin = ({ user: newUser, token }) => {
+    localStorage.setItem("user", JSON.stringify(newUser));
     localStorage.setItem("token", token);
-    setUser(user);
+    setUser(newUser);
+  };
+
+  // Chuyển vai trò thử nghiệm demo (đổi phiên ngay, không xóa db)
+  const switchUser = (targetUser) => {
+    const token = `mock-jwt-token-${targetUser.id || targetUser.employeeId || "switch"}`;
+    localStorage.setItem("user", JSON.stringify(targetUser));
+    localStorage.setItem("token", token);
+    setUser(targetUser);
   };
 
   const logout = () => {
@@ -22,7 +30,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, saveLogin, logout }}>
+    <AuthContext.Provider value={{ user, saveLogin, switchUser, logout }}>
       {children}
     </AuthContext.Provider>
   );
