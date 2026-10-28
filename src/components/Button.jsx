@@ -9,6 +9,8 @@
 //   <Button loading>Đang lưu...</Button>
 //   <Button icon={<svg .../>}>Thêm</Button>
 
+import React from "react";
+
 const BASE =
   "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors " +
   "outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0] focus-visible:outline-none " +
@@ -39,6 +41,12 @@ export default function Button({
   children,
   ...props
 }) {
+  const renderedIcon = React.isValidElement(icon)
+    ? icon
+    : typeof icon === "function" || (typeof icon === "object" && icon !== null && icon.$$typeof && !icon.props)
+      ? React.createElement(icon, { className: "h-4 w-4", "aria-hidden": "true" })
+      : icon;
+
   return (
     <button
       className={`${BASE} ${VARIANTS[variant] ?? VARIANTS.primary} ${SIZES[size] ?? SIZES.md} ${className}`}
@@ -49,7 +57,7 @@ export default function Button({
       {loading ? (
         <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
       ) : (
-        icon
+        renderedIcon
       )}
       {children}
     </button>

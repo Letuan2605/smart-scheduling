@@ -356,7 +356,52 @@
 
 ---
 
-## 11. BẢNG TỔNG KẾT KẾT NỐI API & TÍNH SẴN SÀNG CHUYỂN ĐỔI SANG PHP
+## 11. DỊCH VỤ NHÂN VIÊN (STAFF SERVICES - US08, US13, US19)
+
+### 11.1 Đăng ký lịch rảnh / bận (availabilityService.js - US08)
+- **getMyAvailability({ weekMonday, employeeId })**:
+  - Đọc từ `db.availabilities` theo `employeeId` và ngày Thứ 2 của tuần (`weekMondayIso`).
+  - Đọc danh mục ca làm việc kích hoạt từ `db.shiftConfig.shifts`.
+  - Tính toán hạn chót: `deadline = weekMonday - 3 ngày` (Thứ Sáu trước tuần làm việc lúc 23:59:59).
+  - So sánh `getNow()` với `deadline`: nếu quá hạn thì đặt `isPastDeadline = true`, `isLocked = true` (chế độ chỉ xem, khóa chỉnh sửa).
+  - Trả về: `{ weekMonday, weekLabel, deadlineAt, isPastDeadline, isLocked, submittedAt, slots, shifts, days }`.
+- **saveMyAvailability({ employeeId, weekMonday, slots })**:
+  - Kiểm tra hạn chót: nếu `getNow() > deadline`, từ chối và ném lỗi tiếng Việt: *"Đã hết hạn đăng ký cho tuần này (Hạn chót: 23:59:59 Thứ Sáu trước tuần làm việc)."*
+  - Ghi nhận vào `db.availabilities` qua `saveStaffAvailability(employeeId, weekMonday, slots)`.
+  - Quản lý mở màn hình Khả năng làm việc (US09) lập tức thấy trạng thái *"Đã đăng ký"*, số ca Rảnh/Bận và chi tiết từng ô khớp 100%.
+
+### 11.2 Lịch của tôi (scheduleService.js - US13)
+- **getMySchedule({ week_start, employeeId })**:
+  - Đọc từ `getSavedSchedules()` trong `db.schedules`.
+  - Quy tắc công bố:
+    - Tuần hiện tại hoặc quá khứ: mặc định là đã công bố (`published = true`).
+    - Tuần tương lai: phụ thuộc cờ `isScheduleConfirmed()`. Nếu Quản lý chưa công bố chính thức thì `published = false` (giao diện hiển thị thông báo chưa công bố, không hiện ca làm).
+  - Lọc phân ca: Duyệt qua tất cả các slot ngày/ca của tuần, tìm các slot mà `assigned` chứa `employeeId`.
+  - Trả về danh sách ca làm việc gồm: `{ id, shiftName, startTime, endTime, dayName, date, roleTag, coworkers, published }`.
+  - Đăng ký `subscribeSchedule`: khi Quản lý duyệt đổi ca hoặc công bố lịch, Staff tự động thấy cập nhật thời gian thực.
+
+### 11.3 Nhận ca trực mở (openShiftService.js - US19)
+- **getOpenShifts(params)**:
+  - Đọc danh sách ca mở từ `getSavedOpenShifts()` (`db.openShifts`).
+  - Hỗ trợ lọc theo trạng thái: `open` (chưa đủ người, chưa hủy), `filled` (đã đủ người), hoặc tất cả.
+- **claimOpenShift(shiftId, employee, expectedVersion)**:
+  - **Quy tắc kiểm tra:**
+    1. Chặn nhân viên có trạng thái *"Nghỉ việc"*.
+    2. Chặn ca thuộc kỳ lương đã chốt sổ (`isPeriodLocked`).
+    3. Chặn ca đã bắt đầu hoặc đã qua thời điểm bắt đầu (`hasShiftStarted`).
+    4. Chặn ca đã có dữ liệu chấm công check-in.
+    5. Kiểm tra chuyên môn `Role_Tag` (phải khớp yêu cầu của ca trực mở).
+    6. Kiểm tra trùng ca/trùng giờ làm việc chính thức trong ngày.
+    7. Optimistic Locking: nếu `shift.version !== expectedVersion`, từ chối với thông báo: *"Ca này vừa được cập nhật, vui lòng tải lại danh sách rồi nhận lại."*
+  - **Đồng bộ dữ liệu hai chiều:**
+    - Ghi nhận `claim` vào ca mở, tăng `version`.
+    - Đồng bộ trực tiếp vào `db.schedules` (thêm nhân viên vào danh sách `assigned` của slot).
+    - Đồng bộ vào sổ cái chấm công `db.attendance` với mức thưởng `openShiftBonus` thật.
+    - Tiền thưởng khuyến khích tự động xuất hiện trên Bảng tính lương Manager (`db.payroll`) khi ca kết thúc.
+
+---
+
+## 12. BẢNG TỔNG KẾT KẾT NỐI API & TÍNH SẴN SÀNG CHUYỂN ĐỔI SANG PHP
 
 | Tầng Dịch Vụ (Service) | Tệp Nguồn Service | Phương thức truy cập hiện tại | Endpoint REST API PHP dự kiến | Sẵn sàng thay Mock |
 | :--- | :--- | :--- | :--- | :---: |

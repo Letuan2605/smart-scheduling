@@ -1,5 +1,6 @@
-export default function Modal({ open, title, onClose, children, maxWidth = "max-w-2xl" }) {
-  if (!open) return null;
+export default function Modal({ open, isOpen, title, onClose, children, maxWidth = "max-w-2xl" }) {
+  const isVisible = open ?? isOpen ?? false;
+  if (!isVisible) return null;
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"

@@ -37,6 +37,16 @@ Tài liệu này đối chiếu toàn bộ các chức năng hiện có của h�
 
 ---
 
+---
+
+## 2.1 Danh mục Chức năng Nhân viên (Staff Presentation - Đợt 1)
+
+| Mã US | Tên chức năng | File Page Staff | File Service | Component Dùng Chung | File Test Liên Quan | Mô tả vai trò từng file |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **US08** | Đăng ký rảnh / bận | `src/pages/employees/AvailabilityPage.jsx` | `src/services/availabilityService.js` | `PageCard`, `PageHeader`, `PeriodControl`, `Button`, `StatusPill`, `Alert` | `test_staff_manager_sync.js`, `test_us09_availability.js` | - `AvailabilityPage`: Ma trận chọn rảnh/bận 7 ngày x 3 ca, kiểm soát hạn chót Thứ Sáu 23:59:59, nút thao tác nhanh, lưu trực tiếp vào `db.availabilities` qua service ($le 300$ dòng).<br>- `availabilityService`: Cung cấp `getMyAvailability` và `saveMyAvailability`, tính toán deadline và kiểm tra quá hạn. |
+| **US13** | Lịch của tôi | `src/pages/employees/MySchedulePage.jsx` | `src/services/scheduleService.js` | `PageCard`, `PageHeader`, `PeriodControl`, `Modal`, `Button`, `StatusPill`, `Alert` | `test_staff_manager_sync.js` | - `MySchedulePage`: Lưới tuần kiểu Chấm công (nổi bật hôm nay, khung giờ, đồng nghiệp cùng ca) và chế độ xem tháng, mở Modal chi tiết ca, chỉ xem lịch đã công bố ($le 300$ dòng).<br>- `scheduleService`: Cung cấp `getMySchedule`, lọc ca từ `db.schedules` theo nhân viên đăng nhập và kiểm tra cờ công bố. |
+| **US19** | Ca trực mở | `src/pages/employees/OpenShiftPage.jsx` | `src/services/openShiftService.js` | `PageCard`, `PageHeader`, `Toolbar`, `StatusTabs`, `SearchInput`, `Table`, `Modal`, `Button`, `StatusPill` | `test_staff_manager_sync.js`, `test_write_cross_screen.js` | - `OpenShiftPage`: Bảng Clean Table hiển thị ca thiếu người, tìm kiếm, lọc theo tab, Modal xác nhận nhận ca, hiển thị thưởng khuyến khích ($le 300$ dòng).<br>- `openShiftService`: Cung cấp `getOpenShifts` và `claimOpenShift` từ `db.openShifts`, kiểm tra Role_Tag, chống trùng ca, chặn kỳ lương đã chốt, optimistic locking, đồng bộ sang lịch, chấm công và bảng lương Manager. |
+
 ## 3. Quy chuẩn Đặt tên và Vị trí File
 - Mọi trang của Manager nằm trong: `src/pages/manager/[feature]/`
 - Mọi service nghiệp vụ nằm trong: `src/services/[feature]Service.js`

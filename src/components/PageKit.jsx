@@ -149,30 +149,87 @@ export function StatStrip({ items, compact = false }) {
 }
 
 // ---------- ô chọn kỳ "Tuần này | 📅 12/10 – 18/10/2026" ----------
-// children: phần bên phải dấu | (nhãn ngày, ô nhập tháng, hoặc <DateRangeInputs>)
-export function PeriodControl({ label, options, value, onChange, children }) {
+// Hỗ trợ cả 2 kiểu dùng:
+// 1. Manager: { label, options, value, onChange, children }
+// 2. Staff: { label, onPrev, onNext, onToday, todayLabel, children }
+export function PeriodControl({
+  label,
+  options = [],
+  value,
+  onChange,
+  onPrev,
+  onNext,
+  onToday,
+  todayLabel,
+  children,
+}) {
   return (
-    <div className="inline-flex h-10 items-center rounded-lg border border-slate-200 bg-white shadow-sm">
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-full cursor-pointer rounded-l-lg bg-transparent pl-3 pr-2 text-[14px] text-slate-800 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0] hover:bg-slate-50"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <span className="h-6 w-px bg-slate-200" />
-      <div className="flex items-center gap-2 px-3 text-[14px] text-slate-800">
+    <div className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white shadow-sm text-[13.5px]">
+      {Array.isArray(options) && options.length > 0 && (
+        <>
+          <select
+            aria-label={label}
+            value={value}
+            onChange={(e) => onChange?.(e.target.value)}
+            className="h-full cursor-pointer rounded-l-lg bg-transparent pl-3 pr-2 text-slate-800 outline-none hover:bg-slate-50"
+          >
+            {options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          <span className="h-5 w-px bg-slate-200" />
+        </>
+      )}
+
+      {onToday && (
+        <>
+          <button
+            type="button"
+            onClick={onToday}
+            className="px-2.5 h-full hover:bg-slate-50 text-slate-700 font-medium transition cursor-pointer"
+          >
+            {todayLabel || "Hôm nay"}
+          </button>
+          <span className="h-5 w-px bg-slate-200" />
+        </>
+      )}
+
+      <div className="flex items-center gap-2 px-3 text-slate-800">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true">
           <rect x="3" y="4" width="18" height="18" rx="2" />
           <path d="M16 2v4M8 2v4M3 10h18" />
         </svg>
-        {children}
+        <span className="tabular-nums font-medium">{children ?? label}</span>
       </div>
+
+      {(onPrev || onNext) && (
+        <>
+          <span className="h-5 w-px bg-slate-200" />
+          {onPrev && (
+            <button
+              type="button"
+              onClick={onPrev}
+              title="Kỳ trước"
+              className="flex h-full w-8 items-center justify-center text-slate-500 hover:bg-slate-50 hover:text-slate-800 cursor-pointer"
+            >
+              ‹
+            </button>
+          )}
+          {onPrev && onNext && <span className="h-5 w-px bg-slate-200" />}
+          {onNext && (
+            <button
+              type="button"
+              onClick={onNext}
+              title="Kỳ sau"
+              className="flex h-full w-8 items-center justify-center text-slate-500 hover:bg-slate-50 hover:text-slate-800 cursor-pointer"
+            >
+              ›
+            </button>
+          )}
+        </>
+      )}
     </div>
   );
 }

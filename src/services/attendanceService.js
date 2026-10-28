@@ -1,6 +1,13 @@
 import httpClient from "./httpClient.js";
 import { buildAttendance, adjustRecord, recordHistory } from "../mocks/attendanceMock.js";
-import { subscribe as dbSubscribe } from "../mocks/db.js";
+import {
+  subscribe as dbSubscribe,
+  loadDb,
+  saveDb,
+  notifyListeners,
+  getNow,
+} from "../mocks/db.js";
+import { toISO, startOfDay } from "../mocks/workHoursMock.js";
 import {
   createMockCheckIn,
   createMockCheckOut,
@@ -14,6 +21,161 @@ const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
 // Toàn bộ đọc/ghi mock đều đi qua src/mocks/db.js (Single Source of Truth)
 
 export const subscribeAttendance = (listener) => dbSubscribe(listener);
+
+/**
+ * Lấy trạng thái chấm công của nhân viên trong ngày hôm nay (dùng cho Topbar chip & Thẻ Ca hôm nay)
+ */
+export function getTodayAttendanceStatus(employeeId) {
+  const db = loadDb();
+  const now = getNow();
+  const todayIso = toISO(startOfDay(now));
+
+  const dayIndex = (now.getDay() + 6) % 7;
+  const dayKeys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+  const todayKey = dayKeys[dayIndex];
+
+  const schedules = db.schedules || {};
+  const shiftDefs = {
+    morning: { name: "Sáng", start: "06:00", end: "12:00" },
+    afternoon: { name: "Chiều", start: "12:00", end: "17:00" },
+    evening: { name: "Tối", start: "17:00", end: "22:00" },
+  };
+
+  let todayShift = null;
+  ["morning", "afternoon", "evening"].forEach((code) => {
+    const slot = schedules[`${code}_${todayKey}`];
+    if (slot && Array.isArray(slot.assigned)) {
+      const match = slot.assigned.find(
+        (e) => (typeof e === "string" ? e : e.id) === employeeId
+      );
+      if (match) {
+        todayShift = {
+          code,
+          ...shiftDefs[code],
+          roleTag: typeof match === "object" ? match.roleTag || match.role : "Nhân viên",
+        };
+      }
+    }
+  });
+
+  if (!todayShift) {
+    return {
+      hasShift: false,
+      label: "Hôm nay không có ca",
+      tone: "neutral",
+      canCheckIn: false,
+      isCheckedIn: false,
+    };
+  }
+
+  const att = (db.attendance || []).find(
+    (a) => a.employeeId === employeeId && a.iso === todayIso && a.shiftName === todayShift.name
+  );
+
+  const checkInMin = att?.checkInMin;
+  if (checkInMin != null) {
+    const hh = String(Math.floor(checkInMin / 60)).padStart(2, "0");
+    const mm = String(checkInMin % 60).padStart(2, "0");
+    return {
+      hasShift: true,
+      shiftName: todayShift.name,
+      startTime: todayShift.start,
+      endTime: todayShift.end,
+      isCheckedIn: true,
+      checkInTime: `${hh}:${mm}`,
+      label: `Đã check-in ca ${todayShift.name} lúc ${hh}:${mm}`,
+      tone: "success",
+      canCheckIn: false,
+    };
+  }
+
+  const currentMin = now.getHours() * 60 + now.getMinutes();
+  const [startH, startM] = todayShift.start.split(":").map(Number);
+  const shiftStartMin = startH * 60 + startM;
+  const [endH, endM] = todayShift.end.split(":").map(Number);
+  const shiftEndMin = endH * 60 + endM;
+
+  if (currentMin >= shiftStartMin - 30 && currentMin <= shiftEndMin) {
+    return {
+      hasShift: true,
+      shiftName: todayShift.name,
+      startTime: todayShift.start,
+      endTime: todayShift.end,
+      isCheckedIn: false,
+      label: `Sẵn sàng check-in ca ${todayShift.name}`,
+      tone: "warning",
+      canCheckIn: true,
+    };
+  }
+
+  if (currentMin > shiftEndMin) {
+    return {
+      hasShift: true,
+      shiftName: todayShift.name,
+      startTime: todayShift.start,
+      endTime: todayShift.end,
+      isCheckedIn: false,
+      label: `Ca ${todayShift.name} đã kết thúc`,
+      tone: "neutral",
+      canCheckIn: false,
+    };
+  }
+
+  return {
+    hasShift: true,
+    shiftName: todayShift.name,
+    startTime: todayShift.start,
+    endTime: todayShift.end,
+    isCheckedIn: false,
+    label: `Chưa đến giờ check-in (Ca ${todayShift.name} ${todayShift.start})`,
+    tone: "info",
+    canCheckIn: false,
+  };
+}
+
+/**
+ * Thao tác check-in nhanh của nhân viên hôm nay
+ */
+export async function staffCheckInToday({ employeeId, shiftName }) {
+  if (!USE_MOCK) {
+    return httpClient.post("/attendance/check-in", { employeeId, shiftName }).then((r) => r.data);
+  }
+
+  const db = loadDb();
+  const now = getNow();
+  const todayIso = toISO(startOfDay(now));
+  const currentMin = now.getHours() * 60 + now.getMinutes();
+
+  if (!db.attendance) db.attendance = [];
+  const idx = db.attendance.findIndex(
+    (a) => a.employeeId === employeeId && a.iso === todayIso && (shiftName ? a.shiftName === shiftName : true)
+  );
+
+  const hh = String(Math.floor(currentMin / 60)).padStart(2, "0");
+  const mm = String(currentMin % 60).padStart(2, "0");
+  const timeStr = `${hh}:${mm}`;
+
+  if (idx !== -1) {
+    db.attendance[idx].checkInMin = currentMin;
+    db.attendance[idx].checkIn = timeStr;
+  } else {
+    db.attendance.push({
+      id: `${employeeId}_${todayIso}_${shiftName || "Sáng"}`,
+      employeeId,
+      iso: todayIso,
+      shiftName: shiftName || "Sáng",
+      checkInMin: currentMin,
+      checkIn: timeStr,
+      checkOutMin: null,
+      openShiftBonus: 0,
+      adjusted: false,
+    });
+  }
+
+  saveDb();
+  notifyListeners();
+  return { success: true, checkInTime: timeStr };
+}
 
 // ---------- Staff (US24 - Check-in/out) ----------
 export const getAttendanceConfig = () =>

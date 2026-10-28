@@ -127,23 +127,26 @@ export default function ShiftDetailModal({
             </div>
           ) : (
             <div className="space-y-2 rounded-xl border border-slate-100 p-2">
-              {selectedInfo.assigned.map((emp) => (
-                <div
-                  key={emp.id}
-                  className="flex items-center justify-between rounded-lg bg-slate-50/70 px-3 py-2"
-                >
-                  <div className="flex items-center gap-3">
-                    <Avatar name={emp.name} size="sm" />
-                    <div>
-                      <span className="text-xs font-semibold text-slate-800">{emp.name}</span>
-                      <span className="ml-2 text-[10px] text-slate-400">({emp.id})</span>
+              {selectedInfo.assigned.map((emp, idx) => {
+                const empObj = typeof emp === "string" ? { id: emp, name: emp, role: "Nhân viên" } : emp;
+                return (
+                  <div
+                    key={empObj.id || idx}
+                    className="flex items-center justify-between rounded-lg bg-slate-50/70 px-3 py-2"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Avatar name={empObj.name} size="sm" />
+                      <div>
+                        <span className="text-xs font-semibold text-slate-800">{empObj.name}</span>
+                        <span className="ml-2 text-[10px] text-slate-400">({empObj.id})</span>
+                      </div>
                     </div>
+                    <span className="rounded bg-[#E8EEFB] px-2 py-0.5 text-xs font-medium text-[#3F62C4]">
+                      {empObj.role}
+                    </span>
                   </div>
-                  <span className="rounded bg-[#E8EEFB] px-2 py-0.5 text-xs font-medium text-[#3F62C4]">
-                    {emp.role}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

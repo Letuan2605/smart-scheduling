@@ -2139,8 +2139,22 @@ export function syncAttendanceOpenShiftClaim({ openShift, employee }) {
       const shiftKey = `${openShift.shiftCode}_${dayKey}`;
       if (db.schedules[shiftKey]) {
         const assigned = db.schedules[shiftKey].assigned || [];
-        if (!assigned.includes(employee.employeeId)) {
-          db.schedules[shiftKey].assigned = [...assigned, employee.employeeId];
+        const empId = employee.employeeId || employee.id;
+        const alreadyAssigned = assigned.some(
+          (e) => (typeof e === "string" ? e : e.id) === empId
+        );
+        if (!alreadyAssigned) {
+          const empRecord = (db.employees || []).find((e) => e.id === empId);
+          const assignedObj = empRecord
+            ? { ...empRecord }
+            : {
+                id: empId,
+                name: employee.name || empId,
+                role: employee.roleTags?.[0] || employee.role || "Nhân viên",
+                roleTag: employee.roleTags?.[0] || employee.roleTag || "Nhân viên",
+                hourlyWage: 30000,
+              };
+          db.schedules[shiftKey].assigned = [...assigned, assignedObj];
         }
       }
     }

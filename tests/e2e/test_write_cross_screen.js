@@ -291,6 +291,16 @@ export async function runWriteCrossScreenTests() {
       }
       return false;
     });
+    await sleep(600);
+
+    // Bấm nút Xác nhận trong Modal
+    await page.evaluate(() => {
+      const modal = Array.from(document.querySelectorAll('.fixed.inset-0')).find(el => el.textContent.includes('Xác nhận nhận ca'));
+      if (modal) {
+        const confirmBtn = Array.from(modal.querySelectorAll('button')).find(b => b.textContent.includes('Xác nhận'));
+        if (confirmBtn) confirmBtn.click();
+      }
+    });
     await sleep(1000);
 
     const hasClaimSuccess = await page.evaluate(() => {
@@ -744,7 +754,7 @@ export async function runWriteCrossScreenTests() {
     await sleep(600);
 
     // a) Chọn khoảng ngày 19/10/2026 - 25/10/2026
-    await page.select('select[aria-label="Kiểu chọn kỳ lương"]', 'range');
+    await setControlledInputValue(page, 'select[aria-label="Kiểu chọn kỳ lương"]', 'range');
     await sleep(400);
     await setControlledInputValue(page, 'input[aria-label="Từ ngày"]', '2026-10-19');
     await setControlledInputValue(page, 'input[aria-label="Đến ngày"]', '2026-10-25');

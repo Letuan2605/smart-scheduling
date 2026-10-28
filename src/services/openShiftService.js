@@ -5,7 +5,6 @@
 
 import httpClient from "./httpClient.js";
 import { getSavedOpenShifts, saveOpenShifts } from "../mocks/openShiftMock.js";
-import { acceptMockOpenShift, getMockOpenShifts } from "../mocks/openShifts.js";
 import { SHIFT_DEFS, WEEKLY_PATTERN } from "../mocks/workHoursMock.js";
 import {
   syncAttendanceOpenShiftClaim,
@@ -82,10 +81,13 @@ function officialShiftsOf(employeeId, date) {
 
 export const getOpenShifts = (params) => {
   if (USE_MOCK) {
-    if (params?.status) {
-      return Promise.resolve(getMockOpenShifts(params));
+    let list = getSavedOpenShifts();
+    if (params?.status === "open") {
+      list = list.filter((s) => !s.cancelled && (s.claims?.length || 0) < s.needed);
+    } else if (params?.status === "filled") {
+      list = list.filter((s) => (s.claims?.length || 0) >= s.needed);
     }
-    return Promise.resolve(getSavedOpenShifts());
+    return Promise.resolve(list);
   }
   return httpClient.get("/open-shifts", { params }).then((r) => r.data);
 };
@@ -136,9 +138,9 @@ export async function cancelOpenShift(id) {
 }
 
 // Nhân viên bấm "Nhận ca" (dùng ở màn hình của Staff)
-export const acceptOpenShift = (id, data) =>
+export const acceptOpenShift = (id, data, expectedVersion) =>
   USE_MOCK
-    ? Promise.resolve(acceptMockOpenShift(id, data))
+    ? claimOpenShift(id, data, expectedVersion)
     : httpClient.post(`/open-shifts/${id}/claims`, data).then((r) => r.data);
 
 // Nhân viên bấm "Nhận ca" (dùng ở màn hình của Staff). Ai gửi thành công trước được ghi nhận, người sau nhận lỗi

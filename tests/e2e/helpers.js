@@ -82,7 +82,9 @@ export async function setControlledInputValue(page, selector, value) {
     if (!el) throw new Error(`Element not found: ${sel}`);
     const proto = el instanceof HTMLTextAreaElement
       ? window.HTMLTextAreaElement.prototype
-      : window.HTMLInputElement.prototype;
+      : el instanceof HTMLSelectElement
+        ? window.HTMLSelectElement.prototype
+        : window.HTMLInputElement.prototype;
     const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
     if (setter) {
       setter.call(el, val);
