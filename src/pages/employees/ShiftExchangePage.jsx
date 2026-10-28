@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { Avatar } from "../../components/TableKit";
 import {
   ArrowLeftRight,
   Plus,
@@ -389,7 +390,7 @@ export default function EmployeeShiftExchangePage() {
             incomingRequests.map((req) => {
               const statusCfg = STATUS_CONFIG[req.status] || STATUS_CONFIG.cancelled;
               const isWaitingMyResponse = req.status === "pending_peer";
-              const requester = getEmployeeById(req.requesterId);
+
 
               return (
                 <div
@@ -400,16 +401,7 @@ export default function EmployeeShiftExchangePage() {
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex items-start gap-3">
-                      <img
-                        src={
-                          requester?.avatar ||
-                          `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                            req.requesterName
-                          )}&background=0D8ABC&color=fff`
-                        }
-                        alt=""
-                        className="h-10 w-10 rounded-full object-cover border border-slate-200 mt-0.5"
-                      />
+                      <Avatar name={req.requesterName} size="lg" className="border border-slate-200 mt-0.5" />
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-slate-900 text-base">

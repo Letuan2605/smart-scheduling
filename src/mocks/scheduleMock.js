@@ -357,8 +357,17 @@ export function mergeConfigShifts(baseDemands, savedShiftsList) {
   if (!Array.isArray(savedShiftsList) || savedShiftsList.length === 0) {
     return baseDemands;
   }
-  const shiftMap = new Map(savedShiftsList.map((s) => [s.code || s.name, s]));
-  return baseDemands.map((demand) => {
+  const shiftMap = new Map();
+  savedShiftsList.forEach((s) => {
+    if (s.code) shiftMap.set(s.code, s);
+    if (s.id) shiftMap.set(String(s.id), s);
+    if (s.name) shiftMap.set(s.name, s);
+  });
+  return baseDemands.filter((demand) => {
+    const s = shiftMap.get(demand.id) || shiftMap.get(demand.shortName);
+    if (!s) return true;
+    return s.status !== "paused" && s.status !== "inactive";
+  }).map((demand) => {
     const s = shiftMap.get(demand.id) || shiftMap.get(demand.shortName);
     if (!s) return demand;
     const timeStr = s.startTime && s.endTime ? `${s.startTime} - ${s.endTime}` : demand.time;

@@ -1,4 +1,4 @@
-// US28 - Dịch vụ Trợ lý AI hội thoại (Manager).
+// US31 - Dịch vụ Trợ lý AI hội thoại (Manager).
 // Frontend KHÔNG gọi thẳng LLM (sẽ lộ API key). Frontend chỉ gọi backend: POST /api/assistant/chat.
 // Backend mới là nơi lấy dữ liệu, ẩn danh, gọi LLM rồi trả câu trả lời về.
 

@@ -7,12 +7,13 @@ import {
   PeriodControl,
   SearchInput,
   ExportButton,
+  Toolbar,
   Alert,
   Pagination,
   SCHEDULE_TABS,
+  inputClass,
 } from "../../../components/PageKit";
 import Button from "../../../components/Button";
-import { inputClass } from "../../../components/FilterBar";
 import {
   employeeRoster,
   isScheduleConfirmed,
@@ -115,61 +116,59 @@ export default function CreatedSchedulePage() {
       >
         {notice && <Alert tone="success" className="mt-4">{notice}</Alert>}
 
-        {/* THANH CÔNG CỤ */}
-        <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-          <SearchInput value={search} onChange={setSearch} placeholder="Tìm theo tên hoặc mã NV..." />
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="w-40">
+        {/* THANH CÔNG CỤ (Toolbar chuẩn) */}
+        <Toolbar
+          search={<SearchInput value={search} onChange={setSearch} placeholder="Tìm theo tên hoặc mã NV..." />}
+          filters={
+            <>
               <select
                 aria-label="Vai trò"
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
-                className={inputClass}
+                className={`${inputClass} w-44`}
               >
                 <option value="all">Tất cả vai trò</option>
                 <option value="Phục vụ">Phục vụ</option>
                 <option value="Pha chế">Pha chế</option>
                 <option value="Thu ngân">Thu ngân</option>
               </select>
-            </div>
 
-            <div className="w-44">
               <select
                 aria-label="Ca làm việc"
                 value={shiftFilter}
                 onChange={(e) => setShiftFilter(e.target.value)}
-                className={inputClass}
+                className={`${inputClass} w-44`}
               >
                 <option value="all">Tất cả các ca</option>
                 <option value="morning">Ca sáng (06:00 - 12:00)</option>
                 <option value="afternoon">Ca chiều (12:00 - 17:00)</option>
                 <option value="evening">Ca tối (17:00 - 22:00)</option>
               </select>
-            </div>
-
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[14px]">
-              {[["grid", "Bảng lịch tuần"], ["list", "Danh sách"]].map(([v, label]) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={view === v}
-                  onClick={() => setView(v)}
-                  className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
-                    view === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            <Button type="button" variant="ghost" size="md" onClick={resetFilters} disabled={!canClear}>
-              Xóa bộ lọc
-            </Button>
-            <ExportButton onClick={handleExport} disabled={filteredAssignments.length === 0} />
-          </div>
-        </div>
+            </>
+          }
+          onClear={resetFilters}
+          canClear={canClear}
+          actions={
+            <>
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[14px]">
+                {[["grid", "Bảng lịch tuần"], ["list", "Danh sách"]].map(([v, label]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={view === v}
+                    onClick={() => setView(v)}
+                    className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
+                      view === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <ExportButton onClick={handleExport} disabled={filteredAssignments.length === 0} />
+            </>
+          }
+        />
 
         {/* CẢNH BÁO CA THIẾU NHÂN SỰ */}
         {stats.deficientShiftsCount > 0 && (

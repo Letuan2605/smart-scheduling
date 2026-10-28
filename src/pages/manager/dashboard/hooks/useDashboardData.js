@@ -2,11 +2,11 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Clock, Wallet, AlarmClock, UserX, Users } from "lucide-react";
 import { getDashboardStats, subscribeDashboard } from "../../../../services/dashboardService";
 import { getEmployeeOptions } from "../../../../services/workHoursService";
-import { STATUS_HEX } from "../../attendance/attendanceData";
+import { STATUS_HEX } from "../../attendance/attendanceHelpers";
 import { fmtNum, fmtMoney } from "../dashboardData";
 
 /**
- * Hook quản lý trạng thái, dữ liệu và bộ lọc của Dashboard quản lý (US25)
+ * Hook quản lý trạng thái, dữ liệu và bộ lọc của Dashboard quản lý (US28)
  */
 export function useDashboardData() {
   const [period, setPeriod] = useState("month");

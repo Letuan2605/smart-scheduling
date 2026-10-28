@@ -47,7 +47,8 @@ export function getAIReplacementCandidates(leaveRequest) {
       reasons.push(`Có kỹ năng hỗ trợ vị trí ${leaveRequest.roleTag}`);
     }
 
-    reasons.push(`Đang rảnh khung giờ ${leaveRequest.shiftTime} ngày ${leaveRequest.shiftDate.split(", ")[1] || "này"}`);
+    const dateStr = leaveRequest.shiftDate?.includes(", ") ? leaveRequest.shiftDate.split(", ")[1] : (leaveRequest.shiftDate || leaveRequest.isoDate || "này");
+    reasons.push(`Đang rảnh khung giờ ${leaveRequest.shiftTime} ngày ${dateStr}`);
     
     // Giờ làm tuần mẫu
     const currentHours = cand.id === "NV001" ? 32 : cand.id === "NV002" ? 30 : cand.id === "NV003" ? 22 : cand.id === "NV004" ? 24 : 20;

@@ -17,7 +17,8 @@ import {
 const EMPTY = { name: "", startTime: "06:00", endTime: "12:00", multiplier: 1.0, status: "active" };
 
 // Thêm ca (shift = undefined) hoặc sửa ca. Chỉ render khi đang mở nên form luôn bắt đầu đúng dữ liệu.
-export function ShiftFormModal({ shift, shifts, onClose, onSubmit }) {
+export function ShiftFormModal({ shift, shifts = [], onClose, onSubmit, onSave }) {
+  const handleSubmit = onSubmit || onSave;
   const [form, setForm] = useState(
     shift ? { multiplier: 1.0, ...shift } : EMPTY
   );
@@ -29,8 +30,8 @@ export function ShiftFormModal({ shift, shifts, onClose, onSubmit }) {
 
   const submit = (e) => {
     e.preventDefault();
-    const err = validateShift(form, shifts);
-    return err ? setError(err) : onSubmit({ ...form, name: form.name.trim(), multiplier: Number(form.multiplier) || 1.0 });
+    const err = validateShift(form, shifts || []);
+    return err ? setError(err) : handleSubmit({ ...form, name: form.name.trim(), multiplier: Number(form.multiplier) || 1.0 });
   };
 
   // Giờ hợp lệ thì hiện thời lượng; trùng giờ với ca đang hoạt động khác thì nhắc (không chặn).
@@ -38,7 +39,7 @@ export function ShiftFormModal({ shift, shifts, onClose, onSubmit }) {
   const isOvernight = isOvernightShift(form.startTime, form.endTime);
   const valid = form.startTime && form.endTime && form.startTime !== form.endTime;
   const overlap = valid
-    ? shifts
+    ? (shifts || [])
         .filter((s) => s.id !== form.id && s.status === "active" && shiftsOverlap(form.startTime, form.endTime, s.startTime, s.endTime))
         .map((s) => s.name)
     : [];
@@ -116,7 +117,10 @@ export function ShiftFormModal({ shift, shifts, onClose, onSubmit }) {
 }
 
 // Xác nhận xóa ca.
-export function DeleteShiftModal({ shift, lastActive, isUsed, onClose, onConfirm, onPause }) {
+export function DeleteShiftModal({ shift, lastActive, isUsed, inUse, onClose, onConfirm, onConfirmDelete, onPause, onConfirmPause }) {
+  const used = isUsed || inUse;
+  const handleConfirm = onConfirm || onConfirmDelete;
+  const handlePause = onPause || onConfirmPause;
   if (!shift) return null;
 
   return (
@@ -127,7 +131,7 @@ export function DeleteShiftModal({ shift, lastActive, isUsed, onClose, onConfirm
             <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-700" />
             Đây là ca duy nhất đang hoạt động. Nếu xóa, thuật toán sẽ không có ca nào để xếp lịch.
           </p>
-        ) : isUsed ? (
+        ) : used ? (
           <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-[14px] text-amber-900">
             <p className="flex items-start gap-2 font-medium">
               <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-700" />
@@ -148,12 +152,12 @@ export function DeleteShiftModal({ shift, lastActive, isUsed, onClose, onConfirm
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" size="lg" onClick={onClose}>Giữ lại</Button>
           {shift.status === "active" && (
-            <Button type="button" variant="outline" size="lg" onClick={() => onPause(shift)}>
+            <Button type="button" variant="outline" size="lg" onClick={() => handlePause(shift)}>
               Tạm dừng ca này
             </Button>
           )}
           {!isUsed && (
-            <Button type="button" variant="danger" size="lg" onClick={() => onConfirm(shift)}>
+            <Button type="button" variant="danger" size="lg" onClick={() => handleConfirm(shift)}>
               Xóa hẳn
             </Button>
           )}

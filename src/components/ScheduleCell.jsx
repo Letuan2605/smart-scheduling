@@ -19,10 +19,10 @@ export function DayHeaderCell({ label, date, isToday, isWeekend, className = "" 
         isToday ? "bg-[#EEF2FB]" : "bg-white"
       } ${className}`}
     >
-      <span className={`block text-[12px] font-semibold ${isWeekend ? "text-rose-500" : "text-[#59667a]"}`}>
+      <span className={`block text-[12px] font-semibold ${isWeekend ? "text-rose-500" : "text-slate-700"}`}>
         {label}
       </span>
-      {date && <span className="block text-[11px] font-normal text-slate-400">{date}</span>}
+      {date && <span className="block text-[11px] font-normal text-slate-500">{date}</span>}
     </th>
   );
 }

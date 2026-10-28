@@ -1,7 +1,6 @@
 import { CheckCircle2, Plus } from "lucide-react";
 import Button from "../../../components/Button";
-import { PageCard, SearchInput, StatusTabs, Toolbar, Alert } from "../../../components/PageKit";
-import { inputClass } from "../../../components/FilterBar";
+import { PageCard, SearchInput, StatusTabs, Toolbar, Alert, inputClass } from "../../../components/PageKit";
 import { SHIFT_STATUS } from "./shiftConfigData";
 import ConstraintsTab from "./components/ConstraintsTab";
 import GeneralSettingsTab from "./components/GeneralSettingsTab";
@@ -75,45 +74,40 @@ export default function ShiftConfigPage() {
 
         {/* TAB + BỘ LỌC (Toolbar chuẩn) */}
         <Toolbar
-          left={<StatusTabs tabs={tabDefs} value={tab} onChange={setTab} counts={statusCounts} />}
-          right={
+          tabs={<StatusTabs tabs={tabDefs} value={tab} onChange={setTab} counts={statusCounts} />}
+          search={
             tab === "shifts" ? (
-              <>
-                <SearchInput
-                  value={filters.q}
-                  onChange={(val) => {
-                    setFilters((f) => ({ ...f, q: val }));
-                    setPage(1);
-                  }}
-                  placeholder="Tìm tên ca..."
-                  size="md"
-                />
-                <div className="w-44">
-                  <select
-                    aria-label="Trạng thái"
-                    value={filters.status}
-                    onChange={(e) => {
-                      setFilters((f) => ({ ...f, status: e.target.value }));
-                      setPage(1);
-                    }}
-                    className={inputClass}
-                  >
-                    <option value="all">Tất cả trạng thái</option>
-                    {Object.entries(SHIFT_STATUS).map(([key, { label }]) => (
-                      <option key={key} value={key}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {canClear && (
-                  <Button type="button" variant="ghost" size="md" onClick={resetFilters}>
-                    Xóa bộ lọc
-                  </Button>
-                )}
-              </>
+              <SearchInput
+                value={filters.q}
+                onChange={(val) => {
+                  setFilters((f) => ({ ...f, q: val }));
+                  setPage(1);
+                }}
+                placeholder="Tìm tên ca..."
+              />
             ) : null
           }
+          filters={
+            tab === "shifts" ? (
+              <select
+                aria-label="Trạng thái"
+                value={filters.status}
+                onChange={(e) => {
+                  setFilters((f) => ({ ...f, status: e.target.value }));
+                  setPage(1);
+                }}
+                className={`${inputClass} w-44`}
+              >
+                <option value="all">Tất cả trạng thái</option>
+                {Object.entries(SHIFT_STATUS).map(([key, { label }]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            ) : null
+          }
+          onClear={tab === "shifts" && canClear ? resetFilters : null}
         />
 
         {loading ? (
@@ -144,6 +138,7 @@ export default function ShiftConfigPage() {
       {editing && (
         <ShiftFormModal
           shift={editing === "new" ? null : editing}
+          shifts={shifts}
           onClose={() => setEditing(null)}
           onSave={saveShift}
         />

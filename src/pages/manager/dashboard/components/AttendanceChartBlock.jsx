@@ -1,6 +1,6 @@
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from "recharts";
 import Block from "./Block";
-import { STATUS_VI, STATUS_HEX } from "../../attendance/attendanceData";
+import { STATUS_VI, STATUS_HEX } from "../../attendance/attendanceHelpers";
 import { TOOLTIP_STYLE, TOOLTIP_TEXT, fmtNum } from "../dashboardData";
 
 export default function AttendanceChartBlock({ attendance = [] }) {

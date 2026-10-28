@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# Chrome profile temp
+tmp_chrome_profile
+tmp_chrome_profile/
+tests/e2e/downloads/
+
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

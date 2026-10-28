@@ -1,6 +1,12 @@
-// US09 - Bảng ma trận khả năng làm việc theo tuần (Tái sử dụng WeekGrid theo UI_RULES)
+// =============================================================================
+// FILE NÀY LÀM GÌ: Bảng hiển thị ma trận khả năng làm việc theo tuần (tái sử dụng WeekGrid)
+// Tầng: Thành phần hiển thị (Component)
+// Liên quan: US09 (Quản lý Khả năng làm việc của nhân viên)
+// =============================================================================
+
 import { useMemo } from "react";
 import WeekGrid from "../../../../components/WeekGrid";
+import { getSlotStatus } from "../availabilityHelpers.js";
 
 export default function AvailabilityTable({
   days = [],
@@ -51,46 +57,65 @@ export default function AvailabilityTable({
       days={days}
       employees={employees}
       employeeWidth={210}
-      dayMinWidth={96}
+      dayMinWidth={100}
       legend={legend}
       summaryColumns={summaryColumns}
       onEmployeeClick={onSelectEmployee}
-      renderCell={(emp, d) => (
-        <div className="flex flex-col gap-1 p-0.5">
-          {shifts.map((s) => {
-            if (!emp.registered) {
+      renderCell={(emp, d, index) => {
+        // 1. Trường hợp nhân viên chưa đăng ký: hiển thị ô xám nét đứt
+        if (!emp.registered) {
+          return (
+            <div
+              className="flex h-11 w-full items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-100/70 text-[12px] font-medium text-slate-400"
+              title={`${emp.name}: Chưa gửi đăng ký (${d.label || d.dayName || ""})`}
+            >
+              Chưa đăng ký
+            </div>
+          );
+        }
+
+        const dayIdx = d.dayIndex !== undefined ? d.dayIndex : index;
+        const shiftStatuses = shifts.map((s) => ({
+          shift: s,
+          status: getSlotStatus(emp, dayIdx, s.name),
+        }));
+
+        // 2. Trường hợp cả 3 ca bận: tô hồng nhạt cả ô và ghi "Bận cả ngày"
+        const isAllBusy = shiftStatuses.length > 0 && shiftStatuses.every((item) => item.status === "busy");
+        if (isAllBusy) {
+          return (
+            <div
+              className="flex h-11 w-full items-center justify-center rounded-lg border border-rose-200 bg-rose-50 p-1 text-center transition"
+              title={`${emp.name}: Bận cả ngày (${d.label || d.dayName || ""})`}
+            >
+              <span className="text-[12px] font-semibold text-rose-700">Bận cả ngày</span>
+            </div>
+          );
+        }
+
+        // 3. Trường hợp bình thường: 1 ô chứa 3 chip nhỏ S / C / T với màu pastel chuẩn
+        return (
+          <div className="flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200/80 bg-white p-1">
+            {shiftStatuses.map(({ shift: s, status }) => {
+              const isAvail = status === "available";
+              const shortLabel = s.name.charAt(0); // "S", "C", "T"
               return (
-                <div
+                <span
                   key={s.name}
-                  className="flex h-5 items-center justify-between rounded border border-dashed border-slate-200 bg-slate-100/70 px-1.5 text-[10.5px] font-medium text-slate-400"
-                  title={`${emp.name}: Chưa gửi đăng ký (${s.name})`}
+                  title={`${emp.name}: Ca ${s.name} - ${isAvail ? "Rảnh" : "Bận"} (${d.label || d.dayName || ""})`}
+                  className={`flex h-8 flex-1 min-w-[24px] items-center justify-center rounded border text-[12px] font-semibold transition ${
+                    isAvail
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border-rose-200 bg-rose-50 text-rose-700"
+                  }`}
                 >
-                  <span className="font-medium text-slate-500">{s.name}</span>
-                  <span>—</span>
-                </div>
+                  {shortLabel}
+                </span>
               );
-            }
-
-            const slotStatus = emp.slots?.[`${d.dayIndex}_${s.name}`];
-            const isAvail = slotStatus === "available";
-
-            return (
-              <div
-                key={s.name}
-                className={`flex h-5 items-center justify-between rounded border px-1.5 text-[10.5px] font-semibold ${
-                  isAvail
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    : "border-rose-200 bg-rose-50 text-rose-700"
-                }`}
-                title={`${emp.name} ${isAvail ? "Rảnh" : "Bận"} ca ${s.name} ${d.label || d.dayName}`}
-              >
-                <span className="font-medium text-slate-600">{s.name}</span>
-                <span>{isAvail ? "Rảnh" : "Bận"}</span>
-              </div>
-            );
-          })}
-        </div>
-      )}
+            })}
+          </div>
+        );
+      }}
     />
   );
 }

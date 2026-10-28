@@ -1,6 +1,5 @@
 import { NavLink, useLocation } from "react-router-dom";
 import Button from "./Button";
-import { inputClass } from "./FilterBar";
 import { getPageTitle } from "../constants/menuConfig";
 
 // Các phần dùng chung của trang quản lý (Chấm công, Giờ làm, Bảng lương, ...).
@@ -179,21 +178,27 @@ export function PeriodControl({ label, options, value, onChange, children }) {
 }
 
 export function DateRangeInputs({ from, to, onFrom, onTo }) {
-  const cls = "w-36 bg-transparent text-[14px] outline-none";
+  const cls = "w-36 bg-transparent text-[14px] outline-none cursor-pointer";
   return (
     <>
-      <input aria-label="Từ ngày" type="date" value={from} max={to || undefined} onChange={(e) => onFrom(e.target.value)} className={cls} />
+      <input aria-label="Từ ngày" type="date" value={from || ""} onChange={(e) => onFrom(e.target.value)} className={cls} />
       <span className="text-slate-400">–</span>
-      <input aria-label="Đến ngày" type="date" value={to} min={from || undefined} onChange={(e) => onTo(e.target.value)} className={cls} />
+      <input aria-label="Đến ngày" type="date" value={to || ""} onChange={(e) => onTo(e.target.value)} className={cls} />
     </>
   );
 }
 
-// ---------- ô tìm kiếm ----------
-export function SearchInput({ value, onChange, placeholder = "Tìm tên hoặc mã nhân viên...", size = "md" }) {
+export const inputClass =
+  "h-9 rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] text-slate-800 focus:border-[#3F62C4] focus:outline-none focus:ring-2 focus:ring-[#3F62C4]/15";
+
+export const selectClass =
+  "h-9 w-44 rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] text-slate-800 focus:border-[#3F62C4] focus:outline-none focus:ring-2 focus:ring-[#3F62C4]/15";
+
+// ---------- ô tìm kiếm (chuẩn rộng cố định ~w-72, cao h-9) ----------
+export function SearchInput({ value, onChange, placeholder = "Tìm tên hoặc mã nhân viên...", size = "md", className = "w-full sm:w-72" }) {
   const hCls = size === "sm" ? "h-8 text-[13px]" : size === "lg" ? "h-10 text-[14px]" : "h-9 text-[13.5px]";
   return (
-    <label className="relative block w-full sm:w-80">
+    <label className={`relative block ${className}`}>
       <span className="sr-only">Tìm nhân viên</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true">
         <circle cx="11" cy="11" r="7" />
@@ -233,13 +238,78 @@ export function ExportButton({ onClick, disabled, loading, size = "md" }) {
   );
 }
 
-// ---------- thanh công cụ chuẩn (Toolbar) ----------
-export function Toolbar({ left, right, children, className = "" }) {
+// ---------- thanh công cụ chuẩn duy nhất (Toolbar) ----------
+// Chuẩn layout:
+// - Trang CÓ tab: Trái = StatusTabs; Phải = SearchInput (~w-72) + filters (~w-44) + Xóa bộ lọc + actions.
+// - Trang KHÔNG có tab: Trái = SearchInput (~w-72) + filters (~w-44) + Xóa bộ lọc; Phải = actions.
+// - legend: dòng chú giải riêng ngay dưới hàng công cụ.
+export function Toolbar({
+  tabs,
+  search,
+  filters,
+  onClear,
+  clearText = "Xóa bộ lọc",
+  canClear = true,
+  actions,
+  legend,
+  left,
+  right,
+  children,
+  className = "",
+}) {
+  const hasTabs = Boolean(tabs);
+  const clearBtn = onClear && canClear ? (
+    <Button type="button" variant="ghost" size="md" onClick={onClear}>
+      {clearText}
+    </Button>
+  ) : null;
+
+  const autoLeft = hasTabs ? (
+    tabs
+  ) : (
+    <>
+      {search}
+      {filters}
+      {clearBtn}
+    </>
+  );
+
+  const autoRight = hasTabs ? (
+    <>
+      {search}
+      {filters}
+      {clearBtn}
+      {actions}
+    </>
+  ) : (
+    actions
+  );
+
+  const finalLeft = left !== undefined ? left : autoLeft;
+  const finalRight = right !== undefined ? right : autoRight;
+
   return (
-    <div className={`flex flex-wrap items-center justify-between gap-3 py-4 ${className}`}>
-      {left && <div className="flex flex-wrap items-center gap-2">{left}</div>}
+    <>
+      <div className={`flex flex-wrap items-center justify-between gap-3 py-4 ${className}`}>
+        {finalLeft && <div className="flex flex-wrap items-center gap-2">{finalLeft}</div>}
+        {children}
+        {finalRight && <div className="flex flex-wrap items-center gap-2">{finalRight}</div>}
+      </div>
+      {legend && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pb-3 text-xs text-slate-600">
+          {legend}
+        </div>
+      )}
+    </>
+  );
+}
+
+// ---------- dòng chú giải riêng (Legend) ----------
+export function Legend({ children, className = "" }) {
+  if (!children) return null;
+  return (
+    <div className={`flex flex-wrap items-center gap-x-5 gap-y-1.5 pb-3 text-xs text-slate-600 ${className}`}>
       {children}
-      {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}
     </div>
   );
 }
@@ -331,7 +401,7 @@ export function Pagination({
         <PageBtn onClick={() => handlePage(count)} disabled={page === count} aria-label="Trang cuối">»</PageBtn>
       </div>
       <div className="w-32">
-        <select aria-label="Số dòng mỗi trang" value={pageSize} onChange={(e) => handlePageSize(Number(e.target.value))} className={inputClass}>
+        <select aria-label="Số dòng mỗi trang" value={pageSize} onChange={(e) => handlePageSize(Number(e.target.value))} className={`${inputClass} w-full`}>
           {availableSizes.map((n) => (
             <option key={n} value={n}>
               {n} / trang
@@ -343,7 +413,6 @@ export function Pagination({
   );
 }
 
-export { inputClass } from "./FilterBar";
 export { StatusPill, StatusBadge, Avatar, initialsOf } from "./TableKit";
 export { default as StatusTabs } from "./StatusTabs";
 export { default as WeekGrid } from "./WeekGrid";

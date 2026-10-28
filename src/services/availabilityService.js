@@ -3,8 +3,10 @@
  * Chức năng: Đọc và quản lý lịch rảnh đã đăng ký của nhân viên theo tuần (US08, US09)
  * Nguồn dữ liệu duy nhất: db.js (SSOT)
  */
-import httpClient from "./httpClient";
-import { getWeeklyAvailability as dbGetWeeklyAvailability, dbSubscribe } from "../mocks/db.js";
+import httpClient from "./httpClient.js";
+import { getWeeklyAvailability as dbGetWeeklyAvailability, isEmployeeAvailable, dbSubscribe } from "../mocks/db.js";
+
+export { isEmployeeAvailable };
 
 // FR04 / US08 - Đăng ký rảnh/bận hằng tuần (Staff)
 export const getMyAvailability = (params) => httpClient.get("/availability", { params }).then((r) => r.data);

@@ -2,9 +2,9 @@ import { useMemo } from "react";
 import { AttendanceCellCard } from "./ScheduleCell";
 import WeekGrid from "./WeekGrid";
 
-// US22-22 - Bảng chấm công dạng lưới: mỗi hàng một nhân viên, mỗi cột một ngày.
+// US25 - Bảng chấm công dạng lưới: mỗi hàng một nhân viên, mỗi cột một ngày.
 // Tái sử dụng component lưới WeekGrid dùng chung theo UI_RULES.
-// Ô tô màu theo trạng thái, hiện giờ vào/ra; bấm vào ô để điều chỉnh (US23).
+// Ô tô màu theo trạng thái, hiện giờ vào/ra; bấm vào ô để điều chỉnh (US26).
 // Cột "Nhân viên" và hàng ngày dính khi cuộn. Tối đa 31 ngày.
 
 const MAX_DAYS = 31;
@@ -13,7 +13,7 @@ const COL_SHIFTS = 72;
 const COL_HOURS = 84;
 const COL_DAY_MIN = 64;
 
-// Màu ô theo trạng thái (US22)
+// Màu ô theo trạng thái (US25)
 const CELL = {
   "On-Time": "bg-emerald-100 text-emerald-800",
   Late: "bg-amber-100 text-amber-800",

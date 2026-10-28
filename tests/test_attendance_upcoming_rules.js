@@ -3,7 +3,7 @@
  * Tầng: Kiểm thử tự động (Unit Test)
  * Chức năng: Kiểm tra quy tắc đối soát chấm công ca chưa diễn ra (Upcoming), ca đang diễn ra (In-Progress)
  *            và đối soát số liệu thống nhất giữa Chấm công, Báo cáo, Dashboard, Giờ làm, Bảng lương.
- * Liên quan: US22 (Đối soát chấm công), US23 (Điều chỉnh chấm công), US24 (Tính lương), US25 (Dashboard), US26 (Báo cáo)
+ * Liên quan: US25 (Đối soát chấm công), US26 (Điều chỉnh chấm công), US27 (Tính lương), US28 (Dashboard), US26 (Báo cáo)
  */
 
 const store = new Map();

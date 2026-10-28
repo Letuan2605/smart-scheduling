@@ -1,7 +1,7 @@
 /**
  * Tầng: Thành phần giao diện (Component / Modal)
  * Chức năng: Hộp thoại xác nhận chạy xếp ca tự động (mô phỏng)
- * Liên quan: US10 (Xếp lịch tự động - sau này thay bằng Python OR-Tools)
+ * Liên quan: US11 (Xếp lịch tự động - sau này thay bằng Python OR-Tools)
  */
 import Modal from "../../../../components/Modal";
 import Button from "../../../../components/Button";

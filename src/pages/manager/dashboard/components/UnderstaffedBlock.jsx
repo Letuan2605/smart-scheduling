@@ -3,7 +3,7 @@ import Block from "./Block";
 import Table from "../../../../components/Table";
 import { StatusPill, RowActions } from "../../../../components/TableKit";
 import { roleLabel } from "../../../../components/PageKit";
-import { STATUS_HEX } from "../../attendance/attendanceData";
+import { STATUS_HEX } from "../../attendance/attendanceHelpers";
 
 export default function UnderstaffedBlock({ understaffed = [] }) {
   const navigate = useNavigate();

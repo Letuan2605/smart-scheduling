@@ -1,10 +1,10 @@
 import * as XLSX from "xlsx";
 import { roleLabel } from "../../../components/PageKit";
 import { pad, fmtDate } from "../../../utils/format";
-import { STATUS_VI } from "../attendance/attendanceData";
+import { STATUS_VI } from "../attendance/attendanceHelpers";
 
 /**
- * Xuất file Excel Báo cáo Tổng quan Dashboard (US26)
+ * Xuất file Excel Báo cáo Tổng quan Dashboard (US29)
  */
 export function exportDashboardExcel({ data, shiftName, roleTag, user }) {
   if (!data || data.empty) return;

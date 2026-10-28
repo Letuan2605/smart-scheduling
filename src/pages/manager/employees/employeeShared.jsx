@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import { STATUSES } from "./employeeData";
 
 // Các thành phần dùng chung cho form nhân viên (thêm / sửa / cấp tài khoản)
 
@@ -81,6 +82,11 @@ export function EmployeeFields({ form, onChange }) {
           step="1000"
           className={fieldClass}
         />
+      </Field>
+      <Field label="Trạng thái">
+        <select name="status" value={form.status || "Đang làm việc"} onChange={onChange} className={fieldClass}>
+          {STATUSES.map((s) => <option key={s}>{s}</option>)}
+        </select>
       </Field>
     </div>
   );

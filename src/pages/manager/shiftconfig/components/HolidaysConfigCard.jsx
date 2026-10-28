@@ -53,7 +53,7 @@ export default function HolidaysConfigCard({ holidays = [], onChangeHolidays }) 
         <div>
           <h3 className="text-[15px] font-semibold text-slate-900">Danh mục ngày lễ & Hệ số lương lễ</h3>
           <p className="text-[13px] text-slate-500">
-            Các ca làm việc trong những ngày này sẽ được áp dụng hệ số lương ngày lễ tương ứng khi tính lương (US24).
+            Các ca làm việc trong những ngày này sẽ được áp dụng hệ số lương ngày lễ tương ứng khi tính lương (US27).
           </p>
         </div>
       </div>
@@ -77,8 +77,8 @@ export default function HolidaysConfigCard({ holidays = [], onChangeHolidays }) 
                 </td>
               </tr>
             ) : (
-              holidays.map((h) => (
-                <tr key={h.id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/50">
+              holidays.map((h, idx) => (
+                <tr key={h.id || h.date || idx} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/50">
                   <td className="px-3.5 py-3 font-medium text-slate-900">{h.name}</td>
                   <td className="px-3.5 py-3 tabular-nums text-slate-700">{h.date}</td>
                   <td className="px-3.5 py-3">

@@ -159,10 +159,10 @@ export function fromPayload(data) {
         id: s.id ?? (i + 1),
         code: s.code || `shift_${s.id ?? (i + 1)}`,
         name: s.name,
-        startTime: s.startTime,
-        endTime: s.endTime,
+        startTime: s.startTime || s.start || "06:00",
+        endTime: s.endTime || s.end || "12:00",
         multiplier: s.multiplier !== undefined ? Number(s.multiplier) : 1.0,
-        status: s.status || "active",
+        status: s.status || (s.active !== false ? "active" : "inactive"),
       }))
     : initialShifts;
 

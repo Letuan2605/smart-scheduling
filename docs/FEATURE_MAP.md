@@ -1,0 +1,44 @@
+# BẢN ĐỒ CHỨC NĂNG HỆ THỐNG SMART SCHEDULING (FEATURE MAP)
+
+Tài liệu này đối chiếu toàn bộ các chức năng hiện có của hệ thống: ánh xạ giữa mã User Story (tài liệu chuẩn v2.2), màn hình giao diện (Page), dịch vụ dữ liệu (Service), các file bổ trợ (Modal/Helper) và bài kiểm thử tự động (Unit Test).
+
+---
+
+## 1. Quy tắc cấu trúc tinh gọn (Architecture Convention)
+- **Cấu trúc mỗi chức năng**: Tối đa ~4 file chính:
+  1. `[Tên]Page.jsx`: Màn hình giao diện chính ($\le 300$ dòng), quản lý state, effect, gọi thẳng service.
+  2. `[tên]Service.js`: Tầng xử lý nghiệp vụ, giao tiếp với kho dữ liệu SSOT (`src/mocks/db.js`).
+  3. `[Tên]Modals.jsx` (nếu có): Hộp thoại chi tiết, thêm mới, sửa, lịch sử.
+  4. `[tên]Helpers.jsx` hoặc `.js` (nếu có): Cấu hình cột bảng, tiện ích chuyển đổi, hằng số danh mục.
+- **Single Source of Truth (SSOT)**: Kho dữ liệu duy nhất tại `src/mocks/db.js` và hạt giống `src/mocks/initialData.js`.
+- **Không re-export lòng vòng**: Các hàm dùng chung (như `isEmployeeAvailable`) được định nghĩa chuẩn tại Service gốc và import trực tiếp.
+
+---
+
+## 2. Bảng đối chiếu chức năng (Feature Matrix)
+
+| Mã US | Tên chức năng | File Page | File Service | File Helper / Modal | File Test liên quan | Mô tả vai trò từng file |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **US01** | Đăng nhập & Phân quyền | `src/pages/auth/LoginPage.jsx` | `src/services/authService.js` | `src/context/AuthContext.jsx` | `test_seed_version.js` | - `LoginPage`: Form đăng nhập tài khoản Manager/Staff.<br>- `authService`: Kiểm tra tài khoản, token đăng nhập.<br>- `AuthContext`: Lưu phiên đăng nhập toàn ứng dụng. |
+| **US02, US03** | Quản lý nhân viên | `src/pages/manager/employees/EmployeeListPage.jsx` | `src/services/employeeService.js` | `src/pages/manager/employees/employeeShared.jsx`, `EmployeeModal.jsx` | `test_resigned_employees_filter.js` | - `EmployeeListPage`: Bảng danh sách nhân sự, tìm kiếm, lọc theo vai trò & hợp đồng.<br>- `employeeService`: CRUD hồ sơ nhân viên, lương giờ.<br>- `test_resigned_employees_filter`: Kiểm thử loại bỏ NV 'Nghỉ việc'. |
+| **US04 - US07** | Ca & ràng buộc | `src/pages/manager/shiftconfig/ShiftConfigPage.jsx` | `src/services/shiftConfigService.js` | `src/pages/manager/shiftconfig/shiftConfigShared.js` | `test_initial_data_rules.js` | - `ShiftConfigPage`: Cấu hình danh mục ca (Sáng, Chiều, Tối), hệ số lương và ràng buộc làm việc.<br>- `shiftConfigService`: Lưu và đọc cấu hình ca vào `db.shiftConfig`. |
+| **US08, US09** | Khả năng làm việc | `src/pages/manager/availability/AvailabilityPage.jsx` | `src/services/availabilityService.js` | `src/pages/manager/availability/availabilityHelpers.js`, `components/AvailabilityTable.jsx`, `components/EmployeeDetailModal.jsx` | `test_us09_availability.js`, `test_auto_schedule_availability.js` | - `AvailabilityPage`: Bảng tổng hợp lịch rảnh nhân viên theo tuần ($\le 300$ dòng).<br>- `availabilityService`: Hàm SSOT `getWeeklyStaffAvailability`, `isEmployeeAvailable`, `saveStaffAvailability`.<br>- `availabilityHelpers`: Hằng số danh mục và hàm đọc trạng thái ca.<br>- `AvailabilityTable`: Bảng ma trận theo ngày dùng chung `WeekGrid`.<br>- `test_us09_availability`: Kiểm thử đọc trạng thái, lọc nhân viên nghỉ việc, khớp tổng Rảnh/Bận. |
+| **US10, US11** | Xếp lịch tự động | `src/pages/manager/schedule/SchedulePage.jsx` | `src/services/scheduleService.js` | `src/pages/manager/schedule/scheduleSolver.js`, `ScheduleMatrixCard.jsx`, `ShiftDemandCard.jsx`, `ScheduleModals.jsx` | `test_auto_schedule_availability.js` | - `SchedulePage`: Giao diện xếp lịch tuần, cấu hình định biên, nút tạo tự động.<br>- `scheduleSolver`: Thuật toán OR-Tools mô phỏng, tôn trọng lịch rảnh và định biên vai trò.<br>- `scheduleService`: Lưu bản nháp và công bố lịch tuần.<br>- `test_auto_schedule_availability`: Kiểm thử tôn trọng lịch rảnh, không xếp người bận/chưa đăng ký. |
+| **US12** | Lịch làm việc đã tạo | `src/pages/manager/schedule/CreatedSchedulePage.jsx` | `src/services/scheduleService.js` | `src/pages/manager/schedule/scheduleShared.js` | `test_cross_consistency.js` | - `CreatedSchedulePage`: Xem toàn màn hình lịch làm việc hoàn chỉnh sau khi xếp.<br>- `scheduleService`: Lấy bản đồ phân công lịch chính thức. |
+| **US15 - US17** | Đổi ca làm việc | `src/pages/manager/shiftExchange/ShiftExchangePage.jsx` | `src/services/shiftExchangeService.js` | `src/pages/manager/shiftExchange/components/ExchangeDetailModal.jsx` | `test_k5_shift_exchange.js`, `test_phase1b.js`, `test_giai_doan_2b.js` | - `ShiftExchangePage`: Xem xét, đối soát ràng buộc và phê duyệt đơn đổi ca của nhân viên.<br>- `shiftExchangeService`: Phê duyệt/từ chối, đồng bộ hoán đổi sang `db.schedules` và `db.attendance`.<br>- Các test: Kiểm thử 3 loại đơn A/B/C, chặn kỳ lương đã khóa, chặn ca đã check-in. |
+| **US18, US19** | Ca trực mở (Open Shifts) | `src/pages/manager/openshifts/OpenShiftPage.jsx` | `src/services/openShiftService.js` | `src/pages/manager/openshifts/components/CreateOpenShiftModal.jsx` | `test_k6_open_shift_bonus.js`, `test_resigned_employees_filter.js` | - `OpenShiftPage`: Quản lý danh sách ca thiếu người, đăng ca mở, gán tiền thưởng và duyệt nhận ca.<br>- `openShiftService`: Tạo ca mở, xử lý claim, đồng bộ vào lịch phân công.<br>- `test_k6_open_shift_bonus`: Kiểm thử định biên, tiền thưởng và duyệt nhận ca. |
+| **US20, US21** | Đơn xin nghỉ phép | `src/pages/manager/leave/LeavePage.jsx` | `src/services/leaveService.js` | `src/pages/manager/leave/leaveShared.js` | `test_k7_leave_attendance.js`, `test_giai_doan_2b.js` | - `LeavePage`: Duyệt/từ chối đơn xin nghỉ phép, gán người trực thay hoặc tạo Open Shift.<br>- `leaveService`: Cập nhật đơn nghỉ, đồng bộ ca vắng sang chấm công.<br>- `test_k7_leave_attendance`: Kiểm thử đồng bộ đơn nghỉ vào ca làm việc và chấm công. |
+| **US25, US26** | Đối soát & Điều chỉnh Chấm công | `src/pages/manager/attendance/AttendancePage.jsx` | `src/services/attendanceService.js` | `src/pages/manager/attendance/AttendanceModals.jsx`, `attendanceHelpers.jsx`, `exportAttendanceExcel.js` | `test_attendance_upcoming_rules.js`, `test_cross_consistency.js` | - `AttendancePage`: Đối soát giờ vào - ra thực tế, dải thống kê, chế độ xem Danh sách/Bảng chấm công ($\le 300$ dòng).<br>- `attendanceService`: Quản lý dữ liệu chấm công SSOT, điều chỉnh giờ và ghi nhận lịch sử.<br>- `AttendanceModals`: Gộp toàn bộ hộp thoại chi tiết, điều chỉnh (US26), lịch sử, DayBar.<br>- `attendanceHelpers`: Tiện ích ngày giờ, cấu hình cột bảng `InOut`, bộ lọc trạng thái.<br>- `exportAttendanceExcel`: Xuất file Excel báo cáo chấm công.<br>- `test_attendance_upcoming_rules`: Kiểm thử quy tắc Upcoming/In-Progress và mẫu số tỷ lệ ca kết thúc. |
+| **US13, US14** | Tổng hợp giờ làm | `src/pages/manager/workHours/WorkHoursPage.jsx` | `src/services/workHoursService.js` | `src/pages/manager/workHours/exportWorkHoursExcel.js` | `test_cross_consistency.js` | - `WorkHoursPage`: Thống kê tổng giờ làm thực tế, giờ kế hoạch, giờ tăng ca theo kỳ.<br>- `workHoursService`: Tính động giờ làm từ `db.attendance` SSOT.<br>- `test_cross_consistency`: Kiểm thử khớp số liệu 100% với Chấm công và Báo cáo. |
+| **US27** | Bảng lương | `src/pages/manager/payroll/PayrollPage.jsx` | `src/services/payrollService.js` | `src/pages/manager/payroll/payrollShared.js` | `test_payroll_lock_snapshot.js`, `test_cross_consistency.js`, `test_attendance_upcoming_rules.js` | - `PayrollPage`: Tính lương theo giờ làm thực tế của ca đã kết thúc, chốt sổ kỳ lương (nút Chốt/Mở chốt, badge Đã chốt, xác nhận Modal).<br>- `payrollService`: Tính lương động, quản lý khóa kỳ lương `db.payrollLocks` và lưu snapshot bất biến `db.payrollSnapshots`. |
+| **US28** | Tổng quan Dashboard | `src/pages/manager/DashboardPage.jsx` | `src/services/dashboardService.js` | `src/pages/manager/dashboard/components/*`, `exportDashboardExcel.js` | `test_attendance_upcoming_rules.js`, `test_cross_consistency.js` | - `DashboardPage`: Thống kê tổng thể hoạt động ca, chi phí lương dự kiến, cảnh báo thiếu người.<br>- `dashboardService`: Tổng hợp động từ SSOT `db.js`. |
+| **US29** | Báo cáo & Xuất dữ liệu | `src/pages/manager/ReportPage.jsx` | `src/services/reportService.js` | `src/mocks/reportMock.js` | `test_cross_consistency.js` | - `ReportPage`: Báo cáo chuyên sâu theo tuần/tháng, đối chiếu giờ làm và chi phí.<br>- `reportService`: Trích xuất số liệu báo cáo từ SSOT. |
+| **US23** | Trợ lý ảo AI | `src/pages/manager/assistant/AssistantPage.jsx` | `src/services/assistantService.js` | `src/pages/manager/assistant/assistantShared.js` | — | - `AssistantPage`: Trợ lý AI hỏi đáp dữ liệu lịch làm việc, quy chế cửa hàng. |
+
+---
+
+## 3. Quy chuẩn Đặt tên và Vị trí File
+- Mọi trang của Manager nằm trong: `src/pages/manager/[feature]/`
+- Mọi service nghiệp vụ nằm trong: `src/services/[feature]Service.js`
+- Mọi bài kiểm thử tự động chạy qua Node CLI: `tests/test_*.js`
+- Kho dữ liệu dùng chung (SSOT): `src/mocks/db.js` và `src/mocks/initialData.js`

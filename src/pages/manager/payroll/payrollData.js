@@ -1,10 +1,9 @@
 import { pad } from "../../../utils/format";
 
 export const PERIOD_OPTIONS = [
-  { value: "today", label: "Hôm nay" },
-  { value: "week", label: "Tuần này" },
   { value: "month", label: "Theo tháng" },
-  { value: "range", label: "Tùy chọn" },
+  { value: "week", label: "Theo tuần" },
+  { value: "range", label: "Khoảng ngày" },
 ];
 
 export const CONTRACTS = ["Full-time", "Part-time"];

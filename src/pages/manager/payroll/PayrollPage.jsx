@@ -1,11 +1,18 @@
-import { useState, useEffect } from "react";
+// =============================================================================
+// File: src/pages/manager/payroll/PayrollPage.jsx
+// Tầng: Giao diện (Page) - Quản lý bảng lương và chốt sổ kỳ lương
+// Liên quan: US27 (Bảng lương & Chốt kỳ lương)
+// =============================================================================
+
+import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import Loading from "../../../components/Loading";
 import ErrorMessage from "../../../components/ErrorMessage";
 import Button from "../../../components/Button";
-import { inputClass } from "../../../components/FilterBar";
 import Table from "../../../components/Table";
+import Modal from "../../../components/Modal";
+import { StatusBadge } from "../../../components/TableKit";
 import {
   PageCard,
   StatStrip,
@@ -13,9 +20,11 @@ import {
   DateRangeInputs,
   SearchInput,
   ExportButton,
+  Toolbar,
   Alert,
   Pagination,
   contractLabel,
+  inputClass,
 } from "../../../components/PageKit";
 import PayrollDetailModal from "./PayrollDetailModal";
 import { formatMoney, fmtHours } from "../../../utils/format";
@@ -24,6 +33,7 @@ import { getPayrollColumns, getPayrollFooter } from "./payrollColumns";
 import { exportPayrollExcel } from "./exportPayrollExcel";
 import { usePayrollData } from "./hooks/usePayrollData";
 import { usePagination } from "../../../hooks/usePagination";
+import { lockPayrollPeriod, unlockPayrollPeriod } from "../../../services/payrollService";
 
 function Icon({ d }) {
   return (
@@ -34,8 +44,8 @@ function Icon({ d }) {
 }
 
 /**
- * US24 - Bảng lương (Manager)
- * Khôi phục đầy đủ 5 thẻ thống kê, bộ lọc, bảng, nút Xuất Excel như cũ
+ * US27 - Bảng lương (Manager)
+ * Khôi phục đầy đủ 5 thẻ thống kê, bộ lọc, bảng, nút Chốt kỳ lương, Xuất Excel
  */
 export default function PayrollPage() {
   const { user } = useAuth();
@@ -44,6 +54,9 @@ export default function PayrollPage() {
     setPeriod,
     month,
     setMonth,
+    weekMonday,
+    prevWeek,
+    nextWeek,
     fromDate,
     setFromDate,
     toDate,
@@ -72,6 +85,8 @@ export default function PayrollPage() {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   const [detailId, setDetailId] = useState(null);
+  const [confirmModal, setConfirmModal] = useState(null); // "lock" | "unlock" | null
+  const [lockLoading, setLockLoading] = useState(false);
 
   const {
     page,
@@ -86,7 +101,7 @@ export default function PayrollPage() {
   // Về trang 1 khi thay đổi bộ lọc
   useEffect(() => {
     resetPage();
-  }, [period, month, fromDate, toDate, contract, search]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [period, month, weekMonday, fromDate, toDate, contract, search]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -129,6 +144,41 @@ export default function PayrollPage() {
     }
   };
 
+  const handleToggleLock = async () => {
+    if (!data?.periodKey) return;
+    setLockLoading(true);
+    try {
+      if (confirmModal === "lock") {
+        await lockPayrollPeriod(data.periodKey);
+        setNotice(`Đã chốt sổ kỳ lương ${data.periodLabel} thành công.`);
+      } else {
+        await unlockPayrollPeriod(data.periodKey);
+        setNotice(`Đã mở chốt kỳ lương ${data.periodLabel}. Bảng lương sẽ được tính lại.`);
+      }
+      setConfirmModal(null);
+    } catch (err) {
+      setExportError(err.message || "Thao tác chốt kỳ lương không thành công.");
+      setConfirmModal(null);
+    } finally {
+      setLockLoading(false);
+    }
+  };
+
+  const lockDisabledReason = useMemo(() => {
+    if (loading || lockLoading) return "Đang xử lý dữ liệu...";
+    if (rangeError) return rangeError;
+    if (!calculated || rows.length === 0) return "Chưa có dữ liệu bảng lương để chốt sổ.";
+    if (data?.isEnded === false) return "Kỳ lương chưa kết thúc (ngày hiện tại chưa qua ngày cuối kỳ), không thể chốt sổ.";
+    if (data?.overlapError) return data.overlapError;
+    return "";
+  }, [loading, lockLoading, rangeError, calculated, rows.length, data]);
+
+  const calcDisabledReason = useMemo(() => {
+    if (loading) return "Đang tải dữ liệu...";
+    if (rangeError) return rangeError;
+    return "";
+  }, [loading, rangeError]);
+
   const columns = getPayrollColumns({ onOpenDetail: setDetailId });
   const footer = getPayrollFooter(totals);
 
@@ -139,11 +189,29 @@ export default function PayrollPage() {
       actions={
         <PeriodControl label="Kiểu chọn kỳ lương" options={PERIOD_OPTIONS} value={period} onChange={setPeriod}>
           {period === "month" ? (
-            <input aria-label="Tháng/năm" type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-36 bg-transparent text-[14px] outline-none" />
+            <input aria-label="Tháng/năm" type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-36 bg-transparent text-[14px] outline-none cursor-pointer" />
           ) : period === "range" ? (
             <DateRangeInputs from={fromDate} to={toDate} onFrom={setFromDate} onTo={setToDate} />
           ) : (
-            <span className="whitespace-nowrap tabular-nums">{data?.periodLabel ?? "—"}</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Tuần trước"
+                onClick={prevWeek}
+                className="flex h-6 w-6 items-center justify-center rounded hover:bg-slate-100 text-slate-600 hover:text-slate-900 font-bold"
+              >
+                ‹
+              </button>
+              <span className="whitespace-nowrap tabular-nums text-[13.5px] font-medium">{data?.periodLabel ?? query.label ?? "—"}</span>
+              <button
+                type="button"
+                aria-label="Tuần sau"
+                onClick={nextWeek}
+                className="flex h-6 w-6 items-center justify-center rounded hover:bg-slate-100 text-slate-600 hover:text-slate-900 font-bold"
+              >
+                ›
+              </button>
+            </div>
           )}
         </PeriodControl>
       }
@@ -151,36 +219,64 @@ export default function PayrollPage() {
     >
       {notice && <Alert tone="success" className="mt-4">{notice}</Alert>}
 
-      {/* THANH CÔNG CỤ */}
-      <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-        <SearchInput value={search} onChange={setSearch} />
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="w-48">
-            <select aria-label="Loại hợp đồng" value={contract} onChange={(e) => setContract(e.target.value)} className={inputClass}>
-              <option value="all">Tất cả hợp đồng</option>
-              {CONTRACTS.map((c) => (
-                <option key={c} value={c}>
-                  {contractLabel(c)}
-                </option>
-              ))}
-            </select>
+      {/* THANH CÔNG CỤ (Toolbar chuẩn) */}
+      <Toolbar
+        search={<SearchInput value={search} onChange={setSearch} />}
+        filters={
+          <select aria-label="Loại hợp đồng" value={contract} onChange={(e) => setContract(e.target.value)} className={`${inputClass} w-44`}>
+            <option value="all">Tất cả hợp đồng</option>
+            {CONTRACTS.map((c) => (
+              <option key={c} value={c}>{contractLabel(c)}</option>
+            ))}
+          </select>
+        }
+        onClear={resetFilters}
+        canClear={canClear}
+        actions={
+          <div className="flex flex-col items-end gap-1">
+            <div className="flex items-center gap-2">
+              <ExportButton onClick={handleExport} disabled={!calculated || rows.length === 0 || exporting || !!rangeError} loading={exporting} />
+              <span title={calcDisabledReason || undefined} className="inline-block">
+                <Button type="button" size="md" onClick={handleRun} disabled={Boolean(calcDisabledReason) || loading} loading={loading}>
+                  Tính lương
+                </Button>
+              </span>
+              {data?.isLocked ? (
+                <Button type="button" variant="outline" size="md" onClick={() => setConfirmModal("unlock")} disabled={loading || lockLoading}>
+                  Mở chốt
+                </Button>
+              ) : (
+                <span title={lockDisabledReason || undefined} className="inline-block">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    onClick={() => {
+                      if (data?.isEnded === false) {
+                        setExportError("Kỳ lương chưa kết thúc (ngày hiện tại chưa qua ngày cuối kỳ), không thể chốt sổ.");
+                        return;
+                      }
+                      if (data?.overlapError) {
+                        setExportError(data.overlapError);
+                        return;
+                      }
+                      setConfirmModal("lock");
+                    }}
+                    disabled={Boolean(lockDisabledReason) || loading || lockLoading}
+                  >
+                    Chốt kỳ lương
+                  </Button>
+                </span>
+              )}
+            </div>
+            {lockDisabledReason && !data?.isLocked && calculated && (
+              <p className="text-[12px] font-medium text-amber-700">
+                * {lockDisabledReason}
+              </p>
+            )}
           </div>
-          <Button type="button" variant="ghost" size="md" onClick={resetFilters} disabled={!canClear}>
-            Xóa bộ lọc
-          </Button>
-          <ExportButton onClick={handleExport} disabled={!calculated || rows.length === 0 || exporting || !!rangeError} loading={exporting} />
-          <Button
-            type="button"
-            size="md"
-            onClick={handleRun}
-            disabled={!!rangeError || loading}
-            loading={loading}
-          >
-            Tính lương
-          </Button>
-        </div>
-      </div>
+        }
+      />
 
       {(rangeError || exportError) && <Alert tone="error">{rangeError || exportError}</Alert>}
 
@@ -200,11 +296,12 @@ export default function PayrollPage() {
 
       {/* BẢNG */}
       <div>
-        <p className="mb-2 text-[13px] text-slate-500">
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-[13px] text-slate-500">
           <span className="font-medium text-slate-800">{calculated ? data.periodLabel : query.label ?? "—"}</span>
-          {partial && <span className="ml-2 font-medium text-amber-700">• Kỳ chưa kết thúc, số liệu tạm tính</span>}
-          <span className="ml-2 hidden lg:inline">• Bấm vào dòng để xem lương từng ca • Dữ liệu lương chỉ dùng nội bộ</span>
-        </p>
+          {data?.isLocked && <StatusBadge tone="danger">Đã chốt</StatusBadge>}
+          {partial && !data?.isLocked && <span className="font-medium text-amber-700">• Kỳ chưa kết thúc, số liệu tạm tính</span>}
+          <span className="hidden lg:inline">• Bấm vào dòng để xem lương từng ca • Dữ liệu lương chỉ dùng nội bộ</span>
+        </div>
 
         {error && <ErrorMessage message={error} />}
         {loading && !error && <Loading text="Đang tính lương..." />}
@@ -232,6 +329,23 @@ export default function PayrollPage() {
       </div>
 
       <PayrollDetailModal open={!!detailId} employeeId={detailId} query={query} periodLabel={data?.periodLabel} onClose={() => setDetailId(null)} />
+
+      {/* Hộp thoại xác nhận chốt / mở chốt kỳ lương */}
+      <Modal open={Boolean(confirmModal)} title={confirmModal === "lock" ? "Xác nhận chốt kỳ lương" : "Xác nhận mở chốt kỳ lương"} onClose={() => !lockLoading && setConfirmModal(null)} maxWidth="max-w-md">
+        <div className="space-y-4 text-[14px] text-slate-600">
+          <p>
+            {confirmModal === "lock"
+              ? `Bạn có chắc chắn muốn chốt kỳ lương "${data?.periodLabel}"? Sau khi chốt, dữ liệu sẽ được lưu cố định làm snapshot và các thao tác sửa chấm công, đổi ca, duyệt nghỉ trong kỳ sẽ bị khóa.`
+              : `Bạn có chắc chắn muốn mở chốt kỳ lương "${data?.periodLabel}"? Snapshot sẽ bị giải phóng và số liệu bảng lương sẽ được tính toán lại theo mức lương và chấm công mới nhất.`}
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" size="md" onClick={() => setConfirmModal(null)} disabled={lockLoading}>Hủy</Button>
+            <Button variant={confirmModal === "lock" ? "primary" : "outline"} size="md" onClick={handleToggleLock} loading={lockLoading}>
+              {confirmModal === "lock" ? "Chốt kỳ lương" : "Mở chốt"}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </PageCard>
   );
 }

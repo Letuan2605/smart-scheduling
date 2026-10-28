@@ -1,6 +1,6 @@
 /**
  * Tầng: Trang quản lý (Manager / Assistant)
- * Chức năng: Trợ lý AI hội thoại (US28)
+ * Chức năng: Trợ lý AI hội thoại (US31)
  * Quy tắc: Dùng chung PageCard (tiêu đề h1 + nút hành động ở hàng 1, mô tả ở hàng 2)
  */
 

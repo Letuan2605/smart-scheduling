@@ -58,6 +58,11 @@ export const createExchangeRequest = ({
     throw new Error("Không tìm thấy thông tin nhân viên!");
   }
 
+  // Chặn nhân viên đã nghỉ việc tham gia đổi ca
+  if (requester.status === "Nghỉ việc" || target.status === "Nghỉ việc") {
+    throw new Error("Nhân viên đã nghỉ việc, không thể tham gia yêu cầu đổi ca.");
+  }
+
   // Kiểm tra ràng buộc kỹ năng (Role_Tag) theo US 2.13 (so sánh roleTag, không so role)
   if (requester.roleTag !== target.roleTag) {
     throw new Error(

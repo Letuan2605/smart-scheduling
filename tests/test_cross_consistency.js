@@ -2,7 +2,7 @@
 // =============================================================================
 // File: tests/test_cross_consistency.js
 // Tầng: Kiểm thử tự động (Unit Test) - Khớp số liệu 100% giữa 5 màn hình
-// US: US11, US14, US24, US25, US26 (Requirement E & I)
+// US: US12, US14, US25, US27, US28 (Requirement E & I)
 // =============================================================================
 
 const store = new Map();

@@ -1,14 +1,13 @@
 /**
  * Tầng: Trang quản lý (Manager / Open Shifts)
- * Chức năng: Quản lý ca trực mở để nhân viên tự do đăng ký nhận ca (US17, US18, US19)
+ * Chức năng: Quản lý ca trực mở để nhân viên tự do đăng ký nhận ca (US18, US19)
  * Quy tắc: Dùng chung PageCard (tiêu đề h1 + nút hành động ở hàng 1, mô tả ở hàng 2)
  */
 
 import { Plus } from "lucide-react";
 import Button from "../../../components/Button";
-import { PageCard, Pagination, SearchInput, StatusTabs, Toolbar } from "../../../components/PageKit";
+import { PageCard, Pagination, SearchInput, StatusTabs, Toolbar, inputClass } from "../../../components/PageKit";
 import { RowActions, StatusPill } from "../../../components/TableKit";
-import { inputClass } from "../../../components/FilterBar";
 import { formatMoney } from "../../../utils/format";
 import { ROLES, dayLabel, statusOf, weekdayOf, fmtDate } from "../../../services/openShiftService";
 import { CancelOpenShiftModal, OpenShiftFormModal } from "./OpenShiftModals";
@@ -64,7 +63,7 @@ export default function OpenShiftPage() {
         </>
       }
       actions={
-        <Button type="button" size="lg" icon={<Plus size={16} />} onClick={() => setForm({ shift: null })}>
+        <Button type="button" size="md" icon={<Plus size={16} />} onClick={() => setForm({ shift: null })}>
           Mở ca trực
         </Button>
       }
@@ -78,7 +77,7 @@ export default function OpenShiftPage() {
 
         {/* TAB TRẠNG THÁI + BỘ LỌC (Toolbar chuẩn) */}
         <Toolbar
-          left={
+          tabs={
             <StatusTabs
               tabs={TABS}
               value={filters.status}
@@ -86,29 +85,25 @@ export default function OpenShiftPage() {
               counts={Object.fromEntries(TABS.map(([id]) => [id, countOf(id)]))}
             />
           }
-          right={
-            <>
-              <SearchInput
-                value={filters.q}
-                onChange={(val) => setFilters({ ...filters, q: val })}
-                placeholder="Tìm ca, ngày hoặc tên nhân viên..."
-                size="md"
-              />
-              <div className="w-44">
-                <select aria-label="Role_Tag" value={filters.role} onChange={(e) => setFilters({ ...filters, role: e.target.value })} className={inputClass}>
-                  <option value="all">Tất cả Role_Tag</option>
-                  {ROLES.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <Button type="button" variant="ghost" size="md" onClick={resetFilters} disabled={!canClear}>
-                Xóa bộ lọc
-              </Button>
-            </>
+          search={
+            <SearchInput
+              value={filters.q}
+              onChange={(val) => setFilters({ ...filters, q: val })}
+              placeholder="Tìm ca, ngày hoặc tên nhân viên..."
+            />
           }
+          filters={
+            <select aria-label="Role_Tag" value={filters.role} onChange={(e) => setFilters({ ...filters, role: e.target.value })} className={`${inputClass} w-44`}>
+              <option value="all">Tất cả Role_Tag</option>
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          }
+          onClear={resetFilters}
+          canClear={canClear}
         />
 
         {/* BẢNG */}

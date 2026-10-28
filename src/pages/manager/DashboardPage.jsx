@@ -2,9 +2,7 @@ import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import Loading from "../../components/Loading";
 import ErrorMessage from "../../components/ErrorMessage";
-import Button from "../../components/Button";
 import AssistantPanel from "./assistant/AssistantPanel";
-import { inputClass } from "../../components/FilterBar";
 import {
   PageCard,
   StatStrip,
@@ -14,6 +12,7 @@ import {
   Toolbar,
   Alert,
   roleLabel,
+  inputClass,
 } from "../../components/PageKit";
 import { PERIODS, SHIFT_OPTIONS } from "./dashboard/dashboardData";
 import { exportDashboardExcel } from "./dashboard/exportDashboardExcel";
@@ -27,7 +26,7 @@ import ScheduleWeekBlock from "./dashboard/components/ScheduleWeekBlock";
 import UnderstaffedBlock from "./dashboard/components/UnderstaffedBlock";
 
 /**
- * US25 - Dashboard quản lý (+ US26: Xuất Excel)
+ * US28 - Dashboard quản lý (+ US29: Xuất Excel/Báo cáo)
  */
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -88,34 +87,30 @@ export default function DashboardPage() {
     >
       {/* THANH CÔNG CỤ (Toolbar chuẩn) */}
       <Toolbar
-        right={
+        filters={
           <>
-            <div className="w-44">
-              <select aria-label="Ca" value={shiftName} onChange={(e) => setShiftName(e.target.value)} className={inputClass}>
-                <option value="all">Tất cả ca</option>
-                {SHIFT_OPTIONS.map((sn) => (
-                  <option key={sn} value={sn}>
-                    {sn}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="w-48">
-              <select aria-label="Vai trò" value={roleTag} onChange={(e) => setRoleTag(e.target.value)} className={inputClass}>
-                <option value="all">Tất cả vai trò</option>
-                {roleTags.map((t) => (
-                  <option key={t} value={t}>
-                    {roleLabel(t)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <Button type="button" variant="ghost" size="md" onClick={resetFilters} disabled={!canClear}>
-              Xóa bộ lọc
-            </Button>
-            <ExportButton onClick={handleExportExcel} disabled={exportDisabled} loading={exporting} />
+            <select aria-label="Ca" value={shiftName} onChange={(e) => setShiftName(e.target.value)} className={`${inputClass} w-44`}>
+              <option value="all">Tất cả ca</option>
+              {SHIFT_OPTIONS.map((sn) => (
+                <option key={sn} value={sn}>
+                  {sn}
+                </option>
+              ))}
+            </select>
+
+            <select aria-label="Vai trò" value={roleTag} onChange={(e) => setRoleTag(e.target.value)} className={`${inputClass} w-44`}>
+              <option value="all">Tất cả vai trò</option>
+              {roleTags.map((t) => (
+                <option key={t} value={t}>
+                  {roleLabel(t)}
+                </option>
+              ))}
+            </select>
           </>
         }
+        onClear={resetFilters}
+        canClear={canClear}
+        actions={<ExportButton onClick={handleExportExcel} disabled={exportDisabled} loading={exporting} />}
       />
 
       {(rangeError || exportError) && <Alert tone="error">{rangeError || exportError}</Alert>}

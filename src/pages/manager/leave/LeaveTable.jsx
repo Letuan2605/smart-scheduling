@@ -83,7 +83,7 @@ export default function LeaveTable({ rows, onOpen, onApprove, onReject }) {
                   </td>
                   <td className="max-w-xs px-4 py-3.5">
                     <span className="line-clamp-2" title={req.reason}>{req.reason}</span>
-                    <span className="block text-[12px] text-slate-500">Gửi lúc: {req.createdAt}</span>
+                    <span className="block text-[12px] text-slate-500">{req.id} • Gửi lúc: {req.createdAt}</span>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3.5"><Replacement req={req} onOpen={onOpen} /></td>
                   <td className="px-4 py-3.5"><StatusPill hex={meta.hex} className="w-40 justify-center">{meta.label}</StatusPill></td>

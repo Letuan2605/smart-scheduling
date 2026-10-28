@@ -3,8 +3,7 @@ import { Clock, CheckCircle2, TrendingUp, Moon } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
 import Loading from "../../../components/Loading";
 import ErrorMessage from "../../../components/ErrorMessage";
-import Button from "../../../components/Button";
-import { PERIOD_OPTIONS, inputClass } from "../../../components/FilterBar";
+import { PERIOD_OPTIONS } from "../../../components/FilterBar";
 import Table from "../../../components/Table";
 import {
   PageCard,
@@ -13,10 +12,12 @@ import {
   DateRangeInputs,
   SearchInput,
   ExportButton,
+  Toolbar,
   Alert,
   Pagination,
   HR_TABS,
   roleLabel,
+  inputClass,
 } from "../../../components/PageKit";
 import WorkHoursDetailModal from "./WorkHoursDetailModal";
 import { round1, signed } from "./workHoursData";
@@ -26,7 +27,7 @@ import { useWorkHoursData } from "./hooks/useWorkHoursData";
 import { usePagination } from "../../../hooks/usePagination";
 
 /**
- * US13 - Tổng hợp giờ làm (Manager) + US26 - Xuất Excel
+ * US14 - Tổng hợp giờ làm (Manager) + US26 - Xuất Excel
  */
 export default function WorkHoursPage() {
   const { user } = useAuth();
@@ -139,42 +140,37 @@ export default function WorkHoursPage() {
     >
       {notice && <Alert tone="success" className="mt-4">{notice}</Alert>}
 
-      {/* THANH CÔNG CỤ */}
-      <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-        <SearchInput value={searchTerm} onChange={setSearchTerm} />
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="w-44">
-            <select aria-label="Vai trò" value={roleTag} onChange={(e) => setRoleTag(e.target.value)} className={inputClass}>
+      {/* THANH CÔNG CỤ (Toolbar chuẩn) */}
+      <Toolbar
+        search={<SearchInput value={searchTerm} onChange={setSearchTerm} />}
+        filters={
+          <>
+            <select aria-label="Vai trò" value={roleTag} onChange={(e) => setRoleTag(e.target.value)} className={`${inputClass} w-44`}>
               <option value="all">Tất cả vai trò</option>
               {options.roleTags.map((tag) => (
                 <option key={tag} value={tag}>{roleLabel(tag)}</option>
               ))}
             </select>
-          </div>
 
-          <div className="w-48">
-            <select aria-label="Nhân viên" value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} className={inputClass}>
+            <select aria-label="Nhân viên" value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} className={`${inputClass} w-44`}>
               <option value="all">Tất cả nhân viên</option>
               {options.employees.map((e) => (
                 <option key={e.id} value={e.id}>{e.name}</option>
               ))}
             </select>
-          </div>
-
-          <Button type="button" variant="ghost" size="md" onClick={resetFilters} disabled={!canClear}>
-            Xóa bộ lọc
-          </Button>
-          <ExportButton onClick={handleExportExcel} disabled={exportDisabled} loading={exporting} />
-        </div>
-      </div>
+          </>
+        }
+        onClear={resetFilters}
+        canClear={canClear}
+        actions={<ExportButton onClick={handleExportExcel} disabled={exportDisabled} loading={exporting} />}
+        legend={
+          <p className="text-[13px] text-slate-500">
+            Kỳ làm việc: <span className="font-medium text-slate-800">{summary?.periodLabel ?? "—"}</span> • Bấm vào dòng để xem chi tiết
+          </p>
+        }
+      />
 
       {(rangeError || exportError) && <Alert tone="error">{rangeError || exportError}</Alert>}
-
-      {/* 6. DÒNG CHÚ THÍCH CÙNG ĐỊNH DẠNG */}
-      <p className="mb-3 text-[13px] text-slate-500">
-        Kỳ làm việc: <span className="font-medium text-slate-800">{summary?.periodLabel ?? "—"}</span> • Bấm vào dòng để xem chi tiết
-      </p>
 
       {error && <ErrorMessage message={error} />}
       {loading && !error && <Loading text="Đang đồng bộ dữ liệu giờ làm..." />}

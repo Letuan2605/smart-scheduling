@@ -57,8 +57,9 @@ export const dayLabel = (iso) => {
  * Tính thời điểm bắt đầu ca (Date object)
  */
 export const startOf = (s) => {
-  const [h, m] = s.startTime.split(":").map(Number);
-  const d = parseISO(s.date);
+  const startTime = s?.startTime || s?.start || "00:00";
+  const [h, m] = String(startTime).split(":").map(Number);
+  const d = parseISO(s?.date || "2026-10-26");
   d.setHours(h, m, 0, 0);
   return d;
 };
@@ -66,7 +67,13 @@ export const startOf = (s) => {
 /**
  * Kiểm tra hai ca có bị trùng giờ nhau trong cùng ngày không
  */
-export const overlaps = (a, b) => a.date === b.date && a.startTime < b.endTime && b.startTime < a.endTime;
+export const overlaps = (a, b) => {
+  const aStart = a?.startTime || a?.start || "00:00";
+  const aEnd = a?.endTime || a?.end || "00:00";
+  const bStart = b?.startTime || b?.start || "00:00";
+  const bEnd = b?.endTime || b?.end || "00:00";
+  return a?.date === b?.date && aStart < bEnd && bStart < aEnd;
+};
 
 // ---------- Quản lý danh sách người nhận ca ----------
 export const isClaimedBy = (s, employeeId) => (s.claims || []).some((c) => c.employeeId === employeeId);
@@ -144,6 +151,7 @@ export function validateOpenShift(p, shifts, now = getNow()) {
  * Kiểm tra điều kiện khi nhân viên bấm nhận ca trực mở
  */
 export function validateClaim(shift, employee, shifts, official = [], now = getNow()) {
+  if (employee.status === "Nghỉ việc") return "Nhân viên đã nghỉ việc, không thể nhận ca.";
   const st = statusOf(shift, now);
   if (st === "filled") return "Ca này đã có người nhận.";
   if (st === "closed") return "Ca này đã quá giờ bắt đầu, không còn nhận ca.";

@@ -3,7 +3,7 @@ import { PAYROLL_COLUMNS } from "../../../services/payrollService";
 import { contractLabel } from "../../../components/PageKit";
 
 /**
- * Xuất dữ liệu Bảng lương ra file Excel (US24)
+ * Xuất dữ liệu Bảng lương ra file Excel (US27)
  */
 export function exportPayrollExcel({
   data,

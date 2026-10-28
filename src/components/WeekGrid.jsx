@@ -33,7 +33,7 @@ export default function WeekGrid({
 
   // Chuẩn hóa danh sách ngày (hỗ trợ mảng string "YYYY-MM-DD" hoặc mảng object)
   const normalizedDays = useMemo(() => {
-    return days.map((d) => {
+    return days.map((d, index) => {
       if (typeof d === "string") {
         const dt = new Date(`${d}T00:00:00`);
         const wd = dt.getDay();
@@ -43,14 +43,17 @@ export default function WeekGrid({
           dateStr: `${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}`,
           isToday: d === today,
           isWeekend: wd === 0 || wd === 6,
+          dayIndex: index,
         };
       }
       return {
+        ...d,
         iso: d.iso || d.dateIso || d.date,
         label: d.label || d.dayName,
         dateStr: d.dateStr || d.dateVn,
         isToday: d.isToday ?? (d.iso === today),
         isWeekend: d.isWeekend ?? (d.dayIndex === 6),
+        dayIndex: d.dayIndex !== undefined ? d.dayIndex : index,
       };
     });
   }, [days, today]);
@@ -85,7 +88,7 @@ export default function WeekGrid({
               {/* Cột 1: Nhân viên cố định */}
               <th
                 style={{ width: employeeWidth }}
-                className="sticky left-0 top-0 z-30 border-b border-r border-slate-200 bg-white px-4 py-2.5 text-left text-[13px] font-semibold text-[#59667a]"
+                className="sticky left-0 top-0 z-30 border-b border-r border-slate-200 bg-white px-4 py-2.5 text-left text-[13px] font-semibold text-slate-700"
               >
                 Nhân viên
               </th>
@@ -106,7 +109,7 @@ export default function WeekGrid({
                 <th
                   key={col.key || idx}
                   style={{ width: col.width || 76 }}
-                  className={`sticky top-0 z-20 border-b border-slate-200 bg-white px-2 py-2.5 text-center text-[13px] font-semibold text-[#59667a] ${
+                  className={`sticky top-0 z-20 border-b border-slate-200 bg-white px-2 py-2.5 text-center text-[13px] font-semibold text-slate-700 ${
                     idx === 0 ? "border-l" : ""
                   }`}
                 >
@@ -139,8 +142,8 @@ export default function WeekGrid({
                 </td>
 
                 {/* Các ô ngày */}
-                {normalizedDays.map((d) => {
-                  const cellContent = renderCell ? renderCell(emp, d) : null;
+                {normalizedDays.map((d, index) => {
+                  const cellContent = renderCell ? renderCell(emp, d, index) : null;
                   return (
                     <td
                       key={d.iso}

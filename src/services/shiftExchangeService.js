@@ -4,7 +4,7 @@ import { subscribe as dbSubscribe } from "../mocks/db.js";
 
 const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
 
-// FR06 / US 2.13 - Đổi ca làm việc
+// FR06 / US15, US16, US17 - Đổi ca làm việc
 
 export const getExchangeRequests = (params) => {
   if (USE_MOCK) {

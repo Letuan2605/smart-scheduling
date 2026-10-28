@@ -26,6 +26,7 @@ import {
   addDays,
   toISO,
   setDemoNow,
+  getNow,
 } from "../src/mocks/db.js";
 
 import {
@@ -307,7 +308,7 @@ console.log("\n6. Test: Request đổi ca và nghỉ phép loại bỏ lưu cứ
 console.log("\n7. Test: Duyệt đổi ca kiểm tra ngày trong tuần áp dụng");
 {
   setDemoNow("2026-10-21T08:00:00");
-  const today = startOfDay(new Date());
+  const today = startOfDay(getNow());
   const monday = mondayOf(today);
   const outOfRangeDate = toISO(addDays(monday, -10)); // 10 ngày trước (ngoài tuần)
   const inRangeDate = toISO(addDays(monday, 4)); // Thứ 6 trong tuần

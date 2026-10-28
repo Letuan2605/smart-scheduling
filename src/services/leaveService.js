@@ -90,6 +90,9 @@ export async function getLeaveRequests(params) {
 
 export async function submitLeave(data) {
   if (USE_MOCK) {
+    if (data.isoDate && isPeriodLocked(data.isoDate)) {
+      throw businessError("Ca xin nghỉ thuộc kỳ lương đã chốt sổ, không thể gửi đơn xin nghỉ!");
+    }
     const list = getSavedLeaveRequests();
     const newReq = {
       id: `LV-2026-${String(list.length + 1).padStart(3, "0")}`,

@@ -1,4 +1,4 @@
-// Dữ liệu cho lương (US24) - dùng chung cho Bảng lương, Báo cáo (US26) và Dashboard (US25)
+// Dữ liệu cho lương (US27) - dùng chung cho Bảng lương, Báo cáo (US29) và Dashboard (US28)
 // Đọc và tính toán TRỰC TIẾP từ src/mocks/db.js (Single Source of Truth)
 import {
   getEmployees,
@@ -49,8 +49,8 @@ export function saveWageRates(rates) {
   });
 }
 
-export function computePayroll(shifts) {
-  return dbComputePayroll(shifts);
+export function computePayroll(shifts, periodKey, bypassSnapshot) {
+  return dbComputePayroll(shifts, periodKey, bypassSnapshot);
 }
 
 export function computeTotals(rows) {

@@ -36,20 +36,26 @@ Tài liệu này xác lập quy chuẩn giao diện người dùng duy nhất, n
 
 ---
 
-## 3. Thanh Công Cụ (Toolbar & Filters)
-- **Quy tắc thẳng hàng & đồng nhất**: Toàn bộ các điều khiển lọc nằm trên **cùng 1 hàng**, **cùng chiều cao chuẩn `h-9` (36px)**, **cùng bán kính bo góc `rounded-lg`**.
-- **Cấu trúc hàng**:
-  - **Bên trái**: Cụm tab đếm trạng thái `StatusTabs` (hoặc ô tìm kiếm `SearchInput`).
-  - **Bên phải**: Ô tìm kiếm `SearchInput`, các dropdown lọc danh mục (`select` với `inputClass`), nút "Xóa bộ lọc" (`Button variant="ghost" size="md"`), nút "Xuất Excel" (`ExportButton size="md"`).
+## 3. Thanh Công Cụ (Toolbar & Filters) - Bố Cục Chuẩn Duy Nhất
+- **Quy tắc duy nhất & đồng nhất**: Toàn bộ các điều khiển lọc nằm trên **cùng 1 hàng**, **cùng chiều cao chuẩn `h-9` (36px)**, **cùng bán kính bo góc `rounded-lg`**. Chỉ xuống dòng khi màn hình hẹp.
+- **Bố cục chuẩn duy nhất qua component `Toolbar`**:
+  - **Trang CÓ tab trạng thái (`StatusTabs`)**:
+    - **Bên trái**: Cụm tab đếm trạng thái `StatusTabs` (`tabs`).
+    - **Bên phải**: Ô tìm kiếm `SearchInput` (rộng cố định `w-72` / `sm:w-72`) + các ô lọc dropdown (cùng chiều cao `h-9`, rộng chuẩn `w-44`, áp dụng class `${inputClass} w-44` trực tiếp, tuyệt đối không bọc thẻ `div` thừa) + nút "Xóa bộ lọc" (`Button variant="ghost" size="md"`) + nút hành động bổ trợ (nếu có).
+  - **Trang KHÔNG có tab**:
+    - **Bên trái**: Ô tìm kiếm `SearchInput` (`sm:w-72`) + các ô lọc dropdown (`h-9 w-44`) + nút "Xóa bộ lọc".
+    - **Bên phải**: Nút thao tác/xuất dữ liệu (`ExportButton`, nút chuyển đổi chế độ xem, nút tính toán).
+- **Chú giải (Legend) nếu có**: Nằm ở **một dòng riêng biệt ngay dưới hàng công cụ** (thông qua prop `legend` của `Toolbar` hoặc component `Legend`), trước khi đến bảng/lưới dữ liệu.
+- **Bảng/Lưới**: Theo sau hàng công cụ/chú giải với khoảng cách trên đều nhau (`mt-2` hoặc phân cách sạch).
 - **Thông số Tailwind chuẩn**:
-  - Hàng chứa: `flex flex-wrap items-center justify-between gap-3 py-4`
-  - Ô tìm kiếm (`SearchInput`): `h-9 w-full sm:w-80 rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[13.5px] text-slate-900 focus:border-[#3F62C4] focus:ring-2 focus:ring-[#3F62C4]/15`
-  - Ô chọn (`inputClass`): `h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] text-slate-800 focus:border-[#3F62C4] focus:ring-2 focus:ring-[#3F62C4]/15`
+  - Hàng chứa (`Toolbar`): `flex flex-wrap items-center justify-between gap-3 py-4`
+  - Ô tìm kiếm (`SearchInput`): `h-9 w-full sm:w-72 rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[13.5px] text-slate-900 focus:border-[#3F62C4] focus:ring-2 focus:ring-[#3F62C4]/15`
+  - Ô chọn lọc (`inputClass` / `selectClass` / `FilterSelect`): `h-9 w-44 rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] text-slate-800 focus:border-[#3F62C4] focus:ring-2 focus:ring-[#3F62C4]/15`
   - Tab đếm trạng thái (`StatusTabs`): Container `inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[14px]`, nút tab active `bg-white text-slate-900 shadow-sm rounded-md px-3 py-1.5`, badge số lượng `rounded-full px-1.5 text-[11px] font-semibold`.
   - Nút Xóa bộ lọc: `Button variant="ghost" size="md"` (cao `h-9`, `px-3.5 text-[13.5px] text-[#3B4C70] hover:bg-[#F2F6FC]`).
 - **Component dùng chung**:
-  - `Toolbar`, `SearchInput`, `ExportButton`, `inputClass` (`src/components/PageKit.jsx`)
-  - `StatusTabs` (`src/components/StatusTabs.jsx`), `Button` (`src/components/Button.jsx`)
+  - `Toolbar`, `SearchInput`, `Legend`, `ExportButton`, `inputClass`, `selectClass` (`src/components/PageKit.jsx`)
+  - `FilterSelect` (`src/components/FilterSelect.jsx`), `StatusTabs` (`src/components/StatusTabs.jsx`), `Button` (`src/components/Button.jsx`)
 
 ---
 
@@ -131,3 +137,42 @@ Mọi bảng dạng lịch (ma trận theo ngày) trên toàn hệ thống phả
 | **Nhãn trạng thái** | `StatusBadge` / `StatusPill` | `src/components/TableKit.jsx` | Nhãn trạng thái bo tròn kèm chấm màu theo chuẩn 5 tone |
 | **Nút bấm** | `Button`, `ExportButton` | `src/components/Button.jsx`, `PageKit.jsx` | Hệ thống nút chuẩn primary, secondary, outline, ghost |
 | **Phân trang** | `Pagination` | `src/components/PageKit.jsx` | Phân trang chuẩn với số bản ghi và chọn page size |
+
+
+---
+
+## 10. Quy Tắc Kiến Trúc Code & Tinh Gọn File (Code Organization Rules)
+
+Nhằm giữ codebase sạch sẽ, dễ bảo trì và tra cứu nhanh, mọi màn hình chức năng của Manager phải tuân theo các quy tắc cấu trúc sau:
+
+### 10.1. Số lượng file tối đa cho mỗi chức năng (~4 file)
+Mỗi module chức năng chỉ bao gồm tối đa ~4 file chính:
+1. **`[Tên]Page.jsx`**: Màn hình giao diện chính (giới hạn tối đa **$\le 300$ dòng**). Quản lý state, effect, gọi thẳng service.
+2. **`[tên]Service.js`**: Tầng xử lý nghiệp vụ, giao tiếp trực tiếp với kho dữ liệu SSOT (`src/mocks/db.js`).
+3. **`[Tên]Modals.jsx`** *(nếu có)*: Gộp toàn bộ hộp thoại chi tiết, thêm mới, điều chỉnh, lịch sử vào 1 file duy nhất.
+4. **`[tên]Helpers.jsx` hoặc `.js`** *(nếu có)*: Gộp định nghĩa cột bảng, bộ chuyển đổi định dạng và hằng số danh mục.
+5. **`export[Tên]Excel.js`** *(nếu có)*: Giữ riêng tiện ích xuất Excel nếu module có tính năng này.
+
+> **Tuyệt đối KHÔNG tách vụn file**: Không tạo riêng từng file hook (`use...Data`), cột (`...Columns`), hằng số (`...Data`), component nhỏ (`...Item`, `...Badge`) nếu chúng chỉ được sử dụng tại đúng 1 màn hình.
+
+### 10.2. Viết kiểu React đơn giản, trực diện
+- Quản lý trạng thái (`useState`), tác vụ tải dữ liệu (`useEffect`) trực tiếp ngay tại file `Page`.
+- Gọi hàm từ tầng service trực tiếp (ví dụ: `getAttendanceRecords`, `adjustAttendance`), không bọc qua các tầng hook trung gian không cần thiết.
+- Tái sử dụng `usePagination` có sẵn từ `src/hooks/usePagination.js` để phân trang.
+
+### 10.3. Xóa bỏ chuỗi re-export lòng vòng
+- Hàm hoặc biến nào thuộc về Service thì được định nghĩa chuẩn tại Service đó.
+- Nơi nào cần dùng (Page, Solver, Test) thì `import` trực tiếp từ Service gốc, **không re-export qua file shared trung gian**.
+- Ví dụ: `isEmployeeAvailable` định nghĩa chuẩn tại `src/services/availabilityService.js`, các nơi khác import trực tiếp từ file này.
+
+### 10.4. Tiêu chuẩn Comment & Ghi chú điều hướng
+1. **Đầu mỗi file**: Phải có 1 block comment tiếng Việt ngắn gọn:
+   - File này làm gì.
+   - Thuộc tầng nào (Trang / Service / Helper / Modals).
+   - Liên quan mã User Story nào (ví dụ: US09, US25, US26).
+2. **Trong code Page**: Phân khu giao diện rõ ràng bằng các comment khối:
+   - `{/* ===== CỤM BỘ LỌC VÀ TÌM KIẾM ===== */}`
+   - `{/* ===== BẢNG DỮ LIỆU ===== */}`
+   - `{/* ===== PHÂN TRANG ===== */}`
+   - `{/* ===== HỘP THOẠI CHI TIẾT & ĐIỀU CHỈNH ===== */}`
+3. **Hàm xử lý nghiệp vụ**: Có JSDoc 1-2 dòng giải thích ngắn gọn đầu vào, đầu ra và điều kiện nghiệp vụ.

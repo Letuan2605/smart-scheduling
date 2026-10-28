@@ -1,6 +1,6 @@
 // =============================================================================
 // File: src/services/openShiftService.js
-// Tầng: Service - Nghiệp vụ và tương tác dữ liệu Ca trực mở (US15, US16)
+// Tầng: Service - Nghiệp vụ và tương tác dữ liệu Ca trực mở (US18, US19)
 // =============================================================================
 
 import httpClient from "./httpClient.js";
@@ -27,6 +27,7 @@ import {
   validateOpenShift,
   validateClaim,
   isEligible,
+  isClaimedBy,
   toISO,
   parseISO,
   todayISO,
@@ -47,6 +48,7 @@ export {
   validateOpenShift,
   validateClaim,
   isEligible,
+  isClaimedBy,
   toISO,
   parseISO,
   todayISO,
@@ -135,6 +137,13 @@ export async function claimOpenShift(shiftId, employee, expectedVersion) {
   const list = getSavedOpenShifts();
   const s = find(list, shiftId);
 
+  // 0. Chặn nhân viên đã nghỉ việc nhận ca trực mở
+  const db = loadDb();
+  const empRec = (db.employees || []).find((e) => e.id === (employee.employeeId || employee.id));
+  if (employee.status === "Nghỉ việc" || empRec?.status === "Nghỉ việc") {
+    throw businessError("Nhân viên đã nghỉ việc, không thể nhận ca trực mở!");
+  }
+
   // 1. Chặn nhận ca khi kỳ lương đã chốt sổ
   if (isPeriodLocked(s.date)) {
     throw businessError("Ca làm việc thuộc kỳ lương đã chốt sổ, không thể nhận ca!");
@@ -146,7 +155,6 @@ export async function claimOpenShift(shiftId, employee, expectedVersion) {
   }
 
   // 3. Chặn nhận ca khi đã có check-in cho ca này
-  const db = loadDb();
   const att = (db.attendance || []).find(
     (a) => a.employeeId === employee.employeeId && a.iso === s.date && a.shiftName === s.shiftName
   );

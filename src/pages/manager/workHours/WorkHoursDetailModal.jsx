@@ -5,7 +5,7 @@ import Loading from "../../../components/Loading";
 import ErrorMessage from "../../../components/ErrorMessage";
 import Button from "../../../components/Button";
 import Table from "../../../components/Table";
-import { Avatar, StatusPill } from "../../../components/Tablekit";
+import { Avatar, StatusPill } from "../../../components/TableKit";
 
 // Hộp thoại chi tiết giờ làm từng ca của một nhân viên (tách ra từ WorkHoursPage).
 // Đặt file cạnh WorkHoursPage.jsx.

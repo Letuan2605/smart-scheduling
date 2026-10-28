@@ -1,8 +1,8 @@
 import * as XLSX from "xlsx";
-import { STATUS_VI, pad, fmtDate } from "./attendanceData";
+import { STATUS_VI, pad, fmtDate } from "./attendanceHelpers";
 
 /**
- * Xuất file Excel Đối soát chấm công (US26)
+ * Xuất file Excel Đối soát chấm công (US29)
  */
 export function exportAttendanceExcel({ data, rows, search, status, user }) {
   if (!data || rows.length === 0) return;

@@ -1,12 +1,13 @@
 // Bộ lọc dạng thẻ chọn (Dropdown) dùng chung cho các thanh công cụ (Toolbar)
-export default function FilterSelect({ label, value, onChange, options = [], className = "" }) {
+// Chuẩn chiều cao h-9, chiều rộng mặc định w-44 theo UI_RULES
+export default function FilterSelect({ label, value, onChange, options = [], className = "w-44" }) {
   const hasAll = options.some((o) => (typeof o === "object" ? o.value : o) === "all");
   return (
     <select
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={`h-10 rounded-lg border border-slate-200 bg-white px-3 text-[14px] text-slate-700 outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-100 ${className}`}
+      className={`h-9 rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] text-slate-800 outline-none focus:border-[#3F62C4] focus:outline-none focus:ring-2 focus:ring-[#3F62C4]/15 ${className}`}
     >
       {!hasAll && <option value="all">Tất cả {label ? label.toLowerCase() : ""}</option>}
       {options.map((opt) => {

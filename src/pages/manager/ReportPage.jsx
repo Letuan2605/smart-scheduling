@@ -3,9 +3,8 @@ import { CheckCircle2 } from "lucide-react";
 import Loading from "../../components/Loading";
 import ErrorMessage from "../../components/ErrorMessage";
 import Table from "../../components/Table";
-import Button from "../../components/Button";
-import { PageCard, ExportButton, Toolbar, Alert } from "../../components/PageKit";
-import { PERIOD_OPTIONS, inputClass } from "../../components/FilterBar";
+import { PageCard, ExportButton, Toolbar, Alert, inputClass } from "../../components/PageKit";
+import { PERIOD_OPTIONS } from "../../components/FilterBar";
 import { REPORT_TYPES, PREVIEW_LIMIT } from "./reports/reportData";
 import ReportStatsOverview from "./reports/components/ReportStatsOverview";
 import ReportChartsGrid from "./reports/components/ReportChartsGrid";
@@ -63,48 +62,39 @@ export default function ReportPage() {
         </div>
       )}
 
-      {/* 3. THANH CÔNG CỤ */}
+      {/* 3. THANH CÔNG CỤ (Toolbar chuẩn) */}
       <Toolbar
-        left={
-          <div className="w-full sm:w-64">
-            <select aria-label="Loại báo cáo" value={type} onChange={(e) => setType(e.target.value)} className={inputClass}>
+        filters={
+          <>
+            <select aria-label="Loại báo cáo" value={type} onChange={(e) => setType(e.target.value)} className={`${inputClass} w-60`}>
               {REPORT_TYPES.map((t) => (
                 <option key={t.value} value={t.value}>
                   {t.label}
                 </option>
               ))}
             </select>
-          </div>
-        }
-        right={
-          <>
-            <div className="w-36">
-              <select aria-label="Khoảng ngày" value={period} onChange={(e) => setPeriod(e.target.value)} className={inputClass}>
-                {PERIOD_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </div>
 
-            <div className="w-44">
-              <select aria-label="Role_Tag" value={roleTag} onChange={(e) => setRoleTag(e.target.value)} className={inputClass}>
-                <option value="all">Tất cả Role_Tag</option>
-                {roleTags.map((tag) => (
-                  <option key={tag} value={tag}>
-                    {tag}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select aria-label="Khoảng ngày" value={period} onChange={(e) => setPeriod(e.target.value)} className={`${inputClass} w-36`}>
+              {PERIOD_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
 
-            <Button type="button" variant="ghost" size="md" onClick={resetFilters} disabled={!canClear}>
-              Xóa bộ lọc
-            </Button>
-            <ExportButton onClick={handleExport} disabled={exportDisabled} loading={exporting} />
+            <select aria-label="Role_Tag" value={roleTag} onChange={(e) => setRoleTag(e.target.value)} className={`${inputClass} w-44`}>
+              <option value="all">Tất cả Role_Tag</option>
+              {roleTags.map((tag) => (
+                <option key={tag} value={tag}>
+                  {tag}
+                </option>
+              ))}
+            </select>
           </>
         }
+        onClear={resetFilters}
+        canClear={canClear}
+        actions={<ExportButton onClick={handleExport} disabled={exportDisabled} loading={exporting} />}
       />
 
       {/* Khoảng ngày tùy chọn */}
@@ -134,7 +124,7 @@ export default function ReportPage() {
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
             <p className="text-[14px] text-slate-600">
-              Xem trước tối đa {PREVIEW_LIMIT} dòng • Tổng cộng <b className="font-semibold text-slate-900">{meta?.totalRows ?? report.rows.length}</b> dòng trong kỳ
+              Xem trước tối đa {PREVIEW_LIMIT} dòng • Tổng cộng <b className="font-semibold text-slate-900">{meta?.totalRows ?? report?.rows?.length ?? 0}</b> dòng trong kỳ
             </p>
             {report.sourcePage && (
               <Link to={report.sourcePage} className="text-[14px] font-medium text-slate-700 hover:text-slate-900">
@@ -142,7 +132,13 @@ export default function ReportPage() {
               </Link>
             )}
           </div>
-          <Table variant="clean" minWidth={800} columns={report.columns} rows={preview} />
+          <Table
+            variant="clean"
+            minWidth={800}
+            columns={preview?.columns ?? report.columns ?? []}
+            rows={preview?.rows ?? []}
+            footer={preview?.footer}
+          />
         </div>
       )}
     </PageCard>

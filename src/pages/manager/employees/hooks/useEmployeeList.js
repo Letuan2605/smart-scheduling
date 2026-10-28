@@ -63,11 +63,18 @@ export function useEmployeeList() {
   );
 
   const rows = useMemo(
-    () => baseFiltered.filter((e) => !statusFilter || e.status === statusFilter),
+    () =>
+      baseFiltered.filter((e) =>
+        !statusFilter ? e.status !== "Nghỉ việc" : e.status === statusFilter
+      ),
     [baseFiltered, statusFilter]
   );
 
-  const countOf = (s) => (s ? baseFiltered.filter((e) => e.status === s).length : baseFiltered.length);
+  // Thống kê đếm chuẩn: "Tất cả" = toàn bộ nhân viên trừ "Nghỉ việc"
+  const countOf = (s) =>
+    s
+      ? baseFiltered.filter((e) => e.status === s).length
+      : baseFiltered.filter((e) => e.status !== "Nghỉ việc").length;
   const canClear = search || roleFilter || contractFilter || statusFilter;
 
   const resetFilters = () => {
@@ -145,6 +152,7 @@ export function useEmployeeList() {
         contract: form.contract,
         role: form.role,
         hourlyWage: updatedWage,
+        status: form.status || selected.status,
         account: hasAccount ? { ...selected.account, email: form.email.trim(), password: form.password } : null,
       });
       setNotice(`Đã lưu thay đổi cho ${form.name.trim()}.`);

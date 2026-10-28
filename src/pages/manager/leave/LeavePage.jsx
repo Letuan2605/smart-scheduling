@@ -1,6 +1,6 @@
 /**
  * Tầng: Trang quản lý (Manager / Leave)
- * Chức năng: Quản lý đơn xin nghỉ của nhân viên (US07, US08)
+ * Chức năng: Quản lý đơn xin nghỉ của nhân viên (US20, US21)
  * Quy tắc: Dùng chung PageCard theo UI_RULES
  */
 

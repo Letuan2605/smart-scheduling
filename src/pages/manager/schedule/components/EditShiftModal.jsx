@@ -18,7 +18,7 @@ export default function EditShiftModal({
   if (!selectedInfo) return null;
 
   const availableCandidates = employeeRoster.filter(
-    (cand) => !editEmployeesList.some((e) => e.id === cand.id)
+    (cand) => !editEmployeesList.some((e) => e.id === cand.id) && cand.status === "Đang làm việc"
   );
 
   return (

@@ -1,6 +1,6 @@
 /**
  * Tầng: Trang quản lý (Manager / Shift Exchange)
- * Chức năng: Đối soát và phê duyệt yêu cầu đổi ca giữa nhân viên (US14, US15, US16)
+ * Chức năng: Đối soát và phê duyệt yêu cầu đổi ca giữa nhân viên (US15, US16, US17)
  * Quy tắc: Dùng chung PageCard (tiêu đề h1 ở hàng 1, mô tả ở hàng 2)
  */
 
@@ -177,7 +177,7 @@ export default function ShiftExchangePage() {
         key={rejecting?.id}
         req={rejecting}
         onClose={() => setRejecting(null)}
-        onConfirm={reject}
+        onConfirm={(reason) => rejecting && reject(rejecting.id, reason)}
       />
     </PageCard>
   );

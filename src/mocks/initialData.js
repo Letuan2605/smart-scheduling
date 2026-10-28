@@ -1,7 +1,7 @@
 // =============================================================================
 // File: src/mocks/initialData.js
 // Tầng: Kho dữ liệu giả (Mocks) - Dữ liệu hạt giống ban đầu (Seed Data)
-// Liên quan: US10 (Xếp lịch tự động), US11 (Lịch đã tạo), US14 (Đổi ca), US15/US16 (Ca mở), US17-19 (Nghỉ phép)
+// Liên quan: US11 (Xếp lịch tự động), US12 (Lịch đã tạo), US15 (Đổi ca), US18/US19 (Ca mở), US17-19 (Nghỉ phép)
 // =============================================================================
 
 import { getNow, mondayOf, addDays, toISO, formatDateVN } from "./dateUtils.js";
@@ -539,3 +539,202 @@ export function buildInitialOpenShifts(baseDate = getNow()) {
     },
   ];
 }
+
+
+// =============================================================================
+// 5. DANH SÁCH NHÂN VIÊN MẪU (INITIAL EMPLOYEES) - Ghi chú rõ mục đích demo
+// =============================================================================
+export const initialEmployees = [
+  // ---------------------------------------------------------------------------
+  // NV001: Nguyễn Văn An - Quản lý ca (Shift_Leader)
+  // Trạng thái: "Đang làm việc" | Hợp đồng: Toàn thời gian | Lương: 35.000 đ/h
+  // Mục đích demo:
+  // - Nhân sự trưởng ca nòng cốt phụ trách các ca sáng & tối chính.
+  // - Demo đơn xin nghỉ bị từ chối do thiếu nhân sự Leader (LV-2026-005).
+  // - Demo đơn xin nghỉ quá khứ bị chặn phê duyệt (LV-2026-006).
+  // - Demo chặn đổi ca do khác kỹ năng chuyên môn (EX-2026-004).
+  // - Tuần sau bận tối T6 để demo nhu cầu tạo Open Shift OS003 thiếu trưởng ca.
+  // ---------------------------------------------------------------------------
+  {
+    id: "NV001",
+    name: "Nguyễn Văn An",
+    phone: "0905123456",
+    birthDate: "2002-05-12",
+    role: "Phục vụ",
+    roleTag: "Shift_Leader",
+    contract: "Toàn thời gian",
+    hourlyWage: 35000,
+    status: "Đang làm việc",
+    email: "nguyenvanan@gmail.com",
+    avatar: "",
+    account: { email: "nguyenvanan@gmail.com", password: "12345678", status: "active" },
+  },
+
+  // ---------------------------------------------------------------------------
+  // NV002: Trần Thị Bích - Pha chế (Barista)
+  // Trạng thái: "Đang làm việc" | Hợp đồng: Toàn thời gian | Lương: 30.000 đ/h
+  // Mục đích demo:
+  // - Nhân sự pha chế nòng cốt.
+  // - Demo đơn xin nghỉ đột xuất tương lai chờ duyệt (LV-2026-001).
+  // - Demo đơn nghỉ phép chiều T6 đã duyệt sinh ra Open Shift OS001 (LV-2026-004).
+  // - Demo chặn đổi ca Loại B do người nhận đang 'Nghỉ phép' (EX-2026-006).
+  // - Tuần sau bận chiều T3 & chiều T6 để demo Open Shifts OS001 và OS002.
+  // ---------------------------------------------------------------------------
+  {
+    id: "NV002",
+    name: "Trần Thị Bích",
+    phone: "0905123457",
+    birthDate: "2001-08-20",
+    role: "Pha chế",
+    roleTag: "Barista",
+    contract: "Toàn thời gian",
+    hourlyWage: 30000,
+    status: "Đang làm việc",
+    email: "tranthibich@gmail.com",
+    avatar: "",
+    account: { email: "tranthibich@gmail.com", password: "12345678", status: "active" },
+  },
+
+  // ---------------------------------------------------------------------------
+  // NV003: Lê Minh Cường - Thu ngân (Cashier)
+  // Trạng thái: "Đang làm việc" | Hợp đồng: Bán thời gian | Lương: 28.000 đ/h
+  // Mục đích demo:
+  // - Demo đơn xin nghỉ kế hoạch tương lai (LV-2026-002).
+  // - Demo nhận trực thay ca sáng T7 cho NV005 (LV-2026-003).
+  // - Demo duyệt thành công đơn đổi ca Loại A với NV005 (EX-2026-005).
+  // - Demo đơn đổi ca ngoài tuần áp dụng bị từ chối (EX-2026-001).
+  // ---------------------------------------------------------------------------
+  {
+    id: "NV003",
+    name: "Lê Minh Cường",
+    phone: "0905123458",
+    birthDate: "2003-01-15",
+    role: "Thu ngân",
+    roleTag: "Cashier",
+    contract: "Bán thời gian",
+    hourlyWage: 28000,
+    status: "Đang làm việc",
+    email: "leminhcuong@gmail.com",
+    avatar: "",
+    account: null,
+  },
+
+  // ---------------------------------------------------------------------------
+  // NV004: Phạm Thị Dung - Pha chế (Barista)
+  // Trạng thái: "Nghỉ phép" | Hợp đồng: Bán thời gian | Lương: 30.000 đ/h
+  // Mục đích demo:
+  // - Nhân viên đang tạm thời nghỉ phép dài ngày (status = "Nghỉ phép").
+  // - Demo chặn duyệt đổi ca Loại B (EX-2026-006): Không cho phép người đang nghỉ phép nhận ca.
+  // - Demo trạng thái "Chưa đăng ký" khả năng làm việc ở tuần sau (US09).
+  // - Demo loại trừ khỏi thuật toán xếp lịch tự động OR-Tools (US11).
+  // ---------------------------------------------------------------------------
+  {
+    id: "NV004",
+    name: "Phạm Thị Dung",
+    phone: "0905123459",
+    birthDate: "2002-11-03",
+    role: "Pha chế",
+    roleTag: "Barista",
+    contract: "Bán thời gian",
+    hourlyWage: 30000,
+    status: "Nghỉ phép",
+    email: "phamthidung@gmail.com",
+    avatar: "",
+    account: { email: "phamthidung@gmail.com", password: "12345678", status: "active" },
+  },
+
+  // ---------------------------------------------------------------------------
+  // NV005: Hoàng Văn Nam - Thu ngân (Cashier)
+  // Trạng thái: "Đang làm việc" | Hợp đồng: Bán thời gian | Lương: 28.000 đ/h
+  // Mục đích demo:
+  // - Demo đơn xin nghỉ sáng T7 đã duyệt có NV003 nhận làm thay (LV-2026-003).
+  // - Demo duyệt thành công đơn đổi ca Loại A với NV003 (EX-2026-005).
+  // - Demo đơn đổi ca chờ đồng nghiệp phản hồi pending_peer (EX-2026-002).
+  // ---------------------------------------------------------------------------
+  {
+    id: "NV005",
+    name: "Hoàng Văn Nam",
+    phone: "0905123460",
+    birthDate: "2001-06-25",
+    role: "Thu ngân",
+    roleTag: "Cashier",
+    contract: "Bán thời gian",
+    hourlyWage: 28000,
+    status: "Đang làm việc",
+    email: "hoangvannam@gmail.com",
+    avatar: "",
+    account: null,
+  },
+
+  // ---------------------------------------------------------------------------
+  // NV006: Đỗ Kim Ngân - Phục vụ (Waiter)
+  // Trạng thái: "Nghỉ việc" | Hợp đồng: Bán thời gian | Lương: 25.000 đ/h
+  // Mục đích demo:
+  // - Nhân viên đã thôi việc hoàn toàn (status = "Nghỉ việc").
+  // - Demo quy tắc kiểm thử loại bỏ 100% khỏi: Khả năng làm việc (US09),
+  //   Xếp lịch tự động (US11), Đổi ca (US15), Đăng ký ca trực mở (US18).
+  // ---------------------------------------------------------------------------
+  {
+    id: "NV006",
+    name: "Đỗ Kim Ngân",
+    phone: "0905123461",
+    birthDate: "2000-03-10",
+    role: "Phục vụ",
+    roleTag: "Waiter",
+    contract: "Bán thời gian",
+    hourlyWage: 25000,
+    status: "Nghỉ việc",
+    email: "dokimngan@gmail.com",
+    avatar: "",
+    account: null,
+  },
+
+  // ---------------------------------------------------------------------------
+  // NV007: Vũ Minh Thảo - Pha chế (Barista) - [BỔ SUNG THEO YÊU CẦU]
+  // Trạng thái: "Đang làm việc" | Hợp đồng: Bán thời gian | Lương: 30.000 đ/h
+  // Mục đích demo:
+  // - Bổ sung nhân lực Pha chế giúp lịch tuần hiện tại không còn ca trống hoàn toàn
+  //   (phân công các ca Sáng T2, Sáng T3, Chiều T4, Sáng T6, Chiều T7).
+  // - Tuần sau: Bận chiều T3 & chiều T6 để cùng NV002 tạo ra đúng 2 ca thiếu Pha chế
+  //   (khớp với Open Shift OS001 chiều T6 và OS002 chiều T3).
+  // ---------------------------------------------------------------------------
+  {
+    id: "NV007",
+    name: "Vũ Minh Thảo",
+    phone: "0905123462",
+    birthDate: "2003-04-18",
+    role: "Pha chế",
+    roleTag: "Barista",
+    contract: "Bán thời gian",
+    hourlyWage: 30000,
+    status: "Đang làm việc",
+    email: "vuminhthao@gmail.com",
+    avatar: "",
+    account: null,
+  },
+
+  // ---------------------------------------------------------------------------
+  // NV008: Đặng Hoàng Yến - Phục vụ (Waiter) - [BỔ SUNG THEO YÊU CẦU]
+  // Trạng thái: "Đang làm việc" | Hợp đồng: Bán thời gian | Lương: 28.000 đ/h
+  // Mục đích demo:
+  // - Bổ sung nhân lực Phục vụ cho các ca tối và ca chiều giúp phủ kín lịch tuần hiện tại
+  //   (phân công Tối T2, Chiều T3, Tối T4, Tối T5, Tối T6, Tối CN).
+  // - Chiều T3 trực phục vụ nhưng ca này thiếu Barista -> demo Open Shift OS002.
+  // - Tuần sau: Bận tối T6 để cùng NV001 tạo ra đúng 1 ca thiếu Trưởng ca / Phục vụ
+  //   (khớp với Open Shift OS003 tối T6).
+  // ---------------------------------------------------------------------------
+  {
+    id: "NV008",
+    name: "Đặng Hoàng Yến",
+    phone: "0905123463",
+    birthDate: "2002-09-22",
+    role: "Phục vụ",
+    roleTag: "Waiter",
+    contract: "Bán thời gian",
+    hourlyWage: 28000,
+    status: "Đang làm việc",
+    email: "danghoangyen@gmail.com",
+    avatar: "",
+    account: null,
+  },
+];

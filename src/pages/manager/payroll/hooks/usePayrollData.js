@@ -1,38 +1,55 @@
 import { useState, useEffect, useMemo } from "react";
 import { getPayrollSummary, subscribePayroll, computeTotals } from "../../../../services/payrollService";
 import { currentMonth, monthRange } from "../payrollData";
+import { getNow, startOfDay, addDays, toISO, toVN } from "../../../../mocks/db";
 
 /**
- * Hook quản lý trạng thái, dữ liệu và bộ lọc của Bảng lương (US24)
+ * Hook quản lý trạng thái, dữ liệu và bộ lọc của Bảng lương (US27)
  */
 export function usePayrollData() {
   const [period, setPeriodState] = useState(() => {
     try {
-      return sessionStorage.getItem("SMART_SCHEDULING_HR_PERIOD") || "week";
+      return sessionStorage.getItem("SMART_SCHEDULING_HR_PERIOD") || "month";
     } catch {
-      return "week";
+      return "month";
     }
   });
   const [month, setMonth] = useState(currentMonth());
+
+  // Mốc đầu tuần khi chọn kiểu "Theo tuần" (mặc định tuần trước đã kết thúc 19/10/2026)
+  const [weekMonday, setWeekMonday] = useState("2026-10-19");
+
   const [fromDate, setFromDateState] = useState(() => {
     try {
-      return sessionStorage.getItem("SMART_SCHEDULING_HR_FROM") || "";
+      return sessionStorage.getItem("SMART_SCHEDULING_HR_FROM") || "2026-10-19";
     } catch {
-      return "";
+      return "2026-10-19";
     }
   });
   const [toDate, setToDateState] = useState(() => {
     try {
-      return sessionStorage.getItem("SMART_SCHEDULING_HR_TO") || "";
+      return sessionStorage.getItem("SMART_SCHEDULING_HR_TO") || "2026-10-25";
     } catch {
-      return "";
+      return "2026-10-25";
     }
   });
+
+  const prevWeek = () => {
+    setWeekMonday((m) => toISO(addDays(new Date(m), -7)));
+  };
+  const nextWeek = () => {
+    setWeekMonday((m) => toISO(addDays(new Date(m), 7)));
+  };
 
   const setPeriod = (p) => {
     setPeriodState(p);
     try { sessionStorage.setItem("SMART_SCHEDULING_HR_PERIOD", p); } catch { /* Bỏ qua lỗi */ }
+    if (p === "range" && (!fromDate || !toDate)) {
+      setFromDate("2026-10-19");
+      setToDate("2026-10-25");
+    }
   };
+
   const setFromDate = (f) => {
     setFromDateState(f);
     try { sessionStorage.setItem("SMART_SCHEDULING_HR_FROM", f); } catch { /* Bỏ qua lỗi */ }
@@ -41,6 +58,7 @@ export function usePayrollData() {
     setToDateState(t);
     try { sessionStorage.setItem("SMART_SCHEDULING_HR_TO", t); } catch { /* Bỏ qua lỗi */ }
   };
+
   const [contract, setContract] = useState("all");
   const [search, setSearch] = useState("");
 
@@ -50,17 +68,19 @@ export function usePayrollData() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   const canClear =
-    period !== "week" ||
-    fromDate !== "" ||
-    toDate !== "" ||
+    period !== "month" ||
+    month !== currentMonth() ||
+    fromDate !== "2026-10-19" ||
+    toDate !== "2026-10-25" ||
     contract !== "all" ||
     search !== "";
 
   const resetFilters = () => {
-    setPeriod("week");
+    setPeriod("month");
     setMonth(currentMonth());
-    setFromDate("");
-    setToDate("");
+    setFromDate("2026-10-19");
+    setToDate("2026-10-25");
+    setWeekMonday("2026-10-19");
     setContract("all");
     setSearch("");
   };
@@ -78,13 +98,19 @@ export function usePayrollData() {
   const query = useMemo(() => {
     if (period === "month" && month) {
       const m = monthRange(month);
-      return { period: "range", from: m.from, to: m.to, label: m.label };
+      return { period: "range", from: m.from, to: m.to, label: m.label, periodType: "month", monthKey: month };
     }
     if (period === "range") {
-      return { period: "range", from: fromDate, to: toDate };
+      const label = fromDate && toDate ? (fromDate === toDate ? `Ngày ${toVN(fromDate)}` : `Từ ${toVN(fromDate)} đến ${toVN(toDate)}`) : "";
+      return { period: "range", from: fromDate, to: toDate, label, periodType: "range" };
     }
-    return { period };
-  }, [period, month, fromDate, toDate]);
+    const start = new Date(weekMonday);
+    const end = addDays(start, 6);
+    const from = toISO(start);
+    const to = toISO(end);
+    const label = `Tuần ${toVN(from)} – ${toVN(to)}`;
+    return { period: "week", from, to, label, periodType: "week" };
+  }, [period, month, fromDate, toDate, weekMonday]);
 
   // Lắng nghe cập nhật từ Single Source of Truth
   useEffect(() => {
@@ -150,7 +176,7 @@ export function usePayrollData() {
   }, [calculated, data, visibleEmployeeIds]);
 
   const hasData = calculated && data.rows.length > 0;
-  const partial = calculated && !!data.to && data.to > new Date().toLocaleDateString("sv-SE");
+  const partial = calculated && !!data.to && data.to > toISO(startOfDay(getNow()));
 
   const runCalculation = async () => {
     if (rangeError || loading) return;
@@ -173,6 +199,9 @@ export function usePayrollData() {
     setPeriod,
     month,
     setMonth,
+    weekMonday,
+    prevWeek,
+    nextWeek,
     fromDate,
     setFromDate,
     toDate,

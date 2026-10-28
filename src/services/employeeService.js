@@ -1,21 +1,36 @@
-import httpClient from "./httpClient";
+import httpClient from "./httpClient.js";
 import {
   getEmployees as dbGetEmployees,
+  getEmployeeCounts as dbGetEmployeeCounts,
   addEmployee as dbAddEmployee,
   updateEmployee as dbUpdateEmployee,
   subscribe as dbSubscribe,
-} from "../mocks/db";
+} from "../mocks/db.js";
 
-const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
+const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
 
 // FR03 - hồ sơ nhân viên, Role_Tag, khóa tài khoản
 // Toàn bộ đọc/ghi mock đều đi qua src/mocks/db.js (Single Source of Truth)
 
 export const subscribeEmployees = (listener) => dbSubscribe(listener);
 
+/**
+ * Lấy danh sách nhân viên có bộ lọc
+ */
 export async function getEmployees(params) {
   if (USE_MOCK) return dbGetEmployees(params);
   const r = await httpClient.get("/employees", { params });
+  return r.data;
+}
+
+/**
+ * Thống kê số lượng nhân viên dùng chung toàn hệ thống (Việc 1):
+ * { total, active, onLeave, resigned }
+ * Trong đó: total = active + onLeave (Tất cả trừ "Nghỉ việc")
+ */
+export async function getEmployeeCounts() {
+  if (USE_MOCK) return dbGetEmployeeCounts();
+  const r = await httpClient.get("/employees/counts");
   return r.data;
 }
 

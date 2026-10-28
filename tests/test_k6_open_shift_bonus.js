@@ -19,6 +19,7 @@ import {
   computePayroll,
   openShiftBonusOf,
   startOfDay,
+  getNow,
   mondayOf,
   addDays,
   toISO,
@@ -47,7 +48,7 @@ console.log("=== BẮT ĐẦU KIỂM THỬ K6: THƯỞNG OPEN SHIFT THẬT & Đ�
 
 setDemoNow("2026-10-21T08:00:00");
 
-const today = startOfDay(new Date());
+const today = startOfDay(getNow());
 const monday = mondayOf(today);
 const t4Iso = toISO(addDays(monday, 2)); // Thứ 4 tuần này
 
@@ -174,6 +175,9 @@ console.log("\n2. Test: Nhân viên nhận ca (claimOpenShift) đồng bộ vào
   setDemoNow(`${t4Iso}T23:00:00`);
   const payroll = computePayroll();
   const payrollNV005 = payroll.find((p) => p.employeeId === "NV005");
+
+
+
   assert(
     payrollNV005 && payrollNV005.openShiftBonus >= 50000,
     `Bảng lương (Payroll): NV005 được tính tổng thưởng Open Shift = ${payrollNV005?.openShiftBonus}đ`

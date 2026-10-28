@@ -6,7 +6,7 @@ import Modal from "../../../components/Modal";
 import { formatMoney, fmtHours } from "../../../utils/format";
 import { PAY_COLORS } from "./payrollData";
 
-// Chi tiết lương một nhân viên (US24): từng ca (ngày, ca, giờ vào/ra, giờ tính lương, hệ số, thành tiền)
+// Chi tiết lương một nhân viên (US27): từng ca (ngày, ca, giờ vào/ra, giờ tính lương, hệ số, thành tiền)
 // và từng khoản thưởng Open Shift.
 
 const STATUS_VI = {

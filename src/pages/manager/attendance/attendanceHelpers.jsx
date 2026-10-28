@@ -1,9 +1,11 @@
-/**
- * Tầng: Cấu hình / Tiện ích giao diện - Module Chấm công
- * Chức năng: Hằng số trạng thái, nhãn tiếng Việt, màu sắc, hàm xử lý thời gian
- * Liên quan: US22 (Đối soát chấm công), US23 (Điều chỉnh chấm công)
- */
+// =============================================================================
+// FILE NÀY LÀM GÌ: Tiện ích xử lý dữ liệu, định dạng hiển thị và cấu hình cột bảng chấm công
+// Tầng: Helper / UI Utilities
+// Liên quan: US25 (Đối soát chấm công), US26 (Điều chỉnh chấm công)
+// =============================================================================
+/* eslint-disable react-refresh/only-export-components */
 
+import { Person, StatusPill, RowActions } from "../../../components/TableKit";
 import { getNow } from "../../../mocks/dateUtils";
 
 export const STATUS_META = {
@@ -41,17 +43,6 @@ export const STATUS_HEX = {
   Upcoming: "#94a3b8",
 };
 
-export const STATUS_ICON = {
-  "On-Time": "clipboardCheck",
-  Late: "clock",
-  "Early-Departure": "calendar",
-  Absent: "fileText",
-  "Missing-Checkout": "userPlus",
-  "On-Leave": "calendar",
-  "In-Progress": "clock",
-  Upcoming: "calendar",
-};
-
 export const PERIOD_OPTIONS = [
   { value: "today", label: "Hôm nay" },
   { value: "week", label: "Tuần này" },
@@ -69,12 +60,14 @@ export const ROLE_VI = {
 
 export const roleVi = (r) => ROLE_VI[r] ?? String(r).replace(/_/g, " ");
 
+/** Chuyển định dạng HH:MM sang tổng số phút trong ngày */
 export const toMin = (hhmm) => {
   if (!hhmm || !String(hhmm).includes(":")) return null;
   const [h, m] = String(hhmm).split(":").map(Number);
   return h * 60 + m;
 };
 
+/** Định dạng số phút sang chuỗi "XgYY" (ví dụ: 480 -> "8g00") */
 export const fmtDuration = (min) =>
   min == null || min < 0 ? "—" : `${Math.floor(min / 60)}g${String(min % 60).padStart(2, "0")}`;
 
@@ -96,6 +89,7 @@ export const pct = (m) => Math.min(100, Math.max(0, ((m - AX_START) / (AX_END - 
 
 export const schedParts = (r) => String(r.scheduled ?? "").split(/\s*[-–]\s*/).map(toMin);
 
+/** Trả về nhãn thứ ngày thân thiện (Hôm nay, Hôm qua, Thứ 2...) */
 export function dayLabel(vn) {
   const [d, m, y] = vn.split("/").map(Number);
   const date = new Date(y, m - 1, d);
@@ -110,13 +104,6 @@ export function dayLabel(vn) {
 
 /**
  * Kiểm tra trạng thái bản ghi chấm công có khớp với bộ lọc trạng thái được chọn không
- * Hỗ trợ 6 nhóm trạng thái gộp:
- * 1. "all": Tất cả
- * 2. "On-Time": Đúng giờ
- * 3. "late_early": Đi trễ / Về sớm (gồm Late và Early-Departure)
- * 4. "absent_missing": Vắng / Thiếu giờ ra (cần xử lý) (gồm Absent và Missing-Checkout)
- * 5. "On-Leave": Nghỉ phép
- * 6. "incomplete": Chưa hoàn tất (gồm Upcoming và In-Progress)
  */
 export function matchStatusFilter(recordStatus, filterStatus) {
   if (!filterStatus || filterStatus === "all") return true;
@@ -130,4 +117,90 @@ export function matchStatusFilter(recordStatus, filterStatus) {
     return recordStatus === "Upcoming" || recordStatus === "In-Progress";
   }
   return recordStatus === filterStatus;
+}
+
+/** Hiển thị trực quan giờ vào – ra dạng "08:05 ····· 7g55 ····· 16:00" */
+export function InOut({ r }) {
+  if (r.status === "Absent") return <span className="text-slate-400">Không có dữ liệu</span>;
+  if (r.status === "Upcoming") return <span className="text-slate-400">Chưa bắt đầu</span>;
+  if (r.status === "On-Leave") return <span className="font-medium text-purple-600">Nghỉ phép</span>;
+  if (r.status === "In-Progress" && !r.checkIn) {
+    return <span className="font-medium text-[#3F62C4]">Chờ check-in</span>;
+  }
+  const a = toMin(r.checkIn);
+  const b = toMin(r.checkOut);
+  return (
+    <span className="inline-flex items-center gap-2.5 whitespace-nowrap tabular-nums">
+      <span>{r.checkIn || "—"}</span>
+      <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-400">
+        <span className="w-5 border-t border-dotted border-slate-300" />
+        {a != null && b != null ? fmtDuration(b - a) : "—"}
+        <span className="w-5 border-t border-dotted border-slate-300" />
+      </span>
+      {r.checkOut ? (
+        <span>{r.checkOut}</span>
+      ) : (
+        <span className="font-medium text-slate-900">{r.status === "In-Progress" ? "Đang làm" : "Chưa có giờ ra"}</span>
+      )}
+    </span>
+  );
+}
+
+/** Cấu hình cột hiển thị cho bảng Đối soát chấm công */
+export function getAttendanceColumns({ onOpenDetail }) {
+  const menuItems = (r) => [
+    { label: "Xem chi tiết", onClick: () => onOpenDetail({ employeeId: r.employeeId }) },
+    {
+      label: r.locked ? "Điều chỉnh (kỳ lương đã chốt)" : "Điều chỉnh",
+      disabled: r.locked,
+      onClick: () => onOpenDetail({ employeeId: r.employeeId, rowId: r.id }),
+    },
+  ];
+
+  return [
+    { key: "employee", label: "Nhân viên", render: (r) => <Person name={r.employeeName} sub={r.employeeId} /> },
+    { key: "date", label: "Ngày", className: "whitespace-nowrap", render: (r) => r.date },
+    {
+      key: "shift",
+      label: "Ca",
+      className: "whitespace-nowrap",
+      render: (r) => (
+        <>
+          {r.shiftName}
+          <span className="block text-[12px] text-slate-500">{r.scheduled}</span>
+        </>
+      ),
+    },
+    { key: "inout", label: "Giờ vào – ra", render: (r) => <InOut r={r} /> },
+    {
+      key: "late",
+      label: "Đi trễ / Về sớm",
+      className: "whitespace-nowrap",
+      render: (r) =>
+        r.lateMin > 0 || r.earlyMin > 0 ? (
+          <span className="font-medium">
+            {r.lateMin > 0 && <span className="block">Đi trễ {r.lateMin} phút</span>}
+            {r.earlyMin > 0 && <span className="block">Về sớm {r.earlyMin} phút</span>}
+          </span>
+        ) : (
+          <span className="text-slate-400">—</span>
+        ),
+    },
+    {
+      key: "status",
+      label: "Trạng thái",
+      render: (r) => (
+        <span className="inline-flex items-center gap-2">
+          <StatusPill hex={STATUS_HEX[r.status]}>{STATUS_VI[r.status] ?? r.status}</StatusPill>
+          {r.adjusted && <span title="Đã chỉnh sửa" className="text-[12px] text-slate-500">✎ Đã sửa</span>}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      label: "",
+      align: "right",
+      render: (r) => <RowActions label={`Thao tác với ca của ${r.employeeName}`} items={menuItems(r)} />,
+    },
+  ];
 }
