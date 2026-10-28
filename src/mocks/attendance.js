@@ -1,5 +1,5 @@
-import { getMockMySchedule } from "./mySchedule";
-import { checkLocationWithinRadius, getDefaultAttendanceConfig } from "../utils/attendance";
+import { getMockMySchedule } from "./mySchedule.js";
+import { checkLocationWithinRadius, getDefaultAttendanceConfig } from "../utils/attendance.js";
 
 const ATTENDANCE_KEY = "smart-scheduling.mock-attendance.v1";
 const NOTIFICATIONS_KEY = "smart-scheduling.mock-notifications.v1";

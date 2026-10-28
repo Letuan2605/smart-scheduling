@@ -6,7 +6,7 @@ import {
   updateEmployee as dbUpdateEmployee,
   subscribe as dbSubscribe,
 } from "../mocks/db.js";
-import { getMockMyProfile, updateMockMyProfile } from "../mocks/profile";
+import { getMockMyProfile, updateMockMyProfile } from "../mocks/profile.js";
 
 const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
 

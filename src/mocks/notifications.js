@@ -14,7 +14,7 @@ function currentWeekStart() {
 
 export function getMockNotifications(user) {
   const email = user?.email || `staff-${user?.id ?? "mock"}@smart-scheduling.local`;
-  let exchangeNotifications = [];
+  let exchangeNotifications;
   try {
     const saved = JSON.parse(localStorage.getItem("smart-scheduling.mock-notifications.v1") || "[]");
     exchangeNotifications = (Array.isArray(saved) ? saved : []).filter((notification) =>

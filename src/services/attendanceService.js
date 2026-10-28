@@ -1,14 +1,14 @@
-import httpClient from "./httpClient";
-import { buildAttendance, adjustRecord, recordHistory } from "../mocks/attendanceMock";
-import { subscribe as dbSubscribe } from "../mocks/db";
+import httpClient from "./httpClient.js";
+import { buildAttendance, adjustRecord, recordHistory } from "../mocks/attendanceMock.js";
+import { subscribe as dbSubscribe } from "../mocks/db.js";
 import {
   createMockCheckIn,
   createMockCheckOut,
   getMockAttendance,
   getMockAttendanceConfig,
-} from "../mocks/attendance";
+} from "../mocks/attendance.js";
 
-const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
+const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
 
 // FR11 - check-in/out và chỉnh chấm công
 // Toàn bộ đọc/ghi mock đều đi qua src/mocks/db.js (Single Source of Truth)

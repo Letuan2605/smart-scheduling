@@ -1,4 +1,4 @@
-import { addMockAcceptedShift } from "./mySchedule";
+import { addMockAcceptedShift } from "./mySchedule.js";
 
 const STORAGE_KEY = "mockOpenShiftst";
 

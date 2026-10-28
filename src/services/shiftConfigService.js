@@ -1,7 +1,7 @@
 import httpClient from "./httpClient";
 import { getSavedShiftConfig, saveShiftConfigData } from "../mocks/shiftConfigMock";
 
-const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
+const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
 
 // Ca mẫu + ràng buộc lập lịch (chỉ gồm mã và số, xem toPayload trong shiftConfigData.js)
 // TODO: kiểm tra lại đường dẫn API và dạng dữ liệu với Backend (Laravel)

@@ -1,4 +1,4 @@
-import { getMockMySchedule } from "./mySchedule";
+import { getMockMySchedule } from "./mySchedule.js";
 
 const REQUESTS_KEY = "smart-scheduling.mock-shift-exchange.v1";
 const NOTIFICATIONS_KEY = "smart-scheduling.mock-notifications.v1";

@@ -4,11 +4,11 @@
  */
 import httpClient from "./httpClient.js";
 import { getWeeklyAvailability as dbGetWeeklyAvailability, isEmployeeAvailable, dbSubscribe } from "../mocks/db.js";
-import { getMockAvailability, saveMockAvailability } from "../mocks/availability";
+import { getMockAvailability, saveMockAvailability } from "../mocks/availability.js";
 
 export { isEmployeeAvailable };
 
-const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
+const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
 
 // FR04 / US08 - Đăng ký rảnh/bận hằng tuần (Staff)
 export const getMyAvailability = (params) =>

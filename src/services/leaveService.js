@@ -111,34 +111,6 @@ export async function submitLeave(data) {
   return res.data;
 }
 
-export async function cancelLeaveRequest(id) {
-  if (USE_MOCK) {
-    const list = getSavedLeaveRequests();
-    const target = list.find((r) => r.id === id);
-    if (!target) throw businessError("Không tìm thấy đơn xin nghỉ.");
-    const next = { ...target, status: "cancelled", cancelledAt: now() };
-    saveLeaveRequests(list.map((r) => (r.id === id ? next : r)));
-    return next;
-  }
-  const res = await httpClient.patch(`/leave/${id}`, { action: "cancel" });
-  return res.data;
-}
-
-export async function updateLeaveStatus(id, status) {
-  if (USE_MOCK) {
-    const list = getSavedLeaveRequests();
-    const target = list.find((r) => r.id === id);
-    if (!target) throw businessError("Không tìm thấy đơn xin nghỉ.");
-    const next = { ...target, status };
-    saveLeaveRequests(list.map((r) => (r.id === id ? next : r)));
-    return next;
-  }
-  const res = await httpClient.patch(`/leave/${id}`, { status });
-  return res.data;
-}
-
-export const confirmReplacement = (id, data) => httpClient.post(`/leave/${id}/replacement`, data).then((response) => response.data);
-
 export async function getReplacementSuggestions(id) {
   if (USE_MOCK) {
     const item = getSavedLeaveRequests().find((r) => r.id === id);
@@ -163,76 +135,77 @@ export async function approveLeave(id, managerNote = "") {
 
     // 2. Chặn duyệt khi ca đã bắt đầu
     const shiftDefsMap = { morning: "06:00", afternoon: "12:00", evening: "17:00" };
-    const shiftStart = shiftDefsMap[target.shiftId] || target.shiftTime?.split("-")[0]?.trim() || "06:00";
-    if (hasShiftStarted(target.isoDate, shiftStart)) {
-      throw businessError("Ca làm việc đã bắt đầu hoặc đã qua, không thể duyệt đơn xin nghỉ!");
+    const startTime = target.shiftTime?.split("-")[0]?.trim() || shiftDefsMap[target.shiftId] || "06:00";
+    if (hasShiftStarted(target.isoDate, startTime)) {
+      throw businessError("Ca làm việc đã bắt đầu hoặc đã qua, không thể duyệt nghỉ phép!");
     }
 
-    // Thực hiện duyệt
-    const res = transition(id, "approve", () => ({
+    // 3. Chặn duyệt khi đã có dữ liệu check-in
+    const db = loadDb();
+    const shiftNamesMap = { morning: "Sáng", afternoon: "Chiều", evening: "Tối" };
+    const expectedName = shiftNamesMap[target.shiftId] || target.shiftName;
+    const attRec = (db.attendance || []).find(
+      (a) =>
+        a.employeeId === target.employeeId &&
+        a.iso === target.isoDate &&
+        (!expectedName || a.shiftName.includes(expectedName) || (target.shiftName && a.shiftName.includes(target.shiftName))) &&
+        a.checkInMin != null
+    );
+    if (attRec) {
+      throw businessError("Nhân viên đã chấm công (check-in) cho ca này, không thể duyệt nghỉ phép!");
+    }
+
+    const next = transition(id, "approve", () => ({
       status: "approved",
-      managerNote,
+      managerNote: managerNote || "Đã duyệt đơn nghỉ.",
     }));
 
-    // K7: Xóa nhân viên khỏi ca trong lịch làm việc chính thức (db.schedules)
+    // K7: Đồng bộ vào db.schedules (gỡ người xin nghỉ khỏi ca)
     const schedules = getSavedSchedules();
-    if (target.shiftId && schedules) {
-      const day = new Date(target.isoDate);
+    if (next.shiftId && schedules) {
+      const day = new Date(next.isoDate);
       const dayIndex = (day.getDay() + 6) % 7;
       const dayKeys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
       const dayKey = dayKeys[dayIndex];
       if (dayKey) {
-        const shiftKey = `${target.shiftId}_${dayKey}`;
+        const shiftKey = `${next.shiftId}_${dayKey}`;
         if (schedules[shiftKey]) {
-          schedules[shiftKey].assigned = (schedules[shiftKey].assigned || []).filter((empId) => empId !== target.employeeId);
+          schedules[shiftKey].assigned = (schedules[shiftKey].assigned || []).filter(
+            (e) => (typeof e === "string" ? e : e?.id) !== next.employeeId
+          );
           saveSchedules(schedules);
         }
       }
     }
 
-    // K7: Đánh dấu "Nghỉ phép" vào bảng chấm công db.attendance
+    // K7: Đồng bộ vào db.attendance (onLeave: true)
     syncAttendanceLeave({
-      isoDate: target.isoDate,
-      employeeId: target.employeeId,
-      shiftId: target.shiftId,
-      shiftName: target.shiftName,
-      status: "leave",
+      employeeId: next.employeeId,
+      isoDate: next.isoDate,
+      shiftId: next.shiftId,
+      shiftName: next.shiftName,
+      leaveType: next.leaveType,
+      leaveId: next.id,
+      isApproved: true,
     });
 
-    return res;
+    return next;
   }
   const res = await httpClient.post(`/leave/${id}/approve`, { managerNote });
   return res.data;
 }
 
-// Quản lý từ chối đơn: pending -> rejected
+// Quản lý từ chối đơn: pending -> rejected. Bắt buộc có lý do để báo cho nhân viên.
 export async function rejectLeave(id, managerNote = "") {
-  if (USE_MOCK) {
-    return transition(id, "reject", () => ({
-      status: "rejected",
-      managerNote,
-      ...NO_REPLACEMENT,
-    }));
-  }
+  if (!managerNote.trim()) throw businessError("Vui lòng nhập lý do từ chối.");
+  if (USE_MOCK) return transition(id, "reject", () => ({ status: "rejected", managerNote: managerNote.trim() }));
   const res = await httpClient.post(`/leave/${id}/reject`, { managerNote });
   return res.data;
 }
 
-// Gợi ý người thay thế (dùng thuật toán nội bộ ở mock; khi có backend sẽ là endpoint riêng)
-export async function getReplacementCandidates(id) {
-  if (USE_MOCK) {
-    const list = getSavedLeaveRequests();
-    const req = list.find((r) => r.id === id);
-    if (!req) throw businessError("Không tìm thấy đơn xin nghỉ.");
-    return getAIReplacementCandidates(req);
-  }
-  const res = await httpClient.get(`/leave/${id}/replacement-candidates`);
-  return res.data;
-}
-
-// Quản lý chọn một ứng viên để gửi đề nghị: approved -> replacement_pending
-export async function suggestReplacement(id, candidate) {
-  const { replacementId, replacementName, replacementRole } = candidate;
+// Quản lý chọn người thay: approved -> replacement_pending.
+// Mới chỉ là gửi đề nghị; chưa tính là có người thay cho tới khi người đó nhận ca.
+export async function requestReplacement(id, { replacementId, replacementName, replacementRole }) {
   if (USE_MOCK) {
     return transition(id, "requestReplacement", (r) => {
       if (r.openShiftCreated) throw businessError("Ca trực mở đã được đăng, không thể chỉ định người thay trực tiếp.");
@@ -249,6 +222,22 @@ export async function suggestReplacement(id, candidate) {
   }
   const res = await httpClient.post(`/leave/${id}/replacement`, { replacementId });
   return res.data;
+}
+
+// Gợi ý người thay thế (dùng thuật toán nội bộ ở mock; khi có backend sẽ là endpoint riêng)
+export async function getReplacementCandidates(id) {
+  if (USE_MOCK) {
+    const list = getSavedLeaveRequests();
+    const req = list.find((r) => r.id === id);
+    if (!req) throw businessError("Không tìm thấy đơn xin nghỉ.");
+    return getAIReplacementCandidates(req);
+  }
+  const res = await httpClient.get(`/leave/${id}/replacement-candidates`);
+  return res.data;
+}
+
+export async function suggestReplacement(id, candidate) {
+  return requestReplacement(id, candidate);
 }
 
 // Người thay phản hồi đề nghị.
@@ -368,6 +357,35 @@ export function resetMockLeaveData() {
 }
 
 export const subscribeLeave = (listener) => dbSubscribe(listener);
+
+// ---------- Thao tác bổ sung cho Staff ----------
+export async function cancelLeaveRequest(id) {
+  if (USE_MOCK) {
+    const list = getSavedLeaveRequests();
+    const target = list.find((r) => r.id === id);
+    if (!target) throw businessError("Không tìm thấy đơn xin nghỉ.");
+    const next = { ...target, status: "cancelled", cancelledAt: now() };
+    saveLeaveRequests(list.map((r) => (r.id === id ? next : r)));
+    return next;
+  }
+  const res = await httpClient.patch(`/leave/${id}`, { action: "cancel" });
+  return res.data;
+}
+
+export async function updateLeaveStatus(id, status) {
+  if (USE_MOCK) {
+    const list = getSavedLeaveRequests();
+    const target = list.find((r) => r.id === id);
+    if (!target) throw businessError("Không tìm thấy đơn xin nghỉ.");
+    const next = { ...target, status };
+    saveLeaveRequests(list.map((r) => (r.id === id ? next : r)));
+    return next;
+  }
+  const res = await httpClient.patch(`/leave/${id}`, { status });
+  return res.data;
+}
+
+export const confirmReplacement = (id, data) => httpClient.post(`/leave/${id}/replacement`, data).then((response) => response.data);
 
 export {
   getSavedLeaveRequests,
