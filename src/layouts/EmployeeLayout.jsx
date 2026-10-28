@@ -5,9 +5,8 @@ import Logo from "../components/Logo";
 import MenuIcon from "../components/MenuIcon";
 
 const menu = [
-  { to: "/employees/Tong-quan", icon: "home", label: "Tổng quan" },
   { to: "/employees/schedule", icon: "calendar", label: "Lịch của tôi" },
-  { to: "/employees/availability", icon: "calendarClock", label: "Đăng ký thời gian rảnh" },
+  { to: "/employees/availability", icon: "calendarClock", label: "Đăng ký rảnh/bận" },
   { to: "/employees/shift-exchange", icon: "swap", label: "Đổi ca" },
   { to: "/employees/open-shifts", icon: "userPlus", label: "Ca trực mở" },
   { to: "/employees/leave", icon: "fileText", label: "Nghỉ phép" },

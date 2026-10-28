@@ -1,5 +1,6 @@
 // Service cho màn Tạo lịch tự động (US11, US12) và Lịch đã tạo.
 // Tập trung toàn bộ thao tác dữ liệu, tương tác Mock & API chuẩn hóa.
+import httpClient from "./httpClient.js";
 import {
   employeeRoster,
   getEmployeeById,
@@ -22,6 +23,7 @@ import {
 } from "../mocks/scheduleMock.js";
 import { WEEKLY_PATTERN } from "../mocks/workHoursMock.js";
 import { subscribe as dbSubscribe } from "../mocks/db.js";
+import { getMockMySchedule } from "../mocks/mySchedule.js";
 
 export {
   employeeRoster,
@@ -45,6 +47,7 @@ export {
   WEEKLY_PATTERN,
 };
 
+const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
 const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Lấy toàn bộ dữ liệu bảng lịch làm việc tuần */
@@ -77,3 +80,13 @@ export async function publishSchedule(schedules) {
 
 /** Lắng nghe thay đổi dữ liệu lịch làm việc để tự động cập nhật UI */
 export const subscribeSchedule = (listener) => dbSubscribe(listener);
+
+// ---------- API cho nhân viên / hệ thống chung ----------
+export const generateSchedule = (data) => httpClient.post("/schedule/generate", data).then((r) => r.data);
+export const getSchedule = (params) => httpClient.get("/schedule", { params }).then((r) => r.data);
+export const updateShift = (id, data) => httpClient.put(`/schedule/shifts/${id}`, data).then((r) => r.data);
+export const applySchedule = (data) => httpClient.post("/schedule/apply", data).then((r) => r.data);
+export const getMySchedule = (params) =>
+  USE_MOCK
+    ? Promise.resolve(getMockMySchedule(params))
+    : httpClient.get("/me/schedule", { params }).then((r) => r.data);

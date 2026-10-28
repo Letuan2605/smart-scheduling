@@ -6,6 +6,7 @@ import {
   updateEmployee as dbUpdateEmployee,
   subscribe as dbSubscribe,
 } from "../mocks/db.js";
+import { getMockMyProfile, updateMockMyProfile } from "../mocks/profile";
 
 const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
 
@@ -59,21 +60,31 @@ export async function lockEmployee(id, data) {
   return r.data;
 }
 
-export async function getMyProfile(params) {
+export async function getMyProfile(userOrParams) {
   if (USE_MOCK) {
+    if (userOrParams && (userOrParams.email || userOrParams.id || userOrParams.name)) {
+      return getMockMyProfile(userOrParams);
+    }
     const list = dbGetEmployees();
     return list[0] ?? null;
   }
-  const r = await httpClient.get("/me", { params });
+  const r = await httpClient.get("/me");
   return r.data;
 }
 
-export async function updateMyProfile(data) {
+export async function updateMyProfile(data, user) {
   if (USE_MOCK) {
+    if (user) {
+      return updateMockMyProfile(user, data);
+    }
     const list = dbGetEmployees();
     if (list[0]) return dbUpdateEmployee(list[0].id, data);
     return data;
   }
-  const r = await httpClient.put("/me", data);
-  return r.data;
+  const formData = new FormData();
+  formData.append("phone", data.phone);
+  formData.append("address", data.address);
+  if (data.avatar) formData.append("avatar", data.avatar);
+  formData.append("_method", "PUT");
+  return httpClient.post("/me", formData).then((r) => r.data);
 }

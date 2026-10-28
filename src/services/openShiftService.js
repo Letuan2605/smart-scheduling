@@ -5,6 +5,7 @@
 
 import httpClient from "./httpClient.js";
 import { getSavedOpenShifts, saveOpenShifts } from "../mocks/openShiftMock.js";
+import { acceptMockOpenShift, getMockOpenShifts } from "../mocks/openShifts.js";
 import { SHIFT_DEFS, WEEKLY_PATTERN } from "../mocks/workHoursMock.js";
 import {
   syncAttendanceOpenShiftClaim,
@@ -79,8 +80,15 @@ function officialShiftsOf(employeeId, date) {
   return name ? [{ date, startTime: SHIFT_DEFS[name].start, endTime: SHIFT_DEFS[name].end }] : [];
 }
 
-export const getOpenShifts = () =>
-  USE_MOCK ? Promise.resolve(getSavedOpenShifts()) : httpClient.get("/open-shifts").then((r) => r.data);
+export const getOpenShifts = (params) => {
+  if (USE_MOCK) {
+    if (params?.status) {
+      return Promise.resolve(getMockOpenShifts(params));
+    }
+    return Promise.resolve(getSavedOpenShifts());
+  }
+  return httpClient.get("/open-shifts", { params }).then((r) => r.data);
+};
 
 // p = { date, shiftCode, shiftName, startTime, endTime, role, needed, bonus?, note? }
 export async function createOpenShift(p) {
@@ -126,6 +134,12 @@ export async function cancelOpenShift(id) {
   commit(list, { ...s, cancelled: true });
   return { action: "cancelled" };
 }
+
+// Nhân viên bấm "Nhận ca" (dùng ở màn hình của Staff)
+export const acceptOpenShift = (id, data) =>
+  USE_MOCK
+    ? Promise.resolve(acceptMockOpenShift(id, data))
+    : httpClient.post(`/open-shifts/${id}/claims`, data).then((r) => r.data);
 
 // Nhân viên bấm "Nhận ca" (dùng ở màn hình của Staff). Ai gửi thành công trước được ghi nhận, người sau nhận lỗi
 // "Ca này đã có người nhận". Optimistic Locking: expectedVersion = version của ca lúc nhân viên mở danh sách;

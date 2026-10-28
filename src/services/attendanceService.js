@@ -1,6 +1,12 @@
 import httpClient from "./httpClient";
 import { buildAttendance, adjustRecord, recordHistory } from "../mocks/attendanceMock";
 import { subscribe as dbSubscribe } from "../mocks/db";
+import {
+  createMockCheckIn,
+  createMockCheckOut,
+  getMockAttendance,
+  getMockAttendanceConfig,
+} from "../mocks/attendance";
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
 
@@ -9,10 +15,26 @@ const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
 
 export const subscribeAttendance = (listener) => dbSubscribe(listener);
 
-// ---------- Staff (US24 - Check-in/out) - giữ nguyên như cũ ----------
-export const checkIn = (data) => httpClient.post("/attendance/check-in", data).then((r) => r.data);
-export const checkOut = (data) => httpClient.post("/attendance/check-out", data).then((r) => r.data);
-export const getAttendance = (params) => httpClient.get("/attendance", { params }).then((r) => r.data);
+// ---------- Staff (US24 - Check-in/out) ----------
+export const getAttendanceConfig = () =>
+  USE_MOCK
+    ? Promise.resolve(getMockAttendanceConfig())
+    : httpClient.get("/attendance/config").then((response) => response.data);
+
+export const checkIn = (data) =>
+  USE_MOCK
+    ? Promise.resolve(createMockCheckIn(data))
+    : httpClient.post("/attendance/check-in", data).then((response) => response.data);
+
+export const checkOut = (data) =>
+  USE_MOCK
+    ? Promise.resolve(createMockCheckOut(data))
+    : httpClient.post("/attendance/check-out", data).then((response) => response.data);
+
+export const getAttendance = (params) =>
+  USE_MOCK
+    ? Promise.resolve(getMockAttendance(params))
+    : httpClient.get("/attendance", { params }).then((response) => response.data);
 
 // ---------- Manager (US25 (Đối soát) & US26 (Điều chỉnh)) ----------
 

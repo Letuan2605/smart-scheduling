@@ -28,13 +28,13 @@ import EmployeeShiftExchangePage from "./pages/employees/ShiftExchangePage";
 import EmployeeOpenShiftPage from "./pages/employees/OpenShiftPage";
 import EmployeeLeavePage from "./pages/employees/LeavePage";
 import EmployeeAttendancePage from "./pages/employees/AttendancePage";
-import TongQuan from "./pages/employees/TongQuan";
-
 
 function Protected({ role, children }) {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== role) return <Navigate to={homeOf(user.role)} replace />;
+  const userRole = user.role === "employee" ? ROLES.STAFF : user.role;
+  const targetRole = role === "employee" ? ROLES.STAFF : role;
+  if (userRole !== targetRole) return <Navigate to={homeOf(user.role)} replace />;
   return children;
 }
 
@@ -51,7 +51,6 @@ export default function App() {
         <Route path="employees" element={<EmployeeListPage />} />
         <Route path="availability" element={<StaffAvailabilityPage />} />
         <Route path="shift-config" element={<ShiftConfigPage />} />
-        {/* Menu "Lịch làm việc" sổ ra 3 mục con: Tạo lịch tự động, Lịch đã tạo, Quản lý ca mẫu */}
         <Route path="schedule" element={<SchedulePage />} />
         <Route path="schedule/created" element={<CreatedSchedulePage />} />
         <Route path="work-hours" element={<WorkHoursPage />} />
@@ -74,7 +73,6 @@ export default function App() {
         <Route path="open-shifts" element={<EmployeeOpenShiftPage />} />
         <Route path="leave" element={<EmployeeLeavePage />} />
         <Route path="attendance" element={<EmployeeAttendancePage />} />
-        <Route path="Tong-quan" element={<TongQuan />} />
       </Route>
 
       <Route path="*" element={<Navigate to={user ? homeOf(user.role) : "/login"} replace />} />
