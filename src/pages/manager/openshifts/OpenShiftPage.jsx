@@ -169,7 +169,7 @@ export default function OpenShiftPage() {
                         )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-center">
-                        <StatusPill hex={STATUS[st].hex}>{STATUS[st].label}</StatusPill>
+                        <StatusPill hex={STATUS[st]?.hex || "#94a3b8"}>{STATUS[st]?.label || st}</StatusPill>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                         <RowActions label={`Thao tác với ca ${s.shiftName} ${dayLabel(s.date)}`} items={menuItems(s)} />

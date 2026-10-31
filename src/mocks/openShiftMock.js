@@ -38,12 +38,24 @@ export const fmtDate = (iso) => {
 
 export const dayLabel = (iso) => `${weekdayOf(iso)}, ${fmtDate(iso)}`;
 
-export const statusOf = (s) => {
-  if (s.cancelled) return { code: "cancelled", label: "Đã hủy", tone: "neutral" };
+export const startOf = (s) => {
+  if (!s || !s.date || !s.startTime) return new Date();
+  const [h, m] = s.startTime.split(":").map(Number);
+  const d = parseISO(s.date);
+  d.setHours(h || 0, m || 0, 0, 0);
+  return d;
+};
+
+export const statusOf = (s, now = new Date()) => {
+  if (!s) return "open";
+  if (s.cancelled) return "cancelled";
   const count = s.claims?.length || 0;
-  if (count >= s.needed) return { code: "filled", label: "Đã đủ người", tone: "success" };
-  if (count > 0) return { code: "partial", label: `Đang tuyển (${count}/${s.needed})`, tone: "warning" };
-  return { code: "open", label: `Đang tuyển (0/${s.needed})`, tone: "info" };
+  if (count >= s.needed) return "filled";
+  if (s.date && s.startTime) {
+    const shiftStart = startOf(s);
+    if (!isNaN(shiftStart.getTime()) && shiftStart <= now) return "closed";
+  }
+  return "open";
 };
 
 export const getCancelRule = (s) => {
@@ -178,6 +190,7 @@ export default {
   MAX_NEEDED,
   MAX_NOTE,
   dayLabel,
+  startOf,
   statusOf,
   weekdayOf,
   fmtDate,
