@@ -6,13 +6,14 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import Modal from "../../../components/Modal";
-import Button from "../../../components/Button";
-import Loading from "../../../components/Loading";
-import Table from "../../../components/Table";
-import { Field, inputClass } from "../../../components/FilterBar";
+import { Modal } from "../../../components/FormKit";
+import { Button } from "../../../components/FormKit";
+import { Loading } from "../../../components/FormKit";
+import { Table } from "../../../components/TableKit";
+import { Field, inputClass } from "../../../components/PageKit";
 import { StatusPill } from "../../../components/TableKit";
-import { initialsOf } from "../../../utils/format";
+import { initialsOf } from "../../../lib/formatters";
+
 import { useAuth } from "../../../context/AuthContext";
 import {
   getAttendanceHistory,

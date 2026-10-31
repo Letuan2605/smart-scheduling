@@ -1,8 +1,10 @@
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
-import NoticeBar from "../../../../shared/NoticeBar";
+import { NoticeBar } from "../../../../components/NoticeKit";
+
 import { getWeeklyStaffAvailability } from "../../../../services/availabilityService";
-import { useLiveData } from "../../../../hooks/useLiveData";
+import { useLiveData } from "../../../../lib/hooks";
+
 
 export default function SchedulePreparationBar({ weekMonday, fallbackCount = 5 }) {
   const [syncKey, setSyncKey] = useState(0);

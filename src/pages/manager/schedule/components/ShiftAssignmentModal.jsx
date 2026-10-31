@@ -1,8 +1,8 @@
 import { Avatar } from "../../../../components/TableKit";
 import { useState } from "react";
 import { Plus, AlertTriangle, UserPlus, CalendarDays } from "lucide-react";
-import Modal from "../../../../components/Modal";
-import Button from "../../../../components/Button";
+import { Modal } from "../../../../components/FormKit";
+import { Button } from "../../../../components/FormKit";
 import ShiftEmployeeRow from "./ShiftEmployeeRow";
 
 // Hộp thoại xem chi tiết ca và điều chỉnh phân công nhân sự trong ca

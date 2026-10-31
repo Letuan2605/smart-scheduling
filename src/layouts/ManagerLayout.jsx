@@ -9,11 +9,11 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import NotificationBell from "../components/NotificationBell";
-import Logo from "../components/Logo";
-import MenuIcon from "../components/MenuIcon";
+import { NotificationBell, Logo, MenuIcon } from "../components/NoticeKit";
 import AppShell from "../components/AppShell";
-import { MENU_GROUPS } from "../constants/menuConfig";
+import { MENU_GROUPS } from "../lib/menuConfig";
+
+
 
 // Trạng thái mục menu được chọn
 const ACTIVE_PILL = "bg-[#CBE3F0] font-medium text-[#0F172A] shadow-2xs";

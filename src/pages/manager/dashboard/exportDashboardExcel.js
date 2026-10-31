@@ -1,6 +1,7 @@
 import * as XLSX from "xlsx";
 import { roleLabel } from "../../../components/PageKit";
-import { pad, fmtDate } from "../../../utils/format";
+import { pad, fmtDate } from "../../../lib/formatters";
+
 import { STATUS_VI } from "../attendance/attendanceHelpers";
 
 /**

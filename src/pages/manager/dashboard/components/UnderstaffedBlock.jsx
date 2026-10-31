@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import Block from "./Block";
-import Table from "../../../../components/Table";
+import { Table } from "../../../../components/TableKit";
 import { StatusPill, RowActions } from "../../../../components/TableKit";
 import { roleLabel } from "../../../../components/PageKit";
 import { STATUS_HEX } from "../../attendance/attendanceHelpers";

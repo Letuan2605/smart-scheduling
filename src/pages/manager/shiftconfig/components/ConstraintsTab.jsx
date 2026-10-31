@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { RotateCcw, Save } from "lucide-react";
-import Button from "../../../../components/Button";
+import { Button } from "../../../../components/FormKit";
 import { CATEGORY, initialConstraints, constraintWarnings } from "../shiftConfigData";
 
 // Tab "Ràng buộc": chỉnh nháp, bấm "Lưu cấu hình" mới áp dụng.

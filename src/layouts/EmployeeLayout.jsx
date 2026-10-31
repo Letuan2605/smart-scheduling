@@ -9,11 +9,10 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import NotificationBell from "../components/NotificationBell";
-import Logo from "../components/Logo";
-import MenuIcon from "../components/MenuIcon";
+import { NotificationBell, Logo, MenuIcon } from "../components/NoticeKit";
 import AppShell from "../components/AppShell";
 import { getTodayAttendanceStatus, subscribeAttendance } from "../services/attendanceService";
+
 
 const ACTIVE_PILL = "bg-[#CBE3F0] font-medium text-[#0F172A] shadow-2xs";
 const IDLE_PILL = "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900";

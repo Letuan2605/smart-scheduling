@@ -1,6 +1,6 @@
 import { Avatar } from "../../../../components/TableKit";
-import Modal from "../../../../components/Modal";
-import Button from "../../../../components/Button";
+import { Modal } from "../../../../components/FormKit";
+import { Button } from "../../../../components/FormKit";
 import { Calendar, Edit3, PlusCircle } from "lucide-react";
 
 export default function ShiftDetailModal({

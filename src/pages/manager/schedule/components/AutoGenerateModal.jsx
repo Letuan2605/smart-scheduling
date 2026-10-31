@@ -3,8 +3,8 @@
  * Chức năng: Hộp thoại xác nhận chạy xếp ca tự động (mô phỏng)
  * Liên quan: US11 (Xếp lịch tự động - sau này thay bằng Python OR-Tools)
  */
-import Modal from "../../../../components/Modal";
-import Button from "../../../../components/Button";
+import { Modal } from "../../../../components/FormKit";
+import { Button } from "../../../../components/FormKit";
 import { Loader2, CheckCircle2 } from "lucide-react";
 
 export default function AutoGenerateModal({

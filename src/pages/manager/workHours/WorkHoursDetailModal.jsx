@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { getEmployeeShiftDetail } from "../../../services/workHoursService";
-import Loading from "../../../components/Loading";
-import ErrorMessage from "../../../components/ErrorMessage";
-import Button from "../../../components/Button";
-import Table from "../../../components/Table";
+import { Loading } from "../../../components/FormKit";
+import { ErrorMessage } from "../../../components/FormKit";
+import { Button } from "../../../components/FormKit";
+import { Table } from "../../../components/TableKit";
 import { Avatar, StatusPill } from "../../../components/TableKit";
 
 // Hộp thoại chi tiết giờ làm từng ca của một nhân viên (tách ra từ WorkHoursPage).

@@ -7,7 +7,8 @@
 // =============================================================================
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { ROLES } from "../../constants";
+import { ROLES } from "../../lib/constants";
+
 import { getDestinationPath, homeOf } from "./routeGuards";
 
 /**

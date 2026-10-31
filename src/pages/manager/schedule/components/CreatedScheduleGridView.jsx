@@ -1,6 +1,8 @@
 // Bảng ma trận lịch làm việc theo nhân viên x 7 ngày tuần (Grid View)
-import { DayHeaderCell, ScheduleShiftCard, EmptyShiftCell } from "../../../../components/ScheduleCell";
-import { SHIFT_COLORS } from "../../../../shared/shiftColors";
+import { DayHeaderCell, ScheduleShiftCard, EmptyShiftCell } from "../../../../components/CalendarKit";
+
+import { SHIFT_COLORS } from "../../../../lib/shiftColors";
+
 
 export default function CreatedScheduleGridView({
   days,

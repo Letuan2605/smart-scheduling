@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import {
   Calendar, ChevronLeft, ChevronRight, Cpu, CalendarDays, FileCheck2,
 } from "lucide-react";
-import Button from "../../../components/Button";
+import { Button } from "../../../components/FormKit";
 import { PageCard } from "../../../components/PageKit";
 import { SCHEDULE_TABS, WEEK_LABEL } from "./scheduleShared";
 import ScheduleConstraintsCard from "./components/ScheduleConstraintsCard";

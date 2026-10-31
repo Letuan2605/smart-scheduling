@@ -1,7 +1,8 @@
 /* eslint-disable react-refresh/only-export-components */
 import { Person, RowActions } from "../../../components/TableKit";
 import { roleLabel, contractLabel } from "../../../components/PageKit";
-import { formatMoney, fmtHours } from "../../../utils/format";
+import { formatMoney, fmtHours } from "../../../lib/formatters";
+
 
 export function ContractPill({ value }) {
   return (

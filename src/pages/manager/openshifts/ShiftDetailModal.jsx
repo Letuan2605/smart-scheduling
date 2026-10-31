@@ -1,7 +1,8 @@
-import Modal from "../../../components/Modal";
-import Button from "../../../components/Button";
+import { Modal } from "../../../components/FormKit";
+import { Button } from "../../../components/FormKit";
 import { Person, StatusPill } from "../../../components/TableKit";
-import { formatMoney } from "../../../utils/format";
+import { formatMoney } from "../../../lib/formatters";
+
 import { dayLabel, getCancelRule, getEditRule, statusOf } from "../../../services/openShiftService";
 import { REG_STATUS, STATUS } from "./openShiftData";
 

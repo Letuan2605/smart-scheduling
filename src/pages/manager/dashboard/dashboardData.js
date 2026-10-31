@@ -1,5 +1,6 @@
-import { formatMoney, formatNumber } from "../../../utils/format";
-import { SHIFT_COLORS } from "../../../shared/shiftColors";
+import { formatMoney, formatNumber } from "../../../lib/formatters";
+import { SHIFT_COLORS } from "../../../lib/shiftColors";
+
 
 export const PERIODS = [
   { value: "week", label: "Tuần này" },

@@ -31,13 +31,14 @@ import {
   subscribeLeave,
 } from "../../services/leaveService.js";
 import { PageHeader, PageCard, SearchInput } from "../../components/PageKit.jsx";
-import StatusTabs from "../../components/StatusTabs.jsx";
-import Table from "../../components/Table.jsx";
-import Button from "../../components/Button.jsx";
-import Modal from "../../components/Modal.jsx";
+import { StatusTabs } from "../../components/PageKit";
+import { Table } from "../../components/TableKit";
+import { Button } from "../../components/FormKit";
+import { Modal } from "../../components/FormKit";
 import { StatusBadge } from "../../components/TableKit.jsx";
-import { getShiftColors } from "../../shared/shiftColors.js";
-import STAFF_LAYOUT from "../../shared/layoutTokens.js";
+import { getShiftColors } from "../../lib/shiftColors.js";
+import STAFF_LAYOUT from "../../lib/layoutTokens.js";
+
 
 const STATUS_LABELS = {
   pending: "Chờ duyệt",

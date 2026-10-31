@@ -1,7 +1,7 @@
 import { useState } from "react";
-import Modal from "../../../../components/Modal";
-import Button from "../../../../components/Button";
-import { Field, inputClass } from "../../../../components/FilterBar";
+import { Modal } from "../../../../components/FormKit";
+import { Button } from "../../../../components/FormKit";
+import { Field, inputClass } from "../../../../components/PageKit";
 import { LEAVE_TYPES, roleLabel } from "../leaveShared";
 
 const SHIFTS = { "Ca sáng": "06:00 - 12:00", "Ca chiều": "12:00 - 17:00", "Ca tối": "17:00 - 22:00" };

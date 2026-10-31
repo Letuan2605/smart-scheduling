@@ -1,4 +1,5 @@
-import FilterSelect from "../../../components/FilterSelect";
+import { FilterSelect } from "../../../components/PageKit";
+
 import { SearchInput, StatusTabs, Toolbar } from "../../../components/PageKit";
 import { DEFAULT_FILTERS, ROLE_OPTIONS, TABS, TYPE_OPTIONS } from "./leaveShared";
 

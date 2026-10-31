@@ -7,11 +7,11 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
-import Loading from "../../../components/Loading";
-import ErrorMessage from "../../../components/ErrorMessage";
-import Button from "../../../components/Button";
-import Table from "../../../components/Table";
-import Modal from "../../../components/Modal";
+import { Loading } from "../../../components/FormKit";
+import { ErrorMessage } from "../../../components/FormKit";
+import { Button } from "../../../components/FormKit";
+import { Table } from "../../../components/TableKit";
+import { Modal } from "../../../components/FormKit";
 import { StatusBadge } from "../../../components/TableKit";
 import {
   PageCard,
@@ -28,12 +28,14 @@ import {
   inputClass,
 } from "../../../components/PageKit";
 import PayrollDetailModal from "./PayrollDetailModal";
-import { formatMoney, fmtHours } from "../../../utils/format";
+import { formatMoney, fmtHours } from "../../../lib/formatters";
+
 import { PERIOD_OPTIONS, CONTRACTS, PAY_COLORS, I } from "./payrollData";
 import { getPayrollColumns, getPayrollFooter } from "./payrollColumns";
 import { exportPayrollExcel } from "./exportPayrollExcel";
 import { usePayrollData } from "./hooks/usePayrollData";
-import { usePagination } from "../../../hooks/usePagination";
+import { usePagination } from "../../../lib/hooks";
+
 import { lockPayrollPeriod, unlockPayrollPeriod } from "../../../services/payrollService";
 
 function Icon({ d }) {

@@ -27,9 +27,11 @@ import {
   Lock,
   Check,
 } from "lucide-react";
-import Logo from "../../components/Logo";
-import Button from "../../components/Button";
-import { SHIFT_COLORS } from "../../shared/shiftColors";
+import { Logo } from "../../components/NoticeKit";
+import { Button } from "../../components/FormKit";
+
+import { SHIFT_COLORS } from "../../lib/shiftColors";
+
 
 const FONT = '"Be Vietnam Pro", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
 

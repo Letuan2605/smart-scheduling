@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { getEmployeePayslip } from "../../../services/payrollService";
-import Loading from "../../../components/Loading";
-import ErrorMessage from "../../../components/ErrorMessage";
-import Modal from "../../../components/Modal";
-import { formatMoney, fmtHours } from "../../../utils/format";
+import { Loading } from "../../../components/FormKit";
+import { ErrorMessage } from "../../../components/FormKit";
+import { Modal } from "../../../components/FormKit";
+import { formatMoney, fmtHours } from "../../../lib/formatters";
+
 import { PAY_COLORS } from "./payrollData";
 
 // Chi tiết lương một nhân viên (US27): từng ca (ngày, ca, giờ vào/ra, giờ tính lương, hệ số, thành tiền)

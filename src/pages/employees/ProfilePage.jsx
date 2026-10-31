@@ -33,10 +33,11 @@ import {
   resetPassword,
 } from "../../services/employeeService";
 import { PageHeader, PageCard } from "../../components/PageKit";
-import Button from "../../components/Button";
-import Modal from "../../components/Modal";
+import { Button } from "../../components/FormKit";
+import { Modal } from "../../components/FormKit";
 import { StatusBadge, initialsOf } from "../../components/TableKit";
-import STAFF_LAYOUT from "../../shared/layoutTokens.js";
+import STAFF_LAYOUT from "../../lib/layoutTokens.js";
+
 
 const MAX_AVATAR_SIZE = 2 * 1024 * 1024; // 2 MB
 

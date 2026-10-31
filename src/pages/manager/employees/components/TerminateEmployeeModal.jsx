@@ -1,5 +1,5 @@
-import Modal from "../../../../components/Modal";
-import Button from "../../../../components/Button";
+import { Modal } from "../../../../components/FormKit";
+import { Button } from "../../../../components/FormKit";
 
 /**
  * Hộp thoại xác nhận cho nhân viên thôi việc

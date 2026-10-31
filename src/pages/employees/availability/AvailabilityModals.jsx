@@ -4,8 +4,8 @@
 // US: US08 (Đăng ký lịch rảnh)
 // =============================================================================
 
-import Modal from "../../../components/Modal";
-import Button from "../../../components/Button";
+import { Modal } from "../../../components/FormKit";
+import { Button } from "../../../components/FormKit";
 
 /**
  * Hộp thoại xác nhận ghi đè khi sao chép lịch tuần trước

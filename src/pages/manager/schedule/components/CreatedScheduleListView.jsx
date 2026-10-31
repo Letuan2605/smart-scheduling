@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
-import Table from "../../../../components/Table";
-import { Person, StatusPill, RowActions } from "../../../../components/Tablekit";
+import { Table } from "../../../../components/TableKit";
+import { Person, StatusPill, RowActions } from "../../../../components/TableKit";
 
 // Bảng danh sách phân công ca làm việc chi tiết (List View)
 

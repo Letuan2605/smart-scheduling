@@ -15,18 +15,19 @@ import {
   toISO,
   countAvailabilitySlots,
 } from "../../../services/availabilityService.js";
-import { toVN, getNow, mondayOf, startOfDay } from "../../../utils/dateUtils.js";
-import { useLiveData } from "../../../hooks/useLiveData.js";
+import { toVN, getNow, mondayOf, startOfDay } from "../../../lib/dateUtils.js";
+import { useLiveData } from "../../../lib/hooks.js";
 import {
   PageCard,
   PageHeader,
   PeriodControl,
   Alert,
 } from "../../../components/PageKit.jsx";
-import NoticeBar from "../../../shared/NoticeBar.jsx";
-import Button from "../../../components/Button.jsx";
-import WeekShiftGrid from "../../../shared/WeekShiftGrid.jsx";
-import STAFF_LAYOUT from "../../../shared/layoutTokens.js";
+import { NoticeBar } from "../../../components/NoticeKit.jsx";
+import { Button } from "../../../components/FormKit";
+import { WeekShiftGrid } from "../../../components/CalendarKit.jsx";
+import STAFF_LAYOUT from "../../../lib/layoutTokens.js";
+
 import { formatSubmittedAt } from "./availabilityHelpers.js";
 import { CopyConfirmModal } from "./AvailabilityModals.jsx";
 

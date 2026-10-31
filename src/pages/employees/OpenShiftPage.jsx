@@ -28,20 +28,22 @@ import {
   fmtDate,
   validateClaim,
 } from "../../services/openShiftService.js";
-import { useLiveData } from "../../hooks/useLiveData.js";
+import { useLiveData } from "../../lib/hooks.js";
+
 import {
   PageCard,
   PageHeader,
   SearchInput,
   Alert,
 } from "../../components/PageKit.jsx";
-import StatusTabs from "../../components/StatusTabs.jsx";
-import Table from "../../components/Table.jsx";
+import { StatusTabs } from "../../components/PageKit";
+import { Table } from "../../components/TableKit";
 import { StatusBadge } from "../../components/TableKit.jsx";
-import Button from "../../components/Button.jsx";
-import Modal from "../../components/Modal.jsx";
-import { getShiftColors } from "../../shared/shiftColors.js";
-import STAFF_LAYOUT from "../../shared/layoutTokens.js";
+import { Button } from "../../components/FormKit";
+import { Modal } from "../../components/FormKit";
+import { getShiftColors } from "../../lib/shiftColors.js";
+import STAFF_LAYOUT from "../../lib/layoutTokens.js";
+
 
 const TABS = [
   { id: "open", label: "Ca phù hợp" },

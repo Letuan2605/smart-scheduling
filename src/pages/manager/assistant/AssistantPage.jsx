@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Plus, Send, Sparkles } from "lucide-react";
-import Button from "../../../components/Button";
+import { Button } from "../../../components/FormKit";
 import { PageCard } from "../../../components/PageKit";
 import { askAssistant, blocksToText, IS_MOCK } from "../../../services/assistantService";
 import MessageBubble, { Typing } from "./MessageBubble";

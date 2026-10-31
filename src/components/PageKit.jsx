@@ -1,8 +1,245 @@
-import { useLocation } from "react-router-dom";
-import StatusTabs from "./StatusTabs";
-import Button from "./Button";
-import MenuIcon from "./MenuIcon";
-import { getPageTitle } from "../constants/menuConfig";
+import { useLocation, NavLink } from "react-router-dom";
+import { Button } from "./FormKit.jsx";
+import { MenuIcon } from "./NoticeKit.jsx";
+import { getPageTitle } from "../lib/menuConfig";
+
+// Hàng tab dùng chung (StatusTabs)
+export function StatusTabs({
+  tabs = [],
+  value,
+  onChange,
+  counts = {},
+  variant = "pill",
+  className = "",
+}) {
+  if (variant === "pill") {
+    return (
+      <div className={`inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-100/70 p-1 text-[14px] ${className}`}>
+        {tabs.map((item) => {
+          const id = Array.isArray(item) ? item[0] : item.id ?? item.value ?? item.to;
+          const label = Array.isArray(item) ? item[1] : item.label;
+          const count = counts?.[id];
+          const isLink = Boolean(item.to);
+
+          if (isLink) {
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end
+                className={({ isActive }) =>
+                  `flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition-all ${
+                    isActive
+                      ? "bg-[#CBE3F0] text-[#0F172A] font-semibold shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
+                  }`
+                }
+              >
+                <span>{label}</span>
+                {count != null && (
+                  <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                    {count}
+                  </span>
+                )}
+              </NavLink>
+            );
+          }
+
+          const active = value === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onChange?.(id)}
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition-all ${
+                active
+                  ? "bg-[#CBE3F0] text-[#0F172A] font-semibold shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
+              }`}
+            >
+              <span>{label}</span>
+              {count != null && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    active ? "bg-white text-[#0F172A] shadow-2xs" : "bg-slate-200 text-slate-600"
+                  }`}
+                >
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="tablist"
+      className={`flex items-center gap-6 border-b border-[#E5ECF1] w-full min-w-0 max-w-full overflow-x-auto [scrollbar-width:none] ${className}`}
+    >
+      {tabs.map((item) => {
+        const id = Array.isArray(item) ? item[0] : item.id ?? item.value ?? item.to;
+        const label = Array.isArray(item) ? item[1] : item.label;
+        const count = counts?.[id];
+        const isLink = Boolean(item.to);
+
+        if (isLink) {
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end
+              className={({ isActive }) =>
+                `relative inline-flex items-center gap-1.5 pb-3 pt-1 text-[15px] whitespace-nowrap transition-colors outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A] focus-visible:rounded-xs cursor-pointer -mb-px ${
+                  isActive
+                    ? "border-b-2 border-[#0F172A] font-semibold text-[#0F172A]"
+                    : "border-b-2 border-transparent text-slate-600 hover:text-[#0F172A] hover:border-[#CBE3F0]"
+                }`
+              }
+            >
+              <span>{label}</span>
+              {count != null && (
+                <span className="text-[12px] text-slate-500 font-medium">({count})</span>
+              )}
+            </NavLink>
+          );
+        }
+
+        const active = value === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange?.(id)}
+            className={`relative inline-flex items-center gap-1.5 pb-3 pt-1 text-[15px] whitespace-nowrap transition-colors outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A] focus-visible:rounded-xs cursor-pointer -mb-px ${
+              active
+                ? "border-b-2 border-[#0F172A] font-semibold text-[#0F172A]"
+                : "border-b-2 border-transparent text-slate-600 hover:text-[#0F172A] hover:border-[#CBE3F0]"
+            }`}
+          >
+            <span>{label}</span>
+            {count != null && (
+              <span className="text-[12px] text-slate-500 font-medium">({count})</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Khung thẻ trắng dùng chung
+export function Card({ title, subtitle, action, children, className = "" }) {
+  return (
+    <section className={`rounded-xl border border-slate-200 bg-white p-5 shadow-sm ${className}`}>
+      {(title || action) && (
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-semibold text-[#0E1A3A]">{title}</h2>
+            {subtitle && <p className="mt-0.5 text-[13px] text-[#62718F]">{subtitle}</p>}
+          </div>
+          {action}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+// Bộ lọc Dropdown dùng chung
+export function FilterSelect({ label, value, onChange, options = [], className = "w-44" }) {
+  const hasAll = options.some((o) => (typeof o === "object" ? o.value : o) === "all");
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={`h-10 rounded-xl border border-slate-200 bg-white px-3 text-[14px] text-slate-800 outline-none focus:border-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/15 ${className}`}
+    >
+      {!hasAll && <option value="all">Tất cả {label ? label.toLowerCase() : ""}</option>}
+      {options.map((opt) => {
+        const val = typeof opt === "object" ? opt.value : opt;
+        const lbl = typeof opt === "object" ? opt.label : opt;
+        return (
+          <option key={val} value={val}>
+            {lbl}
+          </option>
+        );
+      })}
+    </select>
+  );
+}
+
+export const PERIOD_OPTIONS = [
+  { value: "today", label: "Hôm nay" },
+  { value: "week", label: "Tuần này" },
+  { value: "month", label: "Tháng này" },
+  { value: "range", label: "Tùy chọn" },
+];
+
+export function Field({ label, className = "", children }) {
+  return (
+    <div className={`w-full ${className}`}>
+      <label className="mb-1 block text-xs font-medium text-slate-500">{label}</label>
+      {children}
+    </div>
+  );
+}
+
+export function FilterBar({
+  children,
+  onClear,
+  canClear = true,
+  onExport,
+  exportDisabled = false,
+  exporting = false,
+  errors = [],
+}) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-end gap-4">
+        {children}
+
+        <div className="flex w-full shrink-0 gap-3 sm:ml-auto sm:w-auto">
+          {onClear && (
+            <button
+              type="button"
+              onClick={onClear}
+              disabled={!canClear}
+              className="h-11 flex-1 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+            >
+              Xóa bộ lọc
+            </button>
+          )}
+
+          {onExport && (
+            <button
+              type="button"
+              onClick={onExport}
+              disabled={exportDisabled || exporting}
+              className="h-11 flex-1 rounded-lg bg-[#3F62C4] px-5 text-sm font-medium text-white shadow-sm hover:bg-[#3251A8] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+            >
+              {exporting ? "Đang xuất..." : "Xuất Excel"}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {errors.length > 0 && (
+        <div className="mt-3 rounded-lg bg-rose-50 p-2.5 text-xs text-rose-600">
+          {errors.map((e, i) => (
+            <div key={i}>{e}</div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // Các phần dùng chung của trang quản lý (Chấm công, Giờ làm, Bảng lương, ...).
 // Đặt file tại: src/components/PageKit.jsx
@@ -678,7 +915,16 @@ export function Pagination({
   );
 }
 
-export { StatusPill, StatusBadge, Avatar, initialsOf } from "./TableKit";
-export { default as StatusTabs } from "./StatusTabs";
-export { default as NoticeBar } from "../shared/NoticeBar";
-export { default as WeekGrid } from "./WeekGrid";
+export { StatusPill, StatusBadge, Avatar, initialsOf } from "./TableKit.jsx";
+export { NoticeBar } from "./NoticeKit.jsx";
+export { WeekGrid } from "./CalendarKit.jsx";
+export default {
+  PageHeader,
+  StatusTabs,
+  Card,
+  FilterSelect,
+  FilterBar,
+  Field,
+  PERIOD_OPTIONS,
+};
+

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import Modal from "../../../../components/Modal";
-import Button from "../../../../components/Button";
+import { Modal } from "../../../../components/FormKit";
+import { Button } from "../../../../components/FormKit";
 
 // Hộp thoại từ chối đơn. Render với key={item.id} để ô lý do được làm trống mỗi lần mở.
 export default function RejectLeaveModal({ item, onClose, onConfirm }) {

@@ -7,12 +7,13 @@
 import { useState, useEffect, useMemo } from "react";
 import { AlertTriangle, CheckCircle2, Clock, UserX } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
-import Loading from "../../../components/Loading";
-import ErrorMessage from "../../../components/ErrorMessage";
-import AttendanceGrid from "../../../components/AttendanceGrid";
-import Table from "../../../components/Table";
-import Button from "../../../components/Button";
-import StatusTabs from "../../../components/StatusTabs";
+import { Loading } from "../../../components/FormKit";
+import { ErrorMessage } from "../../../components/FormKit";
+import { AttendanceGrid } from "../../../components/CalendarKit";
+
+import { Table } from "../../../components/TableKit";
+import { Button } from "../../../components/FormKit";
+import { StatusTabs } from "../../../components/PageKit";
 import {
   PageCard,
   StatStrip,
@@ -29,8 +30,10 @@ import {
   roleLabel,
   inputClass,
 } from "../../../components/PageKit";
-import { usePagination } from "../../../hooks/usePagination";
-import { getNow } from "../../../utils/dateUtils";
+import { usePagination } from "../../../lib/hooks";
+
+import { getNow } from "../../../lib/dateUtils";
+
 import { getEmployeeOptions } from "../../../services/workHoursService";
 import {
   getAttendanceRecords,

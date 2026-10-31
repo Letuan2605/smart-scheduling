@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
 import { Clock, CheckCircle2, TrendingUp, Moon } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
-import Loading from "../../../components/Loading";
-import ErrorMessage from "../../../components/ErrorMessage";
-import { PERIOD_OPTIONS } from "../../../components/FilterBar";
-import Table from "../../../components/Table";
+import { Loading } from "../../../components/FormKit";
+import { ErrorMessage } from "../../../components/FormKit";
+import { PERIOD_OPTIONS } from "../../../components/PageKit";
+import { Table } from "../../../components/TableKit";
 import {
   PageCard,
   StatStrip,
@@ -24,7 +24,8 @@ import { round1, signed } from "./workHoursData";
 import { getWorkHoursColumns, getWorkHoursFooter } from "./workHoursColumns";
 import { exportWorkHoursExcel } from "./exportWorkHoursExcel";
 import { useWorkHoursData } from "./hooks/useWorkHoursData";
-import { usePagination } from "../../../hooks/usePagination";
+import { usePagination } from "../../../lib/hooks";
+
 
 /**
  * US14 - Tổng hợp giờ làm (Manager) + US26 - Xuất Excel

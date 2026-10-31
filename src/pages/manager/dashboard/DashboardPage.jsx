@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "../../../context/AuthContext";
-import Loading from "../../../components/Loading";
-import ErrorMessage from "../../../components/ErrorMessage";
+import { Loading } from "../../../components/FormKit";
+import { ErrorMessage } from "../../../components/FormKit";
 import AssistantPanel from "../assistant/AssistantPanel";
 import {
   PageCard,

@@ -6,7 +6,7 @@
 
 import { Plus } from "lucide-react";
 import { employeeRoster } from "../../../services/scheduleService";
-import Button from "../../../components/Button";
+import { Button } from "../../../components/FormKit";
 import { PageCard, Pagination } from "../../../components/PageKit";
 import LeaveDetailModal from "./components/LeaveDetailModal";
 import RejectLeaveModal from "./components/RejectLeaveModal";

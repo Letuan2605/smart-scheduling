@@ -1,5 +1,5 @@
 import { CheckCircle2, Plus } from "lucide-react";
-import Button from "../../../components/Button";
+import { Button } from "../../../components/FormKit";
 import { PageCard, SearchInput, StatusTabs, Toolbar, Alert, inputClass } from "../../../components/PageKit";
 import { SHIFT_STATUS } from "./shiftConfigData";
 import ConstraintsTab from "./components/ConstraintsTab";

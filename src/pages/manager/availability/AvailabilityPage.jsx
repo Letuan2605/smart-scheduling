@@ -18,15 +18,14 @@ import {
   Pagination,
   inputClass,
 } from "../../../components/PageKit";
-import StatusTabs from "../../../components/StatusTabs";
-import { usePagination } from "../../../hooks/usePagination";
-import { getNow, mondayOf, startOfDay, addDays, toISO } from "../../../utils/dateUtils.js";
+import { StatusTabs } from "../../../components/PageKit";
+import { usePagination, useLiveData } from "../../../lib/hooks";
+import { getNow, mondayOf, startOfDay, addDays, toISO } from "../../../lib/dateUtils.js";
 import { getWeeklyStaffAvailability, subscribeAvailability } from "../../../services/availabilityService.js";
 import { getShiftConfig } from "../../../services/shiftConfigService.js";
-import { useLiveData } from "../../../hooks/useLiveData.js";
 import { useNavigate } from "react-router-dom";
 import { Sparkles, CalendarDays, Check, X, Clock } from "lucide-react";
-import Button from "../../../components/Button";
+import { Button } from "../../../components/FormKit";
 import { Avatar } from "../../../components/TableKit";
 import {
   ROLE_OPTIONS,
@@ -36,7 +35,8 @@ import {
   countAvailabilitySlots,
 } from "./availabilityHelpers.js";
 import { EmployeeDetailModal } from "./AvailabilityModals.jsx";
-import NoticeBar from "../../../shared/NoticeBar";
+import { NoticeBar } from "../../../components/NoticeKit";
+
 
 /**
  * Cụm nút hành động trên PageHeader của trang Khả năng làm việc Manager

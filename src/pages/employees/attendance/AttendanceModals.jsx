@@ -5,8 +5,8 @@
 // =============================================================================
 
 import { Clock, FileText, CheckCircle2, Info } from "lucide-react";
-import Modal from "../../../components/Modal";
-import Button from "../../../components/Button";
+import { Modal } from "../../../components/FormKit";
+import { Button } from "../../../components/FormKit";
 import { StatusBadge } from "../../../components/TableKit";
 import { STATUS_MAP, formatClock, formatDate, formatDuration } from "./attendanceHelpers";
 

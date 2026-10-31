@@ -35,14 +35,15 @@ import {
   cancelExplanation,
   getAttendanceRecordHistory,
 } from "../../../services/attendanceService";
-import { checkLocationWithinRadius } from "../../../utils/attendance";
+import { checkLocationWithinRadius } from "../../../lib/geoUtils";
 import { PageCard, PageHeader, StatStrip } from "../../../components/PageKit";
-import Button from "../../../components/Button";
-import StatusTabs from "../../../components/StatusTabs";
-import Table from "../../../components/Table";
+import { Button } from "../../../components/FormKit";
+import { StatusTabs } from "../../../components/PageKit";
+import { Table } from "../../../components/TableKit";
 import { StatusBadge } from "../../../components/TableKit";
-import { getShiftColors } from "../../../shared/shiftColors.js";
-import STAFF_LAYOUT from "../../../shared/layoutTokens.js";
+import { getShiftColors } from "../../../lib/shiftColors.js";
+import STAFF_LAYOUT from "../../../lib/layoutTokens.js";
+
 import {
   TIME_TABS,
   STATUS_MAP,

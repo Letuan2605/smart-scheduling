@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2, DollarSign } from "lucide-react";
-import Button from "../../../../components/Button";
-import { inputClass } from "../../../../components/FilterBar";
+import { Button } from "../../../../components/FormKit";
+import { inputClass } from "../../../../components/PageKit";
 
 export default function HolidaysConfigCard({ holidays = [], onChangeHolidays }) {
   const [newHoliday, setNewHoliday] = useState({ name: "", date: "", multiplier: 1.5 });

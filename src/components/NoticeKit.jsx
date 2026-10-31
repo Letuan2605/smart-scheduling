@@ -443,6 +443,9 @@ export function NotificationBell() {
   );
 }
 
+export const Badge = StatusBadge;
+export const Notice = NoticeBar;
+
 export default {
   Logo,
   MenuIcon,
@@ -450,4 +453,6 @@ export default {
   NotificationBell,
   StatusBadge,
   Avatar,
+  Badge,
+  Notice,
 };

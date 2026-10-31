@@ -33,19 +33,18 @@ import {
   getTodayAttendanceStatus,
   subscribeAttendance,
 } from "../../services/attendanceService";
-import Button from "../../components/Button";
+import { Button } from "../../components/FormKit";
 import { StatusBadge } from "../../components/TableKit";
 import { PageHeader, StatStrip } from "../../components/PageKit";
-import CalendarToolbar from "../../shared/CalendarToolbar";
-import WeekShiftGrid from "../../shared/WeekShiftGrid";
-import ShiftModal from "../../shared/ShiftModal";
+import { CalendarToolbar, WeekShiftGrid, ShiftModal } from "../../components/CalendarKit";
 import {
   getShiftColors,
   calculateScheduleStats,
   NEXT_SHIFT_BAR,
-} from "../../shared/shiftColors";
-import STAFF_LAYOUT from "../../shared/layoutTokens";
-import "../../shared/calendarStyles.css";
+} from "../../lib/shiftColors";
+import STAFF_LAYOUT from "../../lib/layoutTokens";
+import "../../components/calendarStyles.css";
+
 
 // Ngôn ngữ tiếng Việt cho FullCalendar
 const VI_LOCALE = {

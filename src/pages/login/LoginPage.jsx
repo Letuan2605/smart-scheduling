@@ -25,7 +25,8 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { login } from "../../services/authService";
 import { getDestinationPath } from "./routeGuards";
-import Logo from "../../components/Logo";
+import { Logo } from "../../components/NoticeKit";
+
 
 const FONT = '"Be Vietnam Pro", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

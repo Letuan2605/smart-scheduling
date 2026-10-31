@@ -4,8 +4,8 @@
 // US: US09 (Quản lý Khả năng làm việc của nhân viên)
 // =============================================================================
 
-import Modal from "../../../components/Modal";
-import Button from "../../../components/Button";
+import { Modal } from "../../../components/FormKit";
+import { Button } from "../../../components/FormKit";
 import { roleLabel, contractLabel, StatusBadge } from "../../../components/PageKit";
 import { Avatar } from "../../../components/TableKit";
 

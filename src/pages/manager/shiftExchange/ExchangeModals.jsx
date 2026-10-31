@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Modal from "../../../components/Modal";
+import { Modal } from "../../../components/FormKit";
 import { StatusPill } from "../../../components/TableKit";
 import { STATUS_META, shiftText } from "./exchangeShared";
 

@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
-import Button from "../../../../components/Button";
-import Loading from "../../../../components/Loading";
+import { Button } from "../../../../components/FormKit";
+import { Loading } from "../../../../components/FormKit";
 import { Avatar } from "../../../../components/TableKit";
 import { roleLabel } from "../leaveShared";
 import LeaveStatus from "./LeaveStatus";

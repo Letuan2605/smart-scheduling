@@ -1,7 +1,7 @@
 import { useState } from "react";
-import Modal from "../../../components/Modal";
-import Button from "../../../components/Button";
-import { Field, inputClass } from "../../../components/FilterBar";
+import { Modal } from "../../../components/FormKit";
+import { Button } from "../../../components/FormKit";
+import { Field, inputClass } from "../../../components/PageKit";
 import { MAX_NEEDED, MAX_NOTE, ROLES, dayLabel, getEditRule, validateOpenShift } from "../../../services/openShiftService";
 import { dayOptions } from "./openShiftData";
 

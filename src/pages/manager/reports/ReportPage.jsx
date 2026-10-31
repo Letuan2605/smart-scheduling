@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
-import Loading from "../../../components/Loading";
-import ErrorMessage from "../../../components/ErrorMessage";
-import Table from "../../../components/Table";
+import { Loading } from "../../../components/FormKit";
+import { ErrorMessage } from "../../../components/FormKit";
+import { Table } from "../../../components/TableKit";
 import { PageCard, ExportButton, Toolbar, Alert, inputClass } from "../../../components/PageKit";
-import { PERIOD_OPTIONS } from "../../../components/FilterBar";
+import { PERIOD_OPTIONS } from "../../../components/PageKit";
 import { REPORT_TYPES, PREVIEW_LIMIT } from "./reportData";
 import ReportStatsOverview from "./components/ReportStatsOverview";
 import ReportChartsGrid from "./components/ReportChartsGrid";

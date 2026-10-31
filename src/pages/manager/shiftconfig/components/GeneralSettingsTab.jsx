@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Calendar, Clock, RotateCcw, Save } from "lucide-react";
-import Button from "../../../../components/Button";
-import { Field, inputClass } from "../../../../components/FilterBar";
+import { Button } from "../../../../components/FormKit";
+import { Field, inputClass } from "../../../../components/PageKit";
 import { initialGeneralSettings } from "../shiftConfigData";
 import HolidaysConfigCard from "./HolidaysConfigCard";
 

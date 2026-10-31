@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import Button from "../../../../components/Button";
+import { Button } from "../../../../components/FormKit";
 import { Avatar } from "../../../../components/TableKit";
 
 // Một ứng viên thay thế do hệ thống gợi ý.

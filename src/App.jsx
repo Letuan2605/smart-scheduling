@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { ROLES } from "./constants";
+import { ROLES } from "./lib/constants";
+
 import { useAuth } from "./context/AuthContext";
 import { Protected, PublicOnly } from "./pages/login/ProtectedRoute";
 import { homeOf } from "./pages/login/routeGuards";

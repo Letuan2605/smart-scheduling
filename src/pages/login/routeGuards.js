@@ -2,7 +2,8 @@
 // File: src/pages/login/routeGuards.js
 // Tầng: Logic Định Tuyến & Phân Quyền (Pure JS - Không chứa JSX để chạy được trong cả Node test và React)
 // =============================================================================
-import { ROLES } from "../../constants/index.js";
+import { ROLES } from "../../lib/constants.js";
+
 
 /**
  * Trả về trang chính mặc định theo vai trò.
