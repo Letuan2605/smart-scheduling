@@ -120,6 +120,8 @@ export default function AssistantPage() {
 
   return (
     <PageCard
+      icon="bot"
+      breadcrumb={["Trợ lý", "Trợ lý AI"]}
       title={
         <span className="flex items-center gap-3">
           Trợ lý AI

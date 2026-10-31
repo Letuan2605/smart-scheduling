@@ -16,13 +16,13 @@ export function DayHeaderCell({ label, date, isToday, isWeekend, className = "" 
   return (
     <th
       className={`sticky top-0 z-20 border-b border-slate-200 px-1 py-2 text-center ${
-        isToday ? "bg-[#EEF2FB]" : "bg-white"
+        isToday ? "bg-[#F0F6FB]" : "bg-white"
       } ${className}`}
     >
-      <span className={`block text-[12px] font-semibold ${isWeekend ? "text-rose-500" : "text-slate-700"}`}>
+      <span className={`block text-[12px] font-semibold ${isWeekend ? "text-rose-500" : isToday ? "text-[#0F172A]" : "text-slate-700"}`}>
         {label}
       </span>
-      {date && <span className="block text-[11px] font-normal text-slate-500">{date}</span>}
+      {date && <span className={`block text-[11px] font-normal ${isToday ? "text-[#0F172A]/80" : "text-slate-500"}`}>{date}</span>}
     </th>
   );
 }
@@ -41,11 +41,7 @@ export function EmployeeRoleTag({ name, roleTag, id }) {
   );
 }
 
-const SHIFT_THEMES = {
-  morning: "border-sky-200 bg-sky-50 text-sky-800 hover:border-sky-300",
-  afternoon: "border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-300",
-  evening: "border-purple-200 bg-purple-50 text-purple-800 hover:border-purple-300",
-};
+import { getShiftColors } from "../shared/shiftColors.js";
 
 /**
  * Thẻ ca làm việc trong lưới lịch tuần
@@ -64,7 +60,7 @@ export function ScheduleShiftCard({
       <button
         type="button"
         onClick={onClick}
-        className="group relative flex h-11 w-full flex-col items-center justify-center rounded-lg border border-dashed border-rose-300 bg-rose-50/60 p-1 text-center text-rose-700 transition hover:bg-rose-100"
+        className="group relative flex h-11 w-full flex-col items-center justify-center rounded-lg border border-dashed border-rose-300 bg-rose-50/60 p-1 text-center text-rose-700 transition hover:bg-rose-100 cursor-pointer"
       >
         <span className="text-[11px] font-semibold">{name || "Ca trực"}</span>
         <span className="text-[10px] font-bold text-rose-600">Thiếu {missingCount} NV</span>
@@ -72,17 +68,23 @@ export function ScheduleShiftCard({
     );
   }
 
-  const theme = SHIFT_THEMES[shiftId] || SHIFT_THEMES.morning;
+  const shiftColors = getShiftColors(shiftId || name);
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`group relative flex h-11 w-full flex-col items-center justify-center rounded-lg border p-1 text-center transition hover:shadow-xs active:scale-95 ${theme}`}
+      style={{
+        backgroundColor: shiftColors.bg,
+        borderColor: shiftColors.border,
+        color: shiftColors.text,
+        borderLeftWidth: "3px",
+      }}
+      className="group relative flex h-11 w-full flex-col items-center justify-center rounded-lg border p-1 text-center transition hover:shadow-xs active:scale-95 cursor-pointer"
     >
       <span className="text-[11px] font-bold tracking-tight">{name}</span>
       {start && end && (
-        <span className="text-[9px] tabular-nums text-slate-500">
+        <span className="text-[9px] tabular-nums opacity-85">
           {start}-{end}
         </span>
       )}
@@ -95,9 +97,7 @@ export function ScheduleShiftCard({
  */
 export function EmptyShiftCell() {
   return (
-    <div className="flex h-11 w-full items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/40 text-[11px] text-slate-300">
-      —
-    </div>
+    <div className="flex h-11 w-full items-center justify-center rounded-lg border border-[#E5ECF1] bg-[#FAFBFC]" />
   );
 }
 

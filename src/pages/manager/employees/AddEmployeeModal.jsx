@@ -86,10 +86,10 @@ export default function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, 
           {form.createAccount && (
             <div className="space-y-4">
               <Field label="Email đăng nhập *">
-                <input type="email" name="email" value={form.email} onChange={handleChange} placeholder="nhanvien@gmail.com" className={fieldClass} />
+                <input type="email" name="email" autoComplete="off" value={form.email} onChange={handleChange} placeholder="nhanvien@gmail.com" className={fieldClass} />
               </Field>
               <Field label="Mật khẩu *">
-                <PasswordInput name="password" value={form.password} onChange={handleChange} placeholder="Nhập mật khẩu" />
+                <PasswordInput name="password" autoComplete="new-password" value={form.password} onChange={handleChange} placeholder="Nhập mật khẩu" />
               </Field>
               <label className="flex cursor-pointer items-center gap-2">
                 <input type="checkbox" name="changePasswordFirstLogin" checked={form.changePasswordFirstLogin} onChange={handleChange} className="h-4 w-4" />

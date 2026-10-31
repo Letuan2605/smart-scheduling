@@ -100,21 +100,65 @@ export default function WorkHoursPage() {
   const statItems = rangeError
     ? null
     : [
-        { key: "sched", icon: <Clock size={18} strokeWidth={1.8} />, label: "Giờ theo lịch", value: `${totals.scheduledHours}h`, note: `${totals.shiftCount} ca` },
-        { key: "actual", icon: <CheckCircle2 size={18} strokeWidth={1.8} />, label: "Giờ thực tế", value: `${totals.actualHours}h`, note: `${overallRatio}% so với lịch` },
+        {
+          key: "sched",
+          icon: <Clock size={16} strokeWidth={1.8} className="text-[#0F172A]" />,
+          dot: "#2B9FCF",
+          label: "Giờ theo lịch",
+          value: `${totals.scheduledHours}h`,
+          note: `${totals.shiftCount} ca phân công`,
+          footer: (
+            <>
+              <span>Tổng số ca:</span>
+              <span className="font-semibold text-[#0F172A] tabular-nums">{totals.shiftCount} ca</span>
+            </>
+          ),
+        },
+        {
+          key: "actual",
+          icon: <CheckCircle2 size={16} strokeWidth={1.8} className="text-[#0F172A]" />,
+          dot: "#2A9D8F",
+          label: "Giờ thực tế",
+          value: `${totals.actualHours}h`,
+          note: "Thực hiện so với lịch",
+          footer: (
+            <>
+              <span>Tỷ lệ hoàn thành:</span>
+              <span className="font-semibold text-emerald-700 tabular-nums">{overallRatio}%</span>
+            </>
+          ),
+        },
         {
           key: "diff",
-          icon: <TrendingUp size={18} strokeWidth={1.8} />,
+          icon: <TrendingUp size={16} strokeWidth={1.8} className="text-[#0F172A]" />,
+          dot: totals.diff >= 0 ? "#2A9D8F" : "#E76F51",
           label: "Chênh lệch",
           value: `${signed(totals.diff)}h`,
           note: totals.diff === 0 ? "Khớp kế hoạch" : totals.diff > 0 ? "Tăng ca" : "Thiếu giờ làm",
+          footer: (
+            <>
+              <span>Trạng thái:</span>
+              <span className="font-semibold text-[#0F172A] tabular-nums">
+                {totals.diff === 0 ? "Khớp KH" : totals.diff > 0 ? "Vượt KH" : "Thiếu giờ"}
+              </span>
+            </>
+          ),
         },
         {
           key: "night",
-          icon: <Moon size={18} strokeWidth={1.8} />,
+          icon: <Moon size={16} strokeWidth={1.8} className="text-[#0F172A]" />,
+          dot: "#8B5CF6",
           label: "Ca đêm và ngày lễ",
           value: `${round1(totals.nightHours + totals.holidayHours)}h`,
-          note: `Đêm ${totals.nightHours}h • Lễ ${totals.holidayHours}h`,
+          note: "Phụ cấp ngoài giờ chuẩn",
+          footer: (
+            <>
+              <span>Đêm / Lễ:</span>
+              <span className="font-semibold text-[#0F172A] tabular-nums">
+                {totals.nightHours}h / {totals.holidayHours}h
+              </span>
+            </>
+          ),
         },
       ];
 
@@ -124,6 +168,8 @@ export default function WorkHoursPage() {
 
   return (
     <PageCard
+      icon="clock"
+      breadcrumb={["Chấm công & Giờ làm", "Giờ làm"]}
       title="Giờ làm"
       subtitle="Tổng hợp giờ làm theo lịch so với thực tế, chênh lệch và phụ cấp tính lương."
       tabs={HR_TABS}
@@ -138,7 +184,7 @@ export default function WorkHoursPage() {
       }
       stats={statItems && <StatStrip items={statItems} />}
     >
-      {notice && <Alert tone="success" className="mt-4">{notice}</Alert>}
+      {notice && <Alert tone="success" className="mb-4">{notice}</Alert>}
 
       {/* THANH CÔNG CỤ (Toolbar chuẩn) */}
       <Toolbar

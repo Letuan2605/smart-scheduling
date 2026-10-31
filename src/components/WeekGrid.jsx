@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { getNow } from "../mocks/dateUtils";
+import { getNow } from "../utils/dateUtils";
 import { DayHeaderCell } from "./ScheduleCell";
 
 // Tầng: Thành phần dùng chung (Component / WeekGrid)
@@ -66,7 +66,7 @@ export default function WeekGrid({
   const tableMinWidth = employeeWidth + totalSummaryWidth + normalizedDays.length * dayMinWidth;
 
   return (
-    <div className={`overflow-hidden rounded-xl border border-slate-200 bg-white ${className}`}>
+    <div className={`overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs ${className}`}>
       {/* Hàng chú thích màu sắc trạng thái */}
       {legend && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-slate-100 bg-slate-50/50 px-4 py-2.5 text-xs text-slate-600">
@@ -147,7 +147,7 @@ export default function WeekGrid({
                   return (
                     <td
                       key={d.iso}
-                      className={`border-b border-slate-100 p-1 ${d.isToday ? "bg-[#EEF2FB]/60" : ""}`}
+                      className={`border-b border-slate-100 p-1 ${d.isToday ? "bg-[#D9E8F5]/50" : ""}`}
                     >
                       {cellContent || (
                         <div className="flex h-12 items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/40 text-[11px] text-slate-300">

@@ -1,42 +1,45 @@
 import httpClient from "./httpClient.js";
-import { listShifts, resolvePeriod } from "../mocks/workHoursMock.js";
-import { computePayroll, computeTotals, computeEmployeeDetail } from "../mocks/payrollMock.js";
-import {
-  lockPayrollPeriod as dbLockPayrollPeriod,
-  unlockPayrollPeriod as dbUnlockPayrollPeriod,
-  isPeriodLocked,
-  getPayrollLocks,
-  getPeriodRange,
-  toVN,
-  getNow,
-  startOfDay,
-  toISO,
-  subscribe as dbSubscribe,
-} from "../mocks/db.js";
+import { workHoursMock, payrollMock, db } from "./adapters/index.js";
+import { toVN, getNow, startOfDay, toISO } from "../utils/dateUtils.js";
 
-// Đơn giá lương giờ: giữ nguyên tên hàm cũ, logic lưu nằm ở mocks/payroll.js (dùng chung với Dashboard/Báo cáo)
-export { getSavedWageRates, saveWageRates, computeTotals, PAYROLL_COLUMNS } from "../mocks/payrollMock.js";
-export { getPayrollLocks, isPeriodLocked };
+const listShifts = (...args) => (workHoursMock?.listShifts ? workHoursMock.listShifts(...args) : []);
+const resolvePeriod = (...args) => (workHoursMock?.resolvePeriod ? workHoursMock.resolvePeriod(...args) : {});
 
-export const subscribePayroll = (listener) => dbSubscribe(listener);
+const computePayroll = (...args) => (payrollMock?.computePayroll ? payrollMock.computePayroll(...args) : []);
+const computeTotals = (...args) => (payrollMock?.computeTotals ? payrollMock.computeTotals(...args) : {});
+const computeEmployeeDetail = (...args) => (payrollMock?.computeEmployeeDetail ? payrollMock.computeEmployeeDetail(...args) : null);
+
+// Đơn giá lương giờ: giữ nguyên tên hàm cũ, logic lưu nằm ở mockAdapter
+export const getSavedWageRates = (...args) => (payrollMock?.getSavedWageRates ? payrollMock.getSavedWageRates(...args) : {});
+export const saveWageRates = (...args) => (payrollMock?.saveWageRates ? payrollMock.saveWageRates(...args) : undefined);
+export { computeTotals };
+export const PAYROLL_COLUMNS = payrollMock?.PAYROLL_COLUMNS || [];
+
+export const getPayrollLocks = (...args) => (db?.getPayrollLocks ? db.getPayrollLocks(...args) : []);
+export const isPeriodLocked = (...args) => (db?.isPeriodLocked ? db.isPeriodLocked(...args) : false);
+
+export const subscribePayroll = (listener) => {
+  if (db?.subscribe) return db.subscribe(listener);
+  return () => {};
+};
+
+const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
+const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const lockPayrollPeriod = async (periodKey) => {
-  if (USE_MOCK) return dbLockPayrollPeriod(periodKey);
+  if (USE_MOCK && db?.lockPayrollPeriod) return db.lockPayrollPeriod(periodKey);
   const res = await httpClient.post("/payroll/lock", { periodKey });
   return res.data;
 };
 
 export const unlockPayrollPeriod = async (periodKey) => {
-  if (USE_MOCK) return dbUnlockPayrollPeriod(periodKey);
+  if (USE_MOCK && db?.unlockPayrollPeriod) return db.unlockPayrollPeriod(periodKey);
   const res = await httpClient.post("/payroll/unlock", { periodKey });
   return res.data;
 };
 
 export const lockPayroll = lockPayrollPeriod;
 export const unlockPayroll = unlockPayrollPeriod;
-
-const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
-const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // US27 - Tổng hợp bảng lương theo kỳ
 // Trả về: { periodKey, periodLabel, from, to, rows, totals, isLocked, issues: { missingCheckout, missingShifts } }
@@ -74,11 +77,11 @@ export async function getPayrollSummary({ period = "month", from = "", to = "", 
     const isEnded = Boolean(range.to && todayIso > range.to);
 
     let overlapError = "";
-    if (periodKey && !isLocked) {
-      const newRange = getPeriodRange(periodKey);
+    if (periodKey && !isLocked && db?.getPeriodRange) {
+      const newRange = db.getPeriodRange(periodKey);
       if (newRange?.start && newRange?.end) {
         for (const lockedKey of locks) {
-          const lockedRange = getPeriodRange(lockedKey);
+          const lockedRange = db.getPeriodRange(lockedKey);
           if (lockedRange?.start && lockedRange?.end) {
             const hasOverlap = newRange.start <= lockedRange.end && newRange.end >= lockedRange.start;
             if (hasOverlap) {

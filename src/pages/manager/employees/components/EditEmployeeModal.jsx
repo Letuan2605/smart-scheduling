@@ -31,12 +31,12 @@ export default function EditEmployeeModal({
                 className={fieldClass}
               />
             </Field>
-            <Field label="Mật khẩu">
+            <Field label="Mật khẩu" helper="Để trống nếu không đổi mật khẩu">
               <PasswordInput
                 name="password"
                 value={form.password || ""}
                 onChange={onChange}
-                placeholder="Để trống nếu không đổi"
+                placeholder="Để trống nếu không đổi mật khẩu"
               />
             </Field>
           </div>

@@ -1,3 +1,6 @@
+// MOCK-ONLY: xóa khi có backend.
+import { getNow } from "./dateUtils.js";
+
 const ADDITIONS_KEY = "smart-scheduling.mock-schedule-additions";
 
 function toIsoDate(date) {
@@ -21,6 +24,10 @@ function shiftDate(weekStart, offset) {
 
 function readUser() {
   try {
+    if (typeof sessionStorage !== "undefined") {
+      const s = sessionStorage.getItem("user");
+      if (s) return JSON.parse(s);
+    }
     return JSON.parse(localStorage.getItem("user") || "null");
   } catch {
     return null;
@@ -98,7 +105,7 @@ export function addMockAcceptedShift(shift) {
 
 export function getMockMySchedule(params = {}) {
   const user = readUser();
-  const currentWeek = toIsoDate(getMonday(new Date()));
+  const currentWeek = toIsoDate(getMonday(getNow()));
   const weekStart = params.week_start ?? currentWeek;
   const previousWeek = shiftDate(currentWeek, -7);
   const nextWeek = shiftDate(currentWeek, 7);

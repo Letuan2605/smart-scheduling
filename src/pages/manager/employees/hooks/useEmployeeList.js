@@ -91,8 +91,8 @@ export function useEmployeeList() {
       emp
         ? {
             ...emp,
-            email: emp.account?.email || "",
-            password: emp.account?.password || "",
+            email: emp.account?.email || emp.email || "",
+            password: "", // Để trống khi sửa theo yêu cầu bảo mật
             hourlyWage: emp.hourlyWage ?? 28000,
             changePasswordFirstLogin: true,
           }
@@ -138,8 +138,9 @@ export function useEmployeeList() {
     if (!form.phone?.trim()) return setError("Vui lòng nhập số điện thoại.");
     if (hasAccount && !form.email?.trim()) return setError("Vui lòng nhập email đăng nhập.");
     if (hasAccount && isEmailTaken(form.email, selected.id))
-      return setError("Email này đã được dùng cho tài khoản khác.");
-    if (hasAccount && !form.password?.trim()) return setError("Mật khẩu không được để trống.");
+      return setError("Email đã được sử dụng.");
+    if (hasAccount && form.password?.trim() && form.password.trim().length < 8)
+      return setError("Mật khẩu phải có tối thiểu 8 ký tự.");
 
     const updatedWage = form.hourlyWage ? Number(form.hourlyWage) : selected.hourlyWage || 28000;
 
@@ -153,7 +154,8 @@ export function useEmployeeList() {
         role: form.role,
         hourlyWage: updatedWage,
         status: form.status || selected.status,
-        account: hasAccount ? { ...selected.account, email: form.email.trim(), password: form.password } : null,
+        email: hasAccount ? form.email.trim() : selected.email,
+        password: form.password?.trim() ? form.password.trim() : undefined,
       });
       setNotice(`Đã lưu thay đổi cho ${form.name.trim()}.`);
       closeModal();

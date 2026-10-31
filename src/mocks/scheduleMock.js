@@ -1,3 +1,4 @@
+// MOCK-ONLY: xóa khi có backend.
 // =============================================================================
 // DỮ LIỆU DÙNG CHUNG ĐỒNG BỘ 100% VỚI WORKHOURS, DASHBOARD VÀ CHẤM CÔNG
 // =============================================================================
@@ -458,10 +459,10 @@ export const generateInitialSchedules = () => {
 };
 
 // 7. LƯU TRỮ VÀ ĐỒNG BỘ QUA DB (SINGLE SOURCE OF TRUTH)
-export const getSavedSchedules = () => dbGetSavedSchedules();
-export const saveSchedules = (schedules) => dbSaveSchedules(schedules);
-export const confirmSchedule = (schedules) => dbConfirmSchedule(schedules);
-export const isScheduleConfirmed = () => dbIsScheduleConfirmed();
+export const getSavedSchedules = (...args) => dbGetSavedSchedules(...args);
+export const saveSchedules = (...args) => dbSaveSchedules(...args);
+export const confirmSchedule = (...args) => dbConfirmSchedule(...args);
+export const isScheduleConfirmed = (...args) => dbIsScheduleConfirmed(...args);
 
 // Kho ca mẫu đã được hợp nhất về db.shiftConfig (SMART_SCHEDULING_DB_V1)
 export const getSavedTemplates = () => {

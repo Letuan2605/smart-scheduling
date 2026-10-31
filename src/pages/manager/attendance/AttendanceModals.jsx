@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-imports */
 // =============================================================================
 // FILE NÀY LÀM GÌ: Toàn bộ hộp thoại chi tiết, điều chỉnh và lịch sử chấm công
 // Tầng: Thành phần hiển thị (Component / Modals)
@@ -14,7 +15,7 @@ import { Field, inputClass } from "../../../components/FilterBar";
 import { StatusPill } from "../../../components/TableKit";
 import { initialsOf } from "../../../utils/format";
 import { useAuth } from "../../../context/AuthContext";
-import { adjustAttendance, getAttendanceHistory } from "../../../services/attendanceService";
+import { getAttendanceHistory } from "../../../services/attendanceService";
 import {
   STATUS_LIST,
   STATUS_VI,
@@ -106,6 +107,11 @@ function AttendanceShiftItem({ row: r, onAdjust, onHistory }) {
             Thời lượng: <b className="font-semibold text-slate-900">{a != null && b != null ? fmtDuration(b - a) : "—"}</b>
           </span>
           <StatusPill hex={STATUS_HEX[r.status]}>{STATUS_VI[r.status] ?? r.status}</StatusPill>
+          {r.hasExplanation && (
+            <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-800 border border-sky-200">
+              Có giải trình
+            </span>
+          )}
           {r.adjusted && <span title="Đã chỉnh sửa" className="text-[13px] font-medium text-slate-500">✎ Đã sửa</span>}
         </div>
       </div>
@@ -195,8 +201,16 @@ function AttendanceDetailStats({ stats }) {
   );
 }
 
+import {
+  listExplanationsForManager,
+  approveExplanation,
+  rejectExplanation,
+  adjustMockAttendance,
+  getAttendanceRecordHistory,
+} from "../../../mocks/attendance";
+
 // -----------------------------------------------------------------------------
-// 4. HỘP THOẠI ĐIỀU CHỈNH CHẤM CÔNG (US26)
+// 4. HỘP THOẠI ĐIỀU CHỈNH CHẤM CÔNG (US26 & GIẢI TRÌNH)
 // -----------------------------------------------------------------------------
 export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
   const { user } = useAuth();
@@ -205,20 +219,58 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
     checkOut: adjusting?.checkOut || "",
     reason: "",
   });
+  const [rejectReason, setRejectReason] = useState("");
+  const [showRejectInput, setShowRejectInput] = useState(false);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // Tìm giải trình đang chờ của ca này (nếu có)
+  const pendingExp = useMemo(() => {
+    if (!adjusting) return null;
+    const list = listExplanationsForManager({ status: "pending" });
+    return (
+      list.find(
+        (e) =>
+          e.attendanceId === adjusting.id ||
+          e.shiftId === adjusting.id ||
+          (e.employeeId === adjusting.employeeId &&
+            e.date === adjusting.date &&
+            (e.shiftName === adjusting.shiftName || e.shiftName?.includes(adjusting.shiftName)))
+      ) || null
+    );
+  }, [adjusting]);
+
+  // Lấy lịch sử điều chỉnh của ca này
+  const historyList = useMemo(() => {
+    if (!adjusting?.id) return [];
+    return getAttendanceRecordHistory(adjusting.id);
+  }, [adjusting?.id, saving]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (adjusting) {
+      setForm({
+        checkIn: pendingExp?.proposedIn || adjusting.checkIn || "",
+        checkOut: pendingExp?.proposedOut || adjusting.checkOut || "",
+        reason: pendingExp ? `Duyệt theo giải trình: ${pendingExp.reason}` : "",
+      });
+      setShowRejectInput(false);
+      setRejectReason("");
+      setFormError("");
+    }
+  }, [adjusting, pendingExp]);
+
   if (!adjusting) return null;
 
+  // Xử lý lưu điều chỉnh thông thường (US26)
   const handleSave = async () => {
     setSaving(true);
     setFormError("");
     try {
-      await adjustAttendance(adjusting.id, {
+      adjustMockAttendance(adjusting.id, {
         checkIn: form.checkIn,
         checkOut: form.checkOut,
         reason: form.reason,
-        modifier: user?.id ?? user?.name ?? "manager",
+        modifier: user?.name || user?.id || "Quản lý",
       });
       onClose();
       onSaved?.("Đã lưu điều chỉnh chấm công. Số liệu tổng hợp giờ làm đã được cập nhật.");
@@ -229,48 +281,239 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
     }
   };
 
+  // Quản lý duyệt giải trình
+  const handleApprove = async () => {
+    if (!pendingExp) return;
+    setSaving(true);
+    setFormError("");
+    try {
+      const res = approveExplanation(pendingExp.id, {
+        inTime: form.checkIn,
+        outTime: form.checkOut,
+        note: form.reason || pendingExp.reason,
+      });
+      if (res && res.ok === false) {
+        setFormError(res.message || "Không thể duyệt giải trình.");
+        return;
+      }
+      onClose();
+      onSaved?.("Đã duyệt giải trình và áp dụng giờ chấm công mới cho nhân viên.");
+    } catch (err) {
+      setFormError(err?.message ?? "Lỗi duyệt giải trình.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Quản lý từ chối giải trình
+  const handleReject = async () => {
+    if (!pendingExp) return;
+    if (!rejectReason.trim()) {
+      setFormError("Vui lòng nhập lý do từ chối giải trình.");
+      return;
+    }
+    setSaving(true);
+    setFormError("");
+    try {
+      const res = rejectExplanation(pendingExp.id, { reason: rejectReason.trim() });
+      if (res && res.ok === false) {
+        setFormError(res.message || "Không thể từ chối giải trình.");
+        return;
+      }
+      onClose();
+      onSaved?.("Đã từ chối đơn giải trình của nhân viên.");
+    } catch (err) {
+      setFormError(err?.message ?? "Lỗi từ chối giải trình.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <Modal open={!!adjusting} title="Điều chỉnh chấm công" onClose={() => !saving && onClose()}>
+    <Modal open={!!adjusting} title="Điều chỉnh chấm công" onClose={() => !saving && onClose()} maxWidth="max-w-lg">
       <div className="space-y-4 text-[14px]">
+        {/* Banner nếu kỳ lương đã chốt */}
+        {adjusting.locked && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-[13px] font-medium text-rose-800">
+            Kỳ lương đã chốt, không thể điều chỉnh.
+          </div>
+        )}
+
+        {/* Thông tin nhân viên và ca */}
         <div className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
           <div>
             <p className="text-[13px] text-slate-600">Nhân viên</p>
             <p className="font-medium text-slate-900">{adjusting.employeeName} ({adjusting.employeeId})</p>
           </div>
           <div>
-            <p className="text-[13px] text-slate-600">Ca</p>
+            <p className="text-[13px] text-slate-600">Ca làm việc</p>
             <p className="font-medium text-slate-900">{adjusting.shiftName} • {adjusting.date} • {adjusting.scheduled}</p>
           </div>
         </div>
 
+        {/* Khối giải trình của nhân viên (nếu có giải trình chờ duyệt) */}
+        {pendingExp && (
+          <div className="rounded-xl border border-sky-200 bg-sky-50/80 p-3.5 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-sky-900 text-[13.5px] flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-sky-500" />
+                Giải trình từ nhân viên ({pendingExp.issueType === "missing_checkin" ? "Quên check-in" : "Quên check-out"})
+              </span>
+              <span className="text-[11.5px] text-sky-700">
+                {new Date(pendingExp.createdAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
+              </span>
+            </div>
+            <p className="text-[13px] text-sky-950">
+              Giờ đề nghị: <strong className="font-bold tabular-nums">{pendingExp.proposedIn} – {pendingExp.proposedOut}</strong>
+            </p>
+            <p className="text-[12.5px] text-slate-700 italic bg-white/70 rounded-md p-2 border border-sky-100">
+              “{pendingExp.reason}”
+            </p>
+          </div>
+        )}
+
+        {/* Form nhập giờ vào / ra */}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Giờ vào">
-            <input type="time" value={form.checkIn} onChange={(e) => setForm({ ...form, checkIn: e.target.value })} className={inputClass} />
+            <input
+              type="time"
+              value={form.checkIn}
+              disabled={adjusting.locked || saving}
+              onChange={(e) => setForm({ ...form, checkIn: e.target.value })}
+              className={inputClass}
+            />
           </Field>
           <Field label="Giờ ra">
-            <input type="time" value={form.checkOut} onChange={(e) => setForm({ ...form, checkOut: e.target.value })} className={inputClass} />
+            <input
+              type="time"
+              value={form.checkOut}
+              disabled={adjusting.locked || saving}
+              onChange={(e) => setForm({ ...form, checkOut: e.target.value })}
+              className={inputClass}
+            />
           </Field>
         </div>
 
+        {/* Lý do điều chỉnh */}
         <Field label="Lý do điều chỉnh (bắt buộc)">
           <textarea
-            rows={3}
+            rows={2}
             value={form.reason}
+            disabled={adjusting.locked || saving}
             onChange={(e) => setForm({ ...form, reason: e.target.value })}
             placeholder="Ví dụ: nhân viên quên chấm công ra, đã xác nhận với quản lý ca"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[14px] text-slate-900 focus:border-[#3F62C4] focus:outline-none focus:ring-2 focus:ring-[#3F62C4]/20"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[14px] text-slate-900 focus:border-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/20"
           />
         </Field>
 
+        {/* Form lý do từ chối nếu bấm từ chối giải trình */}
+        {showRejectInput && pendingExp && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 space-y-2">
+            <label className="block text-[13px] font-semibold text-rose-900">
+              Lý do từ chối giải trình (bắt buộc):
+            </label>
+            <textarea
+              rows={2}
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="Nhập lý do từ chối để thông báo cho nhân viên..."
+              className="w-full rounded-lg border border-rose-300 bg-white px-3 py-2 text-[13.5px] text-slate-900 focus:border-rose-600 focus:outline-none"
+            />
+            <div className="flex justify-end gap-2 pt-1">
+              <Button type="button" variant="outline" size="sm" onClick={() => setShowRejectInput(false)}>
+                Hủy từ chối
+              </Button>
+              <Button type="button" variant="danger" size="sm" onClick={handleReject} loading={saving}>
+                Xác nhận từ chối
+              </Button>
+            </div>
+          </div>
+        )}
+
         {formError && <p className="text-[13px] text-rose-700">{formError}</p>}
 
-        <div className="flex justify-end gap-3">
-          <Button type="button" variant="outline" size="lg" onClick={onClose} disabled={saving}>
-            Hủy
+        {/* Nút hành động */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-100">
+          <Button type="button" variant="outline" size="md" onClick={onClose} disabled={saving}>
+            Đóng
           </Button>
-          <Button type="button" size="lg" onClick={handleSave} loading={saving}>
-            {saving ? "Đang lưu…" : "Lưu"}
-          </Button>
+
+          <div className="flex items-center gap-2">
+            {pendingExp ? (
+              <>
+                {!showRejectInput && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    onClick={() => setShowRejectInput(true)}
+                    disabled={adjusting.locked || saving}
+                    className="text-rose-700 hover:bg-rose-50"
+                  >
+                    Từ chối
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  onClick={handleApprove}
+                  disabled={adjusting.locked || saving}
+                  loading={saving}
+                >
+                  Duyệt và áp dụng
+                </Button>
+              </>
+            ) : (
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                onClick={handleSave}
+                disabled={adjusting.locked || saving}
+                loading={saving}
+              >
+                {saving ? "Đang lưu…" : "Lưu điều chỉnh"}
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* KHU LỊCH SỬ CHỈNH SỬA (US26 - DÒNG THỜI GIAN DỌC) */}
+        <div className="pt-3 border-t border-slate-200">
+          <h4 className="text-[14px] font-bold text-[#0F172A] mb-3">Lịch sử chỉnh sửa</h4>
+          {historyList.length === 0 ? (
+            <p className="py-3 text-center text-[13px] text-slate-500 bg-slate-50 rounded-lg border border-slate-100">
+              Chưa có chỉnh sửa.
+            </p>
+          ) : (
+            <div className="space-y-3 relative pl-4 border-l-2 border-slate-200">
+              {historyList.map((item, idx) => (
+                <div key={idx} className="relative space-y-1 text-[13px]">
+                  <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-slate-400 border-2 border-white" />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-800">{item.by || "Quản lý"}</span>
+                    <span className="text-[11.5px] text-slate-500 tabular-nums">{item.at}</span>
+                  </div>
+                  <div className="text-[12.5px] text-slate-700 font-medium">
+                    <span>Giờ vào: {item.inBefore || "—"} → <strong>{item.inAfter || "—"}</strong></span> ·{" "}
+                    <span>Giờ ra: {item.outBefore || "—"} → <strong>{item.outAfter || "—"}</strong></span>
+                  </div>
+                  <p className="text-[12px] text-slate-600">Lý do: <em>{item.reason}</em></p>
+                  {(item.source === "explanation" || item.explanationId) && (
+                    <span className="inline-block rounded bg-sky-50 px-1.5 py-0.5 text-[10.5px] font-medium text-sky-800 border border-sky-200">
+                      Theo giải trình của nhân viên
+                    </span>
+                  )}
+                </div>
+              ))}
+              {/* Giờ gốc ban đầu ở mục cuối cùng */}
+              <div className="relative pt-2 text-[12.5px] text-slate-500 border-t border-slate-100">
+                <span className="font-medium text-slate-700">Giờ gốc ghi nhận ban đầu:</span>{" "}
+                Vào: {adjusting.originalCheckIn || adjusting.checkIn || "—"} – Ra: {adjusting.originalCheckOut || adjusting.checkOut || "—"}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </Modal>

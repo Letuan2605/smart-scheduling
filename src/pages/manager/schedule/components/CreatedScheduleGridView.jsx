@@ -1,5 +1,6 @@
 // Bảng ma trận lịch làm việc theo nhân viên x 7 ngày tuần (Grid View)
 import { DayHeaderCell, ScheduleShiftCard, EmptyShiftCell } from "../../../../components/ScheduleCell";
+import { SHIFT_COLORS } from "../../../../shared/shiftColors";
 
 export default function CreatedScheduleGridView({
   days,
@@ -9,22 +10,40 @@ export default function CreatedScheduleGridView({
 }) {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-      {/* Chú thích màu ca */}
+      {/* Chú thích màu ca dùng chung với Staff (Option B - Single Source of Truth) */}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-slate-100 bg-slate-50/50 px-4 py-2.5 text-xs text-slate-600">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-sky-400" />
+          <span
+            className="h-2.5 w-2.5 rounded-sm border"
+            style={{
+              backgroundColor: SHIFT_COLORS.morning.bg,
+              borderColor: SHIFT_COLORS.morning.border,
+            }}
+          />
           Ca sáng (06:00 - 12:00)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-amber-400" />
+          <span
+            className="h-2.5 w-2.5 rounded-sm border"
+            style={{
+              backgroundColor: SHIFT_COLORS.afternoon.bg,
+              borderColor: SHIFT_COLORS.afternoon.border,
+            }}
+          />
           Ca chiều (12:00 - 17:00)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-violet-400" />
+          <span
+            className="h-2.5 w-2.5 rounded-sm border"
+            style={{
+              backgroundColor: SHIFT_COLORS.evening.bg,
+              borderColor: SHIFT_COLORS.evening.border,
+            }}
+          />
           Ca tối (17:00 - 22:00)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-slate-200" />
+          <span className="h-2.5 w-2.5 rounded-sm border border-slate-300 bg-slate-200" />
           Không có ca
         </span>
         <span className="ml-auto text-slate-400">💡 Bấm vào ô để điều chỉnh phân công ca</span>

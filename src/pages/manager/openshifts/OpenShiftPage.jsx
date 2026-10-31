@@ -55,6 +55,8 @@ export default function OpenShiftPage() {
 
   return (
     <PageCard
+      icon="userPlus"
+      breadcrumb={["Duyệt yêu cầu", "Ca trực mở"]}
       title="Ca trực mở"
       subtitle={
         <>
@@ -70,7 +72,7 @@ export default function OpenShiftPage() {
     >
       <div>
         {notice && (
-          <div role={notice.type === "error" ? "alert" : "status"} className={`mt-4 rounded-lg border px-4 py-3 text-[14px] ${NOTICE[notice.type]}`}>
+          <div role={notice.type === "error" ? "alert" : "status"} className={`mb-4 rounded-lg border px-4 py-3 text-[14px] ${NOTICE[notice.type]}`}>
             {notice.message}
           </div>
         )}

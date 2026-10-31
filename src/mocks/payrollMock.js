@@ -1,3 +1,4 @@
+﻿// MOCK-ONLY: xóa khi có backend.
 // Dữ liệu cho lương (US27) - dùng chung cho Bảng lương, Báo cáo (US29) và Dashboard (US28)
 // Đọc và tính toán TRỰC TIẾP từ src/mocks/db.js (Single Source of Truth)
 import {

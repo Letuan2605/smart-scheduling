@@ -1,3 +1,4 @@
+﻿// MOCK-ONLY: xóa khi có backend.
 // Dữ liệu cho US29 - Báo cáo (xuất Excel).
 // Mọi báo cáo đều tính từ cùng nguồn với các màn hình tương ứng nên số liệu luôn khớp.
 // Mỗi báo cáo trả về dạng bảng chung: { title, sheetName, fileBase, periodLabel, columns, rows, footer?, extraSheets? }

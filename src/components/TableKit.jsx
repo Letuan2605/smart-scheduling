@@ -20,7 +20,7 @@ export function Avatar({ name, size = "md", className = "" }) {
       ? "h-12 w-12 text-[15px]"
       : "h-9 w-9 text-[12px]";
   return (
-    <span className={`grid shrink-0 place-items-center rounded-full bg-slate-100 font-semibold text-slate-600 ${cls} ${className}`}>
+    <span className={`grid shrink-0 place-items-center rounded-full bg-[#CBE3F0] font-semibold text-[#0F172A] shadow-2xs ${cls} ${className}`}>
       {initialsOf(name)}
     </span>
   );

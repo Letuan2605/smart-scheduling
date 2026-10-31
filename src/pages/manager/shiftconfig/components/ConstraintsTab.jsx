@@ -22,7 +22,7 @@ function Switch({ checked, label, onChange }) {
       aria-checked={checked}
       aria-label={label}
       onClick={onChange}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-[#3F62C4]" : "bg-slate-300"}`}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors cursor-pointer ${checked ? "bg-[#0F172A]" : "bg-slate-300"}`}
     >
       <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-5" : ""}`} />
     </button>
@@ -53,7 +53,7 @@ function ConstraintRow({ c, warning, onChange }) {
                 max={c.max}
                 value={c.value}
                 onChange={(e) => onChange({ value: e.target.value === "" ? "" : Number(e.target.value) })}
-                className={`h-10 w-20 rounded-md border bg-white px-2 text-center text-[15px] font-semibold text-slate-900 outline-none focus:ring-4 focus:ring-[#3F62C4]/20 ${bad ? "border-rose-500" : "border-slate-300 focus:border-[#3F62C4]"}`}
+                className={`h-10 w-20 rounded-md border bg-white px-2 text-center text-[15px] font-semibold text-slate-900 outline-none focus:ring-4 focus:ring-[#0F172A]/20 ${bad ? "border-rose-500" : "border-slate-300 focus:border-[#0F172A]"}`}
               />
               <span className="w-16 text-[14px] text-slate-600">{c.unit}</span>
             </>

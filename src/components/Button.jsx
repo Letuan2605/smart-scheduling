@@ -1,6 +1,6 @@
 // Nút dùng chung cho cả web (VIỆC 1 - Màu chủ đạo thống nhất).
 // Cách dùng:
-//   <Button>Lưu</Button>                              -> nút chính (primary: #3F62C4)
+//   <Button>Lưu</Button>                              -> nút chính (primary: #0F172A)
 //   <Button variant="secondary">Hủy</Button>          -> nút phụ (viền, nền trắng)
 //   <Button variant="outline">Xuất Excel</Button>     -> nút viền primary
 //   <Button variant="soft" size="sm">Chi tiết</Button>
@@ -10,19 +10,48 @@
 //   <Button icon={<svg .../>}>Thêm</Button>
 
 import React from "react";
+import {
+  Plus,
+  Check,
+  ArrowRight,
+  Send,
+  History,
+  UserPlus,
+  RefreshCw,
+  X,
+  Calendar,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
+
+const ICON_MAP = {
+  plus: Plus,
+  add: Plus,
+  check: Check,
+  arrow: ArrowRight,
+  send: Send,
+  history: History,
+  userPlus: UserPlus,
+  refresh: RefreshCw,
+  close: X,
+  x: X,
+  calendar: Calendar,
+  search: Search,
+  filter: SlidersHorizontal,
+};
 
 const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors " +
-  "outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0] focus-visible:outline-none " +
+  "inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-all cursor-pointer " +
+  "outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A] focus-visible:outline-none " +
   "disabled:cursor-not-allowed disabled:opacity-50";
 
 const VARIANTS = {
-  primary: "bg-[#3F62C4] text-white hover:bg-[#3452A8] active:scale-[0.99]",
-  secondary: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900",
-  outline: "border border-[#BFD0F5] bg-white text-[#3452A8] hover:bg-[#EEF3FD]",
-  soft: "bg-[#EEF2FB] text-[#314FA4] hover:bg-[#DAE4F8]",
-  ghost: "text-[#3B4C70] hover:bg-[#F2F6FC]",
-  danger: "bg-[#D64550] text-white hover:bg-[#B93842]",
+  primary: "bg-[#0F172A] text-white hover:bg-[#1E293B] shadow-2xs active:scale-[0.99]",
+  secondary: "border border-slate-200 bg-white text-[#0F172A] hover:bg-slate-50 hover:text-black shadow-2xs",
+  outline: "border border-slate-300 bg-white text-[#0F172A] hover:bg-[#F4F7F9] shadow-2xs",
+  soft: "bg-[#CBE3F0] text-[#0F172A] hover:bg-[#B7D6E7]",
+  ghost: "text-slate-600 hover:bg-slate-100 hover:text-[#0F172A]",
+  danger: "bg-[#D64550] text-white hover:bg-[#B93842] shadow-2xs",
 };
 
 const SIZES = {
@@ -43,9 +72,11 @@ export default function Button({
 }) {
   const renderedIcon = React.isValidElement(icon)
     ? icon
-    : typeof icon === "function" || (typeof icon === "object" && icon !== null && icon.$$typeof && !icon.props)
-      ? React.createElement(icon, { className: "h-4 w-4", "aria-hidden": "true" })
-      : icon;
+    : typeof icon === "string" && ICON_MAP[icon]
+      ? React.createElement(ICON_MAP[icon], { className: "h-4 w-4 shrink-0", "aria-hidden": "true" })
+      : typeof icon === "function" || (typeof icon === "object" && icon !== null && icon.$$typeof && !icon.props)
+        ? React.createElement(icon, { className: "h-4 w-4 shrink-0", "aria-hidden": "true" })
+        : null;
 
   return (
     <button

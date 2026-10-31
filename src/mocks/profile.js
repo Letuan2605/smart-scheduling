@@ -1,3 +1,4 @@
+﻿// MOCK-ONLY: xóa khi có backend.
 const STORAGE_PREFIX = "smart-scheduling.mock-profile";
 
 function storageKey(user) {

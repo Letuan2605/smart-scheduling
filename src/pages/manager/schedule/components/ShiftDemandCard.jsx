@@ -12,7 +12,7 @@ export default function ShiftDemandCard({
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="mb-5 flex items-start gap-3">
-        <div className="mt-0.5 rounded-lg bg-[#E8EEFB] p-2 text-[#3F62C4]">
+        <div className="mt-0.5 rounded-xl bg-[#CBE3F0] p-2 text-[#0F172A]">
           <Calendar size={20} />
         </div>
         <div>
@@ -32,10 +32,10 @@ export default function ShiftDemandCard({
               key={day.id}
               type="button"
               onClick={() => onToggleDay(day.id)}
-              className={`flex h-9 w-9 items-center justify-center rounded-lg text-xs font-semibold transition ${
+              className={`flex h-9 w-9 items-center justify-center rounded-lg text-xs font-semibold transition cursor-pointer ${
                 day.active
-                  ? "bg-[#3F62C4] text-white shadow-xs"
-                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  ? "bg-[#0F172A] text-white shadow-xs"
+                  : "border border-[#CBE3F0] bg-white text-[#0F172A] hover:bg-[#D9E8F5]"
               }`}
             >
               {day.label}
@@ -45,14 +45,14 @@ export default function ShiftDemandCard({
 
         {/* Cảnh báo Thứ 7 & Chủ nhật */}
         {!weekendConfigured && (
-          <div className="mt-4 rounded-xl border border-amber-200 bg-[#FFFBEB] p-3 text-xs">
+          <div className="mt-4 rounded-xl border border-amber-200/80 bg-amber-50/60 p-3 text-xs">
             <div className="flex items-start gap-2">
               <Info size={16} className="mt-0.5 shrink-0 text-amber-500" />
               <div>
-                <div className="font-semibold text-amber-800">
+                <div className="font-semibold text-amber-900">
                   Thứ 7 và Chủ nhật chưa thiết lập nhu cầu.
                 </div>
-                <div className="mt-0.5 text-amber-700">
+                <div className="mt-0.5 text-amber-800">
                   Bạn có thể sao chép nhu cầu cho T7 & CN hoặc thiết lập riêng.
                 </div>
               </div>
@@ -61,7 +61,7 @@ export default function ShiftDemandCard({
               <button
                 type="button"
                 onClick={onCopyWeekendDemand}
-                className="flex items-center gap-1.5 rounded-lg border border-[#3F62C4] bg-white px-2.5 py-1.5 text-xs font-medium text-[#3F62C4] shadow-xs hover:bg-[#E8EEFB]"
+                className="flex items-center gap-1.5 rounded-lg border border-[#CBE3F0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] shadow-xs hover:bg-[#D9E8F5] cursor-pointer"
               >
                 <Copy size={13} />
                 <span>Sao chép nhu cầu cho T7 & CN</span>
@@ -69,7 +69,7 @@ export default function ShiftDemandCard({
               <button
                 type="button"
                 onClick={onCustomWeekendDemand}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                className="rounded-lg border border-[#CBE3F0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-[#D9E8F5] cursor-pointer"
               >
                 Thiết lập riêng T7 & CN
               </button>

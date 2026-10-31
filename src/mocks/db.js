@@ -1,3 +1,4 @@
+// MOCK-ONLY: xóa khi có backend.
 import {
   getNow,
   setDemoNow as baseSetDemoNow,
@@ -7,6 +8,8 @@ import {
   addDays,
   toISO,
 } from "./dateUtils.js";
+import { assertTransition } from "../domain/statusFlow.js";
+import { ERROR_CODES, AppError } from "../services/adapters/errors.js";
 
 // =============================================================================
 // SEED_VERSION: Phiên bản dữ liệu mẫu (Seed Data Version - US25/US27/US28)
@@ -14,8 +17,11 @@ import {
 // v1: Khởi tạo DB SSOT tập trung ban đầu (1 key SMART_SCHEDULING_DB_V1).
 // v2: Bổ sung 3 loại đơn đổi ca A/B/C và tính ngày động theo getNow().
 // v3: Thêm trạng thái Upcoming & In-Progress, sửa mẫu số tỷ lệ ca hoàn thành (US22).
+// v4: Tách tài khoản users và nhân sự employees, lưu DATA_VERSION (Phase A fix).
+// v5: Thêm notifications collection, chuẩn hóa bản ghi availability theo mô hình C1.
 // =============================================================================
 export const SEED_VERSION = 3;
+export const DATA_VERSION = 5;
 
 export function setDemoNow(isoOrDate) {
   baseSetDemoNow(isoOrDate);
@@ -40,8 +46,8 @@ export function clearDemoNow() {
 }
 
 export { getNow, startOfDay, mondayOf, addDays, toISO };
-import { initialLeaveRequests, initialExchangeRequests, buildInitialOpenShifts, initialShiftTemplates, buildInitialLeaveRequests, buildInitialExchangeRequests, initialEmployees } from "./initialData.js";
-export { buildInitialLeaveRequests, buildInitialExchangeRequests };
+import { initialLeaveRequests, initialExchangeRequests, buildInitialOpenShifts, initialShiftTemplates, buildInitialLeaveRequests, buildInitialExchangeRequests, initialEmployees, initialUsers } from "./initialData.js";
+export { buildInitialLeaveRequests, buildInitialExchangeRequests, initialUsers };
 // =============================================================================
 // SMART SCHEDULING - SINGLE SOURCE OF TRUTH (SỔ CÁI CHUNG TOÀN HỆ THỐNG)
 // File: src/mocks/db.js
@@ -351,6 +357,15 @@ export function notifyListeners() {
   });
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("smart_scheduling_db_changed"));
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        const bc = new BroadcastChannel("smart_scheduling_live_sync");
+        bc.postMessage({ type: "db_changed", at: Date.now() });
+        bc.close();
+      } catch {
+        /* ignore */
+      }
+    }
   }
 }
 
@@ -359,6 +374,80 @@ export function notifyListeners() {
 // ==========================================
 let state = null;
 
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (!e.key || e.key === DB_STORAGE_KEY) {
+      resetDbCache();
+      listeners.forEach((fn) => {
+        try {
+          fn();
+        } catch {
+          /* ignore */
+        }
+      });
+    }
+  });
+  if (typeof BroadcastChannel !== "undefined") {
+    try {
+      const bc = new BroadcastChannel("smart_scheduling_live_sync");
+      bc.onmessage = () => {
+        resetDbCache();
+        listeners.forEach((fn) => {
+          try {
+            fn();
+          } catch {
+            /* ignore */
+          }
+        });
+      };
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+/**
+ * Khởi tạo danh sách thông báo ban đầu cho các tài khoản
+ */
+export function buildInitialNotifications(users = []) {
+  const list = [];
+  const now = getNow();
+  const timeStr = now.toISOString();
+
+  // Thông báo ban đầu cho Manager
+  const managers = (users || []).filter((u) => u.role === "manager");
+  managers.forEach((m) => {
+    list.push({
+      id: `NOTIF-INIT-MGR-${m.id}`,
+      recipientUserId: m.id,
+      title: "Hệ thống Smart Scheduling sẵn sàng",
+      message: "Chào mừng Quản lý. Hệ thống phân ca thông minh đã sẵn sàng hoạt động.",
+      type: "system",
+      link: "/manager/schedule",
+      relatedId: null,
+      isRead: false,
+      createdAt: timeStr,
+    });
+  });
+
+  // Thông báo ban đầu cho Staff
+  const staffs = (users || []).filter((u) => u.role === "staff");
+  staffs.forEach((s) => {
+    list.push({
+      id: `NOTIF-INIT-STF-${s.id}`,
+      recipientUserId: s.id,
+      title: "Đăng ký khả năng làm việc tuần mới",
+      message: "Vui lòng kiểm tra và gửi đăng ký lịch rảnh/bận trước hạn chót Thứ Sáu 23:59:59.",
+      type: "availability",
+      link: "/employees/availability",
+      relatedId: null,
+      isRead: false,
+      createdAt: timeStr,
+    });
+  });
+
+  return list;
+}
 
 /**
  * Khởi tạo toàn bộ dữ liệu giả lập chuẩn hóa ban đầu theo mốc thời gian getNow().
@@ -367,11 +456,15 @@ let state = null;
  */
 export function initDb(baseDate = getNow()) {
   state = null;
+  if (typeof globalThis !== "undefined") {
+    globalThis.__SMART_SCHEDULING_DB_STATE__ = null;
+  }
   if (typeof localStorage !== "undefined") {
     localStorage.removeItem(DB_STORAGE_KEY);
   }
   const currentMonday = mondayOf(startOfDay(baseDate));
-  const employees = defaultEmployees;
+  const employees = JSON.parse(JSON.stringify(defaultEmployees));
+  const users = JSON.parse(JSON.stringify(initialUsers));
   const shiftConfig = defaultShiftConfig;
   const availabilities = buildInitialAvailabilities(baseDate);
   const schedules = generateInitialScheduleDict(employees, toISO(currentMonday), availabilities);
@@ -379,11 +472,20 @@ export function initDb(baseDate = getNow()) {
 
   state = {
     seedVersion: SEED_VERSION,
+    dataVersion: DATA_VERSION,
     seedWeekMonday: toISO(currentMonday),
+    users,
     employees,
     shiftConfig,
     schedules,
     isScheduleConfirmed: false, // Ban đầu chưa xác nhận để Manager có thể chạy OR-Tools và bấm Xác nhận lịch
+    weeklySchedules: {
+      [toISO(currentMonday)]: {
+        status: "published",
+        schedules,
+        publishedAt: new Date().toISOString(),
+      },
+    },
     attendance,
     payrollLocks: ["2026-01", "2026-02"],
     payrollSnapshots: {},
@@ -391,13 +493,25 @@ export function initDb(baseDate = getNow()) {
     shiftExchanges: buildInitialExchangeRequests(baseDate),
     openShifts: buildInitialOpenShifts(baseDate),
     availabilities: buildInitialAvailabilities(baseDate),
+    notifications: buildInitialNotifications(users),
   };
   saveDb();
   notifyListeners();
   return state;
 }
 
+export function resetDbCache() {
+  state = null;
+  if (typeof globalThis !== "undefined") {
+    globalThis.__SMART_SCHEDULING_DB_STATE__ = null;
+  }
+}
+
 export function loadDb() {
+  if (typeof globalThis !== "undefined" && globalThis.__SMART_SCHEDULING_DB_STATE__) {
+    state = globalThis.__SMART_SCHEDULING_DB_STATE__;
+    return state;
+  }
   if (state) return state;
 
   let needsSave = false;
@@ -416,6 +530,8 @@ export function loadDb() {
     needsSave = true;
   }
 
+
+
   // VIỆC 3: Kiểm tra SEED_VERSION và độ lệch tuần để tự động nạp lại dữ liệu mẫu
   const now = getNow();
   const currentMondayIso = toISO(mondayOf(startOfDay(now)));
@@ -423,7 +539,15 @@ export function loadDb() {
     state.seedVersion !== SEED_VERSION ||
     (state.seedWeekMonday && state.seedWeekMonday !== currentMondayIso)
   ) {
+    const existingEmployees = state.employees;
+    const existingUsers = state.users;
     state = initDb(now);
+    if (existingEmployees && Array.isArray(existingEmployees) && existingEmployees.length > 0) {
+      state.employees = existingEmployees;
+    }
+    if (existingUsers && Array.isArray(existingUsers) && existingUsers.length > 0) {
+      state.users = existingUsers;
+    }
     needsSave = true;
   }
 
@@ -495,6 +619,16 @@ export function loadDb() {
     needsSave = true;
   }
 
+  // Chạy di chuyển dữ liệu (Migration) đảm bảo cấu trúc users tách biệt khỏi employees
+  const migrationChanged = runDataMigration(state);
+  if (migrationChanged) {
+    needsSave = true;
+  }
+
+  if (typeof globalThis !== "undefined") {
+    globalThis.__SMART_SCHEDULING_DB_STATE__ = state;
+  }
+
   if (needsSave) {
     saveDb();
   }
@@ -502,8 +636,144 @@ export function loadDb() {
   return state;
 }
 
+/**
+ * Di chuyển dữ liệu tự động khi nâng cấp DATA_VERSION
+ * Đảm bảo:
+ * 1. Khởi tạo danh sách users chuẩn và bảo toàn tài khoản Manager
+ * 2. Tách Manager ra khỏi employees (Manager không có bản ghi trong employees)
+ * 3. Đồng bộ userId, email và nâng cấp mật khẩu tối thiểu 8 ký tự
+ */
+export function runDataMigration(st) {
+  if (!st) return false;
+  let changed = false;
+
+  if (!st.users || !Array.isArray(st.users) || st.users.length === 0) {
+    st.users = JSON.parse(JSON.stringify(initialUsers));
+    changed = true;
+  }
+
+  // Đảm bảo luôn có tài khoản Quản lý duy nhất trong users
+  const mgrIdx = st.users.findIndex(
+    (u) => u.email === "quanly@smartscheduling.vn" || u.role === "manager"
+  );
+  if (mgrIdx === -1) {
+    st.users.unshift({
+      id: "USR-MGR-001",
+      email: "quanly@smartscheduling.vn",
+      password: "12345678", // CHỈ CHO MOCK, backend thật lưu password_hash
+      role: "manager",
+      status: "active",
+    });
+    changed = true;
+  } else {
+    if (st.users[mgrIdx].password === "123456") {
+      st.users[mgrIdx].password = "12345678";
+      changed = true;
+    }
+  }
+
+  // TÁCH RỜI HOÀN TOÀN: Xóa Manager khỏi employees (Yêu cầu 2)
+  const prevCount = (st.employees || []).length;
+  st.employees = (st.employees || []).filter(
+    (e) => e.id !== "QL001" && e.role !== "manager" && e.role !== "Quản lý" && e.roleTag !== "Manager"
+  );
+  if (st.employees.length !== prevCount) {
+    changed = true;
+  }
+
+  // Đồng bộ users cho các employees
+  st.employees.forEach((emp) => {
+    const empEmail = (emp.email || emp.account?.email || `${emp.id.toLowerCase()}@smartscheduling.vn`).trim().toLowerCase();
+    let user = st.users.find((u) => u.id === emp.userId || u.email.toLowerCase() === empEmail);
+    if (!user) {
+      user = {
+        id: emp.userId || `USR-${emp.id}`,
+        email: empEmail,
+        password: emp.account?.password && emp.account.password.length >= 8 ? emp.account.password : "12345678",
+        role: "staff",
+        status: emp.status === "Nghỉ việc" ? "inactive" : "active",
+      };
+      st.users.push(user);
+      changed = true;
+    } else {
+      if (user.password === "123456") {
+        user.password = "12345678";
+        changed = true;
+      }
+      if (emp.status === "Nghỉ việc" && user.status !== "inactive") {
+        user.status = "inactive";
+        changed = true;
+      }
+    }
+    emp.userId = user.id;
+    emp.email = user.email;
+  });
+
+  // 4. Đồng bộ collection notifications
+  if (!st.notifications || !Array.isArray(st.notifications)) {
+    st.notifications = buildInitialNotifications(st.users);
+    changed = true;
+  }
+
+  // 5. Chuẩn hóa collection availabilities theo mô hình dữ liệu mới (id, type, createdByUserId, version, logs)
+  if (Array.isArray(st.availabilities)) {
+    st.availabilities.forEach((av) => {
+      if (!av.type) {
+        av.type = "availability";
+        changed = true;
+      }
+      if (!av.version) {
+        av.version = 1;
+        changed = true;
+      }
+      if (!av.status) {
+        av.status = av.submittedAt ? "submitted" : "draft";
+        changed = true;
+      }
+      if (!av.createdByUserId) {
+        const emp = (st.employees || []).find((e) => e.id === av.employeeId);
+        av.createdByUserId = emp?.userId || av.employeeId;
+        changed = true;
+      }
+      if (!Array.isArray(av.logs)) {
+        av.logs = [
+          {
+            at: av.submittedAt || av.createdAt || new Date().toISOString(),
+            action: "created",
+            userId: av.createdByUserId,
+            note: "Khởi tạo dữ liệu khả năng làm việc",
+          },
+        ];
+        changed = true;
+      }
+    });
+  }
+
+  // 6. Lưu lịch theo từng tuần (weeklySchedules) với trạng thái draft hoặc published
+  if (!st.weeklySchedules || typeof st.weeklySchedules !== "object") {
+    st.weeklySchedules = {};
+    const curMonIso = st.seedWeekMonday || toISO(mondayOf(startOfDay(getNow())));
+    st.weeklySchedules[curMonIso] = {
+      status: "published",
+      schedules: st.schedules || {},
+      publishedAt: new Date().toISOString(),
+    };
+    changed = true;
+  }
+
+  if (st.dataVersion !== DATA_VERSION) {
+    st.dataVersion = DATA_VERSION;
+    changed = true;
+  }
+
+  return changed;
+}
+
 export function saveDb() {
   if (!state) return;
+  if (typeof globalThis !== "undefined") {
+    globalThis.__SMART_SCHEDULING_DB_STATE__ = state;
+  }
   try {
     if (typeof localStorage !== "undefined") {
       localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(state));
@@ -541,6 +811,14 @@ export function getEmployees(params = {}) {
   return list;
 }
 
+export function getUsers() {
+  return loadDb().users || [];
+}
+
+export function getUserById(id) {
+  return (loadDb().users || []).find((u) => u.id === id) ?? null;
+}
+
 export function getEmployeeById(id) {
   const db = loadDb();
   return db.employees.find((e) => e.id === id) ?? null;
@@ -568,6 +846,23 @@ export function addEmployee(data) {
   const nextNumber = db.employees.length + 1;
   const id = data.id || `NV${String(nextNumber).padStart(3, "0")}`;
 
+  const cleanEmail = String(data.email || data.account?.email || `${id.toLowerCase()}@smartscheduling.vn`).trim().toLowerCase();
+  const cleanPassword = String(data.password || data.account?.password || "12345678").trim();
+  const userId = data.userId || `USR-${id}`;
+
+  if (!db.users) db.users = [];
+  let user = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
+  if (!user) {
+    user = {
+      id: userId,
+      email: cleanEmail,
+      password: cleanPassword, // CHỈ CHO MOCK, backend thật lưu password_hash
+      role: "staff",
+      status: data.status === "Nghỉ việc" ? "inactive" : "active",
+    };
+    db.users.push(user);
+  }
+
   const role = data.role || "Phục vụ";
   const roleTag = data.roleTag || roleToTag(role);
   const hourlyWage = Number(data.hourlyWage) || 28000;
@@ -576,6 +871,7 @@ export function addEmployee(data) {
 
   const newEmp = {
     id,
+    userId: user.id,
     name: data.name,
     phone: data.phone || "",
     birthDate: data.birthDate || "",
@@ -584,9 +880,8 @@ export function addEmployee(data) {
     contract,
     hourlyWage,
     status,
-    email: data.account?.email || data.email || `${id.toLowerCase()}@coffeeshop.vn`,
+    email: cleanEmail,
     avatar: data.avatar || "",
-    account: data.account ?? (data.email ? { email: data.email, password: data.password || "123456", status: "active" } : null),
   };
 
   db.employees.push(newEmp);
@@ -605,12 +900,38 @@ export function updateEmployee(id, data) {
   const roleTag = data.roleTag !== undefined ? data.roleTag : roleToTag(role);
   const hourlyWage = data.hourlyWage !== undefined ? Number(data.hourlyWage) : curr.hourlyWage;
 
+  // Cập nhật tài khoản users tương ứng
+  const userIdx = (db.users || []).findIndex(
+    (u) => u.id === curr.userId || u.email.toLowerCase() === (curr.email || "").toLowerCase()
+  );
+
+  let updatedEmail = curr.email;
+  if (data.email) {
+    updatedEmail = String(data.email).trim().toLowerCase();
+    if (userIdx !== -1) {
+      db.users[userIdx].email = updatedEmail;
+    }
+  }
+
+  if (data.password && String(data.password).trim().length >= 8) {
+    if (userIdx !== -1) {
+      db.users[userIdx].password = String(data.password).trim();
+    }
+  }
+
+  const newStatus = data.status !== undefined ? data.status : curr.status;
+  if (userIdx !== -1 && data.status !== undefined) {
+    db.users[userIdx].status = newStatus === "Nghỉ việc" ? "inactive" : "active";
+  }
+
   db.employees[idx] = {
     ...curr,
     ...data,
+    email: updatedEmail,
     role,
     roleTag,
     hourlyWage,
+    status: newStatus,
   };
 
   saveDb();
@@ -619,10 +940,12 @@ export function updateEmployee(id, data) {
 }
 
 // Proxy array backward-compatible để các file cũ gọi `employeeRoster` hay `mockEmployees`
-// luôn đọc dữ liệu LIVE từ db.employees
+// luôn đọc dữ liệu LIVE từ db.employees (chỉ nhân sự trực ca, loại trừ Quản lý)
 export const liveEmployeeRoster = new Proxy([], {
   get(target, prop) {
-    const list = (loadDb().employees || []).filter((e) => e.status !== "Nghỉ việc");
+    const list = (loadDb().employees || []).filter(
+      (e) => e.status !== "Nghỉ việc" && e.role !== "manager" && e.role !== "Quản lý" && e.roleTag !== "Manager"
+    );
     if (prop === "length") return list.length;
     if (prop === Symbol.iterator) return list[Symbol.iterator].bind(list);
     if (typeof list[prop] === "function") return list[prop].bind(list);
@@ -1381,7 +1704,7 @@ function upcomingUnderstaffed(roleTag, shiftName) {
 function weekSchedule(roleTag, shiftName) {
   const db = loadDb();
   return db.employees
-    .filter((e) => e.status !== "Nghỉ việc" && (roleTag === "all" || e.roleTag === roleTag))
+    .filter((e) => e.status !== "Nghỉ việc" && e.role !== "manager" && e.role !== "Quản lý" && e.roleTag !== "Manager" && (roleTag === "all" || e.roleTag === roleTag))
     .map((e) => ({
       employee: e.name,
       shifts: Array.from({ length: 7 }, (_, i) => {
@@ -1599,10 +1922,12 @@ export function resolveEmployeeInfo(item, employeesList = []) {
   };
 }
 
-export function getSavedSchedules() {
+export function getSavedSchedules(weekMondayIso = null) {
   const db = loadDb();
   const activeEmps = (db.employees || defaultEmployees).filter((e) => e.status !== "Nghỉ việc");
-  const rawSched = db.schedules || generateInitialScheduleDict(activeEmps);
+  const rawSched = (weekMondayIso && db.weeklySchedules?.[weekMondayIso]?.schedules)
+    ? db.weeklySchedules[weekMondayIso].schedules
+    : (db.schedules || generateInitialScheduleDict(activeEmps));
   const employees = db.employees || defaultEmployees;
 
   // Resolve assigned trong mọi ca làm việc thành object nhân viên đầy đủ (bảo toàn lịch sử phân công)
@@ -1623,12 +1948,17 @@ export function getSavedSchedules() {
   return resolved;
 }
 
-export function saveSchedules(schedules) {
+export function saveSchedules(schedules, weekMondayIso = null) {
   const db = loadDb();
+  const curMonIso = toISO(mondayOf(startOfDay(getNow())));
+  const targetWeek = weekMondayIso || curMonIso;
+
+  if (!db.weeklySchedules) db.weeklySchedules = {};
+
+  let normalized = {};
   if (!schedules || typeof schedules !== "object") {
-    db.schedules = schedules;
+    normalized = schedules;
   } else {
-    const normalized = {};
     Object.entries(schedules).forEach(([shiftKey, slot]) => {
       if (!slot) {
         normalized[shiftKey] = slot;
@@ -1642,22 +1972,73 @@ export function saveSchedules(schedules) {
         assigned: assignedIds,
       };
     });
+  }
+
+  // Nếu tuần này đã từng công bố, thông báo cho nhân viên bị ảnh hưởng khi sửa đổi
+  const wasPublished = db.weeklySchedules[targetWeek]?.status === "published" || (targetWeek === curMonIso && db.isScheduleConfirmed);
+  if (wasPublished && typeof normalized === "object" && normalized !== null) {
+    const oldSched = db.weeklySchedules[targetWeek]?.schedules || db.schedules || {};
+    const affectedEmpIds = new Set();
+    const allKeys = new Set([...Object.keys(oldSched), ...Object.keys(normalized)]);
+    allKeys.forEach((k) => {
+      const oldArr = (oldSched[k]?.assigned || []).map((x) => (typeof x === "string" ? x : x?.id));
+      const newArr = (normalized[k]?.assigned || []).map((x) => (typeof x === "string" ? x : x?.id));
+      oldArr.forEach((id) => { if (id && !newArr.includes(id)) affectedEmpIds.add(id); });
+      newArr.forEach((id) => { if (id && !oldArr.includes(id)) affectedEmpIds.add(id); });
+    });
+
+    if (affectedEmpIds.size > 0) {
+      affectedEmpIds.forEach((empId) => {
+        const emp = (db.employees || []).find((e) => e.id === empId);
+        const user = (db.users || []).find((u) => u.id === emp?.userId || u.employeeId === empId);
+        if (user) {
+          addNotification({
+            recipientUserId: user.id,
+            title: "Lịch làm việc đã được cập nhật",
+            message: `Quản lý vừa điều chỉnh ca làm việc của bạn trong tuần ${targetWeek}. Vui lòng kiểm tra lại.`,
+            type: "schedule_updated",
+            link: `/employees/schedule?week=${targetWeek}`,
+          });
+        }
+      });
+    }
+  }
+
+  if (targetWeek === curMonIso) {
     db.schedules = normalized;
   }
+  const currentStatus = db.weeklySchedules[targetWeek]?.status || (db.isScheduleConfirmed ? "published" : "draft");
+  db.weeklySchedules[targetWeek] = {
+    status: currentStatus,
+    schedules: normalized,
+    publishedAt: currentStatus === "published" ? (db.weeklySchedules[targetWeek]?.publishedAt || new Date().toISOString()) : null,
+  };
+
   saveDb();
   notifyListeners();
   return getSavedSchedules();
 }
 
-export function isScheduleConfirmed() {
+export function isScheduleConfirmed(weekMondayIso = null) {
   const db = loadDb();
+  if (weekMondayIso && db.weeklySchedules?.[weekMondayIso]) {
+    return db.weeklySchedules[weekMondayIso].status === "published";
+  }
   return !!db.isScheduleConfirmed;
 }
 
-export function confirmSchedule(newSchedules) {
+export function confirmSchedule(newSchedules, weekMondayIso = null) {
   const db = loadDb();
+  const today = startOfDay(getNow());
+  const monday = mondayOf(today);
+  const curMonIso = toISO(monday);
+  const targetWeek = weekMondayIso || curMonIso;
+
+  if (!db.weeklySchedules) db.weeklySchedules = {};
+
+  let normalized = db.schedules || {};
   if (newSchedules) {
-    const normalized = {};
+    normalized = {};
     Object.entries(newSchedules).forEach(([shiftKey, slot]) => {
       if (!slot) {
         normalized[shiftKey] = slot;
@@ -1671,14 +2052,33 @@ export function confirmSchedule(newSchedules) {
         assigned: assignedIds,
       };
     });
-    db.schedules = normalized;
+    if (targetWeek === curMonIso) {
+      db.schedules = normalized;
+    }
   }
-  const schedules = db.schedules || {};
-  db.isScheduleConfirmed = true;
+
+  db.weeklySchedules[targetWeek] = {
+    status: "published",
+    schedules: normalized,
+    publishedAt: new Date().toISOString(),
+  };
+  if (targetWeek === curMonIso) {
+    db.isScheduleConfirmed = true;
+  }
+
+  // Gửi thông báo công bố lịch làm việc cho toàn bộ nhân viên (Staff)
+  const staffUsers = (db.users || []).filter((u) => u.role === "staff" && u.status === "active");
+  staffUsers.forEach((u) => {
+    addNotification({
+      recipientUserId: u.id,
+      title: "Lịch làm việc đã được công bố",
+      message: `Quản lý đã công bố lịch làm việc chính thức tuần ${targetWeek}. Vui lòng kiểm tra các ca trực của bạn.`,
+      type: "schedule_published",
+      link: `/employees/schedule?week=${targetWeek}`,
+    });
+  });
 
   // Đồng bộ các ca của tuần hiện tại vào db.attendance
-  const today = startOfDay(getNow());
-  const monday = mondayOf(today);
   const dayKeys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const shiftDefsMap = {
     morning: { name: "Sáng", ...SHIFT_DEFS["Sáng"] },
@@ -1692,7 +2092,7 @@ export function confirmSchedule(newSchedules) {
 
     ["morning", "afternoon", "evening"].forEach((sKey) => {
       const fullKey = `${sKey}_${dKey}`;
-      const shiftData = schedules[fullKey];
+      const shiftData = normalized[fullKey];
       if (!shiftData || !shiftData.assigned) return;
 
       const def = shiftDefsMap[sKey];
@@ -2393,8 +2793,10 @@ export function getWeeklyAvailability(weekMondayIso) {
   // Danh mục ca lấy từ cấu hình US10 (chỉ lấy ca đang kích hoạt)
   const shiftList = (db.shiftConfig?.shifts || []).filter((s) => s.active !== false);
 
-  // Loại bỏ hoàn toàn nhân viên trạng thái 'Nghỉ việc'
-  const activeEmployees = (db.employees || []).filter((e) => e.status !== "Nghỉ việc");
+  // Loại bỏ hoàn toàn nhân viên trạng thái 'Nghỉ việc' và Quản lý
+  const activeEmployees = (db.employees || []).filter(
+    (e) => e.status !== "Nghỉ việc" && e.role !== "manager" && e.role !== "Quản lý" && e.roleTag !== "Manager"
+  );
 
   // 7 cột Thứ 2 đến Chủ nhật kèm ngày cụ thể
   const days = Array.from({ length: 7 }, (_, i) => {
@@ -2472,32 +2874,226 @@ export function getWeeklyAvailability(weekMondayIso) {
 
 /**
  * Lưu đăng ký lịch rảnh của nhân viên cho 1 tuần (US08)
+ * - Tự động cập nhật số phiên bản (version)
+ * - Phát hiện xung đột ghi đè (Optimistic Locking CONFLICT)
+ * - Máy trạng thái (assertTransition)
+ * - Lưu vết lịch sử thay đổi (logs audit trail)
+ * - Tạo thông báo tự động cho Quản lý (addNotification)
  */
-export function saveStaffAvailability(employeeId, weekMondayIso, slots) {
+export function saveStaffAvailability(employeeId, weekMondayIso, slots, options = {}) {
+  const { expectedVersion = null, userId = null } = options;
   const db = loadDb();
   if (!db.availabilities) db.availabilities = [];
+
+  const emp = (db.employees || []).find((e) => e.id === employeeId);
+  const createdByUserId = userId || emp?.userId || employeeId;
 
   const existingIdx = db.availabilities.findIndex(
     (a) => a.employeeId === employeeId && a.weekMonday === weekMondayIso
   );
 
-  const newRecord = {
-    id: `avail_${employeeId}_${weekMondayIso}`,
-    employeeId,
-    weekMonday: weekMondayIso,
-    submittedAt: new Date().toISOString(),
-    slots: slots || {},
-  };
+  const nowIso = new Date().toISOString();
+  let record;
 
   if (existingIdx >= 0) {
-    db.availabilities[existingIdx] = newRecord;
+    const existing = db.availabilities[existingIdx];
+
+    // CONFLICT: Phát hiện xung đột khi sửa đồng thời
+    if (expectedVersion != null && existing.version != null && existing.version !== expectedVersion) {
+      throw new AppError(
+        ERROR_CODES.CONFLICT,
+        "Dữ liệu vừa được cập nhật, vui lòng tải lại.",
+        409,
+        { currentVersion: existing.version, expectedVersion }
+      );
+    }
+
+    // STATE TRANSITION: Chuyển đổi trạng thái qua máy trạng thái duy nhất
+    assertTransition("availability", existing.status || "submitted", "submitted");
+
+    const newVersion = (existing.version || 1) + 1;
+    const existingLogs = Array.isArray(existing.logs) ? existing.logs : [];
+
+    record = {
+      ...existing,
+      type: "availability",
+      slots: slots || {},
+      status: "submitted",
+      version: newVersion,
+      updatedAt: nowIso,
+      submittedAt: nowIso,
+      logs: [
+        ...existingLogs,
+        {
+          at: nowIso,
+          action: "updated",
+          userId: createdByUserId,
+          note: `Cập nhật lịch rảnh lần ${newVersion}`,
+        },
+      ],
+    };
+    db.availabilities[existingIdx] = record;
   } else {
-    db.availabilities.push(newRecord);
+    record = {
+      id: `avail_${employeeId}_${weekMondayIso}`,
+      type: "availability",
+      employeeId,
+      createdByUserId,
+      weekMonday: weekMondayIso,
+      status: "submitted",
+      slots: slots || {},
+      version: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      submittedAt: nowIso,
+      handledByUserId: null,
+      rejectReason: "",
+      logs: [
+        {
+          at: nowIso,
+          action: "created",
+          userId: createdByUserId,
+          note: "Gửi đăng ký lịch rảnh lần đầu",
+        },
+      ],
+    };
+    db.availabilities.push(record);
+  }
+
+  // THÔNG BÁO TỰ ĐỘNG GỬI QUẢN LÝ (SERVICE CREATES NOTIFICATION)
+  addNotification({
+    recipientUserId: "manager",
+    title: "Đăng ký lịch rảnh mới",
+    message: `Nhân viên ${emp?.name || employeeId} đã gửi đăng ký lịch rảnh tuần ${weekMondayIso}.`,
+    type: "availability_submitted",
+    link: "/manager/availability",
+    relatedId: record.id,
+  });
+
+  saveDb();
+  notifyListeners();
+  return record;
+}
+
+// =============================================================================
+// QUẢN LÝ THÔNG BÁO (NOTIFICATIONS STORE - US / SYSTEM)
+// =============================================================================
+export function getNotifications(userId) {
+  const db = loadDb();
+  if (!db.notifications) return [];
+  if (!userId) return db.notifications.map((n) => ({ ...n, read: Boolean(n.isRead || n.read) }));
+
+  const matchedIds = new Set([userId]);
+  const emp = (db.employees || []).find((e) => e.id === userId || e.userId === userId);
+  if (emp) {
+    matchedIds.add(emp.id);
+    if (emp.userId) matchedIds.add(emp.userId);
+  }
+
+  const targetUser =
+    (db.users || []).find((u) => u.id === userId || u.employeeId === userId) ||
+    (emp?.userId ? (db.users || []).find((u) => u.id === emp.userId) : null) ||
+    (userId === "QL001" || userId === "USR-MGR-001" || userId === "manager"
+      ? (db.users || []).find((u) => u.role === "manager")
+      : null);
+
+  if (targetUser) {
+    matchedIds.add(targetUser.id);
+    if (targetUser.employeeId) matchedIds.add(targetUser.employeeId);
+    if (targetUser.role === "manager") {
+      matchedIds.add("QL001");
+      matchedIds.add("USR-MGR-001");
+      matchedIds.add("manager");
+    }
+  }
+
+  return db.notifications
+    .filter((n) => matchedIds.has(n.recipientUserId))
+    .map((n) => ({ ...n, read: Boolean(n.isRead || n.read) }))
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+
+export function addNotification({ recipientUserId, title, message, type = "general", link = "", relatedId = null }) {
+  const db = loadDb();
+  if (!db.notifications) db.notifications = [];
+
+  const createdNotifications = [];
+  const nowIso = new Date().toISOString();
+
+  if (recipientUserId === "manager") {
+    const managers = (db.users || []).filter((u) => u.role === "manager");
+    managers.forEach((m) => {
+      const notif = {
+        id: `NOTIF-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
+        recipientUserId: m.id,
+        title,
+        message,
+        type,
+        link,
+        relatedId,
+        isRead: false,
+        read: false,
+        createdAt: nowIso,
+      };
+      db.notifications.unshift(notif);
+      createdNotifications.push(notif);
+    });
+  } else {
+    const notif = {
+      id: `NOTIF-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
+      recipientUserId,
+      title,
+      message,
+      type,
+      link,
+      relatedId,
+      isRead: false,
+      read: false,
+      createdAt: nowIso,
+    };
+    db.notifications.unshift(notif);
+    createdNotifications.push(notif);
   }
 
   saveDb();
   notifyListeners();
-  return newRecord;
+  return createdNotifications;
+}
+
+export function markNotificationRead(id, userId) {
+  const db = loadDb();
+  if (!db.notifications) return null;
+  const target = db.notifications.find((n) => n.id === id && (!userId || n.recipientUserId === userId));
+  if (target) {
+    target.isRead = true;
+    target.read = true;
+    target.readAt = new Date().toISOString();
+    target.read_at = target.readAt;
+    saveDb();
+    notifyListeners();
+  }
+  return target;
+}
+
+export function markAllNotificationsRead(userId) {
+  const db = loadDb();
+  if (!db.notifications) return [];
+  const updated = [];
+  const nowIso = new Date().toISOString();
+  db.notifications.forEach((n) => {
+    if (!userId || n.recipientUserId === userId) {
+      if (!n.isRead) {
+        n.isRead = true;
+        n.readAt = nowIso;
+        updated.push(n);
+      }
+    }
+  });
+  if (updated.length > 0) {
+    saveDb();
+    notifyListeners();
+  }
+  return updated;
 }
 
 

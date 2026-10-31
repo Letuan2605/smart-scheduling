@@ -1,3 +1,4 @@
+﻿// MOCK-ONLY: xóa khi có backend.
 // =============================================================================
 // File: src/mocks/dateUtils.js
 // Tầng: Kho dữ liệu giả (Mocks) - Quản lý thời gian giả lập demo hệ thống

@@ -1,3 +1,4 @@
+﻿// MOCK-ONLY: xóa khi có backend.
 import {
   liveEmployeeRoster,
   pad,

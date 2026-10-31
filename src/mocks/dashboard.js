@@ -1,3 +1,4 @@
+﻿// MOCK-ONLY: xóa khi có backend.
 // Dữ liệu giả cho màn Tổng quan (FR10). Khi có Backend thì bỏ file này.
 export const mockDashboard = {
   weekLabel: "22/09/2026 – 28/09/2026",

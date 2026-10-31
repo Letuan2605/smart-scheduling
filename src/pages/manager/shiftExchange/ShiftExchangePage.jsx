@@ -118,6 +118,8 @@ export default function ShiftExchangePage() {
 
   return (
     <PageCard
+      icon="swap"
+      breadcrumb={["Duyệt yêu cầu", "Đổi ca"]}
       title="Đổi ca"
       subtitle="Xem xét, đối soát ràng buộc và phê duyệt các yêu cầu hoán đổi ca giữa các nhân viên."
     >
@@ -125,7 +127,7 @@ export default function ShiftExchangePage() {
         {notice && (
           <div
             role={notice.type === "error" ? "alert" : "status"}
-            className={`mt-4 rounded-lg border px-4 py-3 text-[14px] ${NOTICE_STYLE[notice.type] ?? NOTICE_STYLE.success}`}
+            className={`mb-4 rounded-lg border px-4 py-3 text-[14px] ${NOTICE_STYLE[notice.type] ?? NOTICE_STYLE.success}`}
           >
             {notice.message}
           </div>

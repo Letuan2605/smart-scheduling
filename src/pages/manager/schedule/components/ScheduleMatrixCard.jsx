@@ -32,7 +32,7 @@ export default function ScheduleMatrixCard({
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="mb-5 flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="mt-0.5 rounded-lg bg-[#E8EEFB] p-2 text-[#3F62C4]">
+          <div className="mt-0.5 rounded-xl bg-[#CBE3F0] p-2 text-[#0F172A]">
             <CheckCircle2 size={20} />
           </div>
           <div>
@@ -46,7 +46,7 @@ export default function ScheduleMatrixCard({
         <button
           type="button"
           onClick={onOpenFullSchedule}
-          className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-xs hover:border-[#3F62C4]/40 hover:text-[#3F62C4] hover:bg-slate-50 transition active:scale-95"
+          className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-xs hover:border-[#0F172A]/40 hover:text-[#0F172A] hover:bg-slate-50 transition active:scale-95 cursor-pointer"
         >
           <CalendarDays size={13} />
           <span>Xem cả tuần</span>
@@ -90,7 +90,7 @@ export default function ScheduleMatrixCard({
                             ? "bg-[#EEF9F2] text-emerald-700 hover:bg-emerald-100"
                             : "bg-[#FDF2F2] text-rose-600 hover:bg-rose-100"
                         } ${
-                          isSelected ? "ring-2 ring-[#3F62C4] ring-offset-1 font-bold" : ""
+                          isSelected ? "ring-2 ring-[#0F172A] ring-offset-1 font-bold" : ""
                         }`}
                         title={`Nhấn để xem nhân viên: ${demand.name} - ${d.label} (${d.date})`}
                       >
@@ -119,7 +119,7 @@ export default function ScheduleMatrixCard({
             <span className="text-slate-600">Thiếu nhân viên</span>
           </div>
         </div>
-        <span className="text-[11px] font-medium text-[#3F62C4]">
+        <span className="text-[11px] font-medium text-[#0F172A]">
           👉 Nhấn vào ô để xem ca
         </span>
       </div>
@@ -173,7 +173,7 @@ export default function ScheduleMatrixCard({
                         e.stopPropagation();
                         onGoToOpenShift(def);
                       }}
-                      className="flex items-center gap-1 rounded-md bg-[#3F62C4] px-2 py-1 text-[11px] font-semibold text-white shadow-2xs hover:bg-[#3452A8] transition active:scale-95"
+                      className="flex items-center gap-1 rounded-md bg-[#0F172A] px-2 py-1 text-[11px] font-semibold text-white shadow-2xs hover:bg-[#1E293B] transition active:scale-95 cursor-pointer"
                     >
                       <PlusCircle size={12} />
                       <span>Tạo ca mở</span>

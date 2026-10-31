@@ -51,6 +51,8 @@ export default function LeavePage() {
 
   return (
     <PageCard
+      icon="fileText"
+      breadcrumb={["Duyệt yêu cầu", "Đơn xin nghỉ"]}
       title="Đơn xin nghỉ"
       subtitle={
         <>
@@ -73,7 +75,7 @@ export default function LeavePage() {
         {notice && (
           <div
             role={notice.type === "error" ? "alert" : "status"}
-            className={`mt-4 rounded-lg border px-4 py-3 text-[14px] ${NOTICE_STYLE[notice.type] ?? NOTICE_STYLE.success}`}
+            className={`mb-4 rounded-lg border px-4 py-3 text-[14px] ${NOTICE_STYLE[notice.type] ?? NOTICE_STYLE.success}`}
           >
             {notice.message}
           </div>

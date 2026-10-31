@@ -72,6 +72,8 @@ export default function DashboardPage() {
 
   return (
     <PageCard
+      icon="home"
+      breadcrumb={["Hệ thống", "Tổng quan"]}
       title="Tổng quan"
       subtitle="Theo dõi giờ làm, chi phí lương, chấm công và ca còn thiếu người."
       actions={
@@ -83,7 +85,7 @@ export default function DashboardPage() {
           )}
         </PeriodControl>
       }
-      stats={statItems && <StatStrip items={statItems} compact />}
+      stats={statItems && <StatStrip items={statItems} />}
     >
       {/* THANH CÔNG CỤ (Toolbar chuẩn) */}
       <Toolbar

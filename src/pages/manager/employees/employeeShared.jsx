@@ -10,11 +10,12 @@ export const CONTRACTS = ["Toàn thời gian", "Bán thời gian"];
 export const fieldClass =
   "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[14px] text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-400 focus:ring-4 focus:ring-slate-100";
 
-export function Field({ label, children, className = "" }) {
+export function Field({ label, helper, children, className = "" }) {
   return (
     <div className={className}>
       <label className="mb-1 block text-[13px] font-medium text-slate-600">{label}</label>
       {children}
+      {helper && <p className="mt-1 text-[12px] text-slate-500">{helper}</p>}
     </div>
   );
 }

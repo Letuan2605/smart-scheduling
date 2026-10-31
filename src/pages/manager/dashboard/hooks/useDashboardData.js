@@ -96,41 +96,73 @@ export function useDashboardData() {
     return [
       {
         key: "hours",
-        icon: React.createElement(Clock, { size: 18, strokeWidth: 1.8 }),
+        icon: React.createElement(Clock, { size: 16, strokeWidth: 1.8, className: "text-[#0F172A]" }),
+        dot: "#2B9FCF",
         label: "Giờ làm thực tế",
         value: `${fmtNum(c.actualHours)}h`,
-        note: `${fmtNum(hoursPct)}% / ${fmtNum(c.scheduledHours)}h theo lịch`,
+        note: `${fmtNum(hoursPct)}% theo kế hoạch`,
+        footer: React.createElement(
+          React.Fragment,
+          null,
+          React.createElement("span", null, "Theo lịch:"),
+          React.createElement("span", { className: "font-semibold text-[#0F172A] tabular-nums" }, `${fmtNum(c.scheduledHours)}h`)
+        ),
       },
       {
         key: "cost",
-        icon: React.createElement(Wallet, { size: 18, strokeWidth: 1.8 }),
+        icon: React.createElement(Wallet, { size: 16, strokeWidth: 1.8, className: "text-[#0F172A]" }),
+        dot: "#0F172A",
         label: "Chi phí lương",
         value: fmtMoney(c.payrollCost),
-        note: `${fmtNum(c.totalShifts)} ca`,
+        note: `${fmtNum(c.totalShifts)} ca đối soát`,
+        footer: React.createElement(
+          React.Fragment,
+          null,
+          React.createElement("span", null, "Tổng số ca:"),
+          React.createElement("span", { className: "font-semibold text-[#0F172A] tabular-nums" }, `${fmtNum(c.totalShifts)} ca`)
+        ),
       },
       {
         key: "late",
-        icon: React.createElement(AlarmClock, { size: 18, strokeWidth: 1.8 }),
+        icon: React.createElement(AlarmClock, { size: 16, strokeWidth: 1.8, className: "text-[#0F172A]" }),
         dot: STATUS_HEX.Late,
         label: "Tỷ lệ đi trễ",
         value: `${fmtNum(c.lateRate)}%`,
         note: `${c.lateCount}/${c.totalShifts} ca`,
+        footer: React.createElement(
+          React.Fragment,
+          null,
+          React.createElement("span", null, "Số ca trễ:"),
+          React.createElement("span", { className: "font-semibold text-amber-700 tabular-nums" }, `${c.lateCount} ca`)
+        ),
       },
       {
         key: "absent",
-        icon: React.createElement(UserX, { size: 18, strokeWidth: 1.8 }),
+        icon: React.createElement(UserX, { size: 16, strokeWidth: 1.8, className: "text-[#0F172A]" }),
         dot: STATUS_HEX.Absent,
         label: "Tỷ lệ vắng",
         value: `${fmtNum(c.absentRate)}%`,
         note: `${c.absentCount}/${c.totalShifts} ca`,
+        footer: React.createElement(
+          React.Fragment,
+          null,
+          React.createElement("span", null, "Số ca vắng:"),
+          React.createElement("span", { className: "font-semibold text-rose-700 tabular-nums" }, `${c.absentCount} ca`)
+        ),
       },
       {
         key: "fill",
-        icon: React.createElement(Users, { size: 18, strokeWidth: 1.8 }),
+        icon: React.createElement(Users, { size: 16, strokeWidth: 1.8, className: "text-[#0F172A]" }),
         dot: STATUS_HEX["On-Time"],
         label: "Lấp đầy ca",
         value: `${fmtNum(c.fillRate)}%`,
         note: `${c.fillFilled}/${c.fillRequired} vị trí`,
+        footer: React.createElement(
+          React.Fragment,
+          null,
+          React.createElement("span", null, "Vị trí đạt:"),
+          React.createElement("span", { className: "font-semibold text-emerald-700 tabular-nums" }, `${c.fillFilled}/${c.fillRequired}`)
+        ),
       },
     ];
   }, [showStats, c, hoursPct]);

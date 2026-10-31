@@ -65,6 +65,8 @@ export default function EmployeeListPage() {
   return (
     <>
       <PageCard
+        icon="users"
+        breadcrumb={["Nhân sự", "Danh sách nhân viên"]}
         title="Quản lý nhân viên"
         subtitle="Danh sách nhân viên và thông tin phục vụ việc xếp lịch."
         actions={<Button type="button" size="md" icon={<Plus size={16} />} onClick={() => openModal("add")}>Thêm nhân viên</Button>}

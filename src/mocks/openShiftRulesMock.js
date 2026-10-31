@@ -1,3 +1,4 @@
+﻿// MOCK-ONLY: xóa khi có backend.
 // =============================================================================
 // File: src/mocks/openShiftRulesMock.js
 // Tầng: Kho dữ liệu giả / Quy tắc nghiệp vụ mock (US15 / US16 - Ca trực mở)

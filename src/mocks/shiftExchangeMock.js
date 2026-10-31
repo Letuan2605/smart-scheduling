@@ -1,3 +1,4 @@
+// MOCK-ONLY: xóa khi có backend.
 // =============================================================================
 // QUẢN LÝ DỮ LIỆU ĐỔI CA (SHIFT EXCHANGE MOCK STORE - US 2.13)
 // Đã chuyển về src/mocks/shiftExchangeMockData.js và lưu trữ tập trung qua db.js
@@ -18,13 +19,32 @@ import {
   mondayOf,
   addDays,
   toISO,
+  addNotification,
 } from "./db.js";
 import { initialExchangeRequests } from "./initialData.js";
 
 export { initialExchangeRequests };
 
 export const getExchangeRequests = () => {
-  return dbGetExchangeRequests();
+  const requests = dbGetExchangeRequests();
+  const db = loadDb();
+  const employees = db.employees || [];
+  return requests.map((req) => {
+    const requester = employees.find((e) => e.id === req.requesterId);
+    const target = employees.find((e) => e.id === req.targetEmployeeId);
+    return {
+      ...req,
+      sender_id: req.requesterId,
+      sender_name: req.requesterName || requester?.name || "Nhân viên",
+      sender_email: requester?.email || "",
+      recipient_id: req.targetEmployeeId,
+      recipient_name: req.targetEmployeeName || target?.name || "Đồng nghiệp",
+      recipient_email: target?.email || "",
+      shift: req.requesterShift,
+      note: req.reason,
+      sent_at: req.createdAt,
+    };
+  });
 };
 
 export const saveExchangeRequests = (requests) => {
@@ -42,15 +62,66 @@ export function parseToIsoDate(val) {
   return null;
 }
 
-// Tạo yêu cầu đổi ca mới (Dành cho Staff)
-export const createExchangeRequest = ({
-  requesterId,
-  requesterShift,
-  targetEmployeeId,
-  targetShift = null,
-  exchangeType = "swap",
-  reason = "",
-}) => {
+function normalizeRoleStr(val) {
+  return String(val ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
+// Tạo yêu cầu đổi ca mới (Hỗ trợ cả Staff và Manager)
+export const createExchangeRequest = (params) => {
+  let {
+    requesterId,
+    requesterShift,
+    targetEmployeeId,
+    targetShift = null,
+    exchangeType = "cover",
+    reason = "",
+    shift,
+    recipient_id,
+    note,
+  } = params || {};
+
+  if (shift && !requesterShift) requesterShift = shift;
+  if (recipient_id && !targetEmployeeId) targetEmployeeId = recipient_id;
+  if (note && !reason) reason = note;
+  if (!requesterId) {
+    try {
+      const u = JSON.parse(localStorage.getItem("user") || "null");
+      requesterId = u?.employeeId || u?.id;
+    } catch {
+      // bỏ qua nếu không có localStorage
+    }
+  }
+  if (!targetShift) {
+    exchangeType = "cover";
+  }
+
+  if (requesterShift) {
+    const rawTime = requesterShift.time || (requesterShift.startTime && requesterShift.endTime ? `${requesterShift.startTime} - ${requesterShift.endTime}` : "");
+    const rawName = requesterShift.shiftName || requesterShift.shift_name || requesterShift.name || "Ca làm việc";
+    const shiftId = requesterShift.shiftId || (rawName.toLowerCase().includes("sáng") || rawName.toLowerCase().includes("morning") ? "morning" : rawName.toLowerCase().includes("chiều") || rawName.toLowerCase().includes("afternoon") ? "afternoon" : "evening");
+    
+    let dayId = requesterShift.dayId;
+    const isoDate = requesterShift.isoDate || parseToIsoDate(requesterShift.date) || requesterShift.date;
+    if (!dayId && isoDate) {
+      const d = new Date(isoDate);
+      const dayMap = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+      dayId = dayMap[d.getDay()];
+    }
+
+    requesterShift = {
+      ...requesterShift,
+      shiftId,
+      shiftName: rawName,
+      time: rawTime,
+      dayId,
+      isoDate,
+    };
+  }
+
   const requester = getEmployeeById(requesterId);
   const target = getEmployeeById(targetEmployeeId);
 
@@ -64,7 +135,7 @@ export const createExchangeRequest = ({
   }
 
   // Kiểm tra ràng buộc kỹ năng (Role_Tag) theo US 2.13 (so sánh roleTag, không so role)
-  if (requester.roleTag !== target.roleTag) {
+  if (normalizeRoleStr(requester.roleTag) !== normalizeRoleStr(target.roleTag)) {
     throw new Error(
       `Không thể đổi ca khác vị trí chuyên môn (Role_Tag)! Bạn là "${requester.roleTag}", đồng nghiệp là "${target.roleTag}".`
     );
@@ -125,11 +196,27 @@ export const createExchangeRequest = ({
   const requests = getExchangeRequests();
   const updated = [newReq, ...requests];
   saveExchangeRequests(updated);
+
+  // Gửi thông báo cho đồng nghiệp được yêu cầu đổi ca (Staff B)
+  const db = loadDb();
+  const targetUser = (db.users || []).find((u) => u.id === target.userId || u.employeeId === target.id);
+  if (targetUser) {
+    addNotification({
+      recipientUserId: targetUser.id,
+      title: "Yêu cầu đổi ca mới",
+      message: `${requester.name} gửi yêu cầu đổi ca trực với bạn.`,
+      type: "shift_exchange",
+      link: "/employees/shift-exchange",
+    });
+  }
+
   return newReq;
 };
 
 // Đồng nghiệp phản hồi yêu cầu (Chấp nhận hoặc Từ chối)
-export const peerRespondExchange = (requestId, { accepted, rejectReason = "" }) => {
+export const peerRespondExchange = (requestId, options = {}) => {
+  const accepted = options.accepted !== undefined ? options.accepted : options.action === "accept";
+  const rejectReason = options.rejectReason || options.reason || "";
   const requests = getExchangeRequests();
   const now = getNow();
   const timeStr = `${String(now.getDate()).padStart(2, "0")}/${String(
@@ -139,8 +226,10 @@ export const peerRespondExchange = (requestId, { accepted, rejectReason = "" }) 
     "0"
   )}:${String(now.getMinutes()).padStart(2, "0")}`;
 
+  let targetReq = null;
   const updated = requests.map((req) => {
     if (req.id !== requestId) return req;
+    targetReq = req;
 
     if (accepted) {
       return {
@@ -159,6 +248,47 @@ export const peerRespondExchange = (requestId, { accepted, rejectReason = "" }) 
   });
 
   saveExchangeRequests(updated);
+
+  // Gửi thông báo theo kết quả phản hồi của đồng nghiệp
+  if (targetReq) {
+    const db = loadDb();
+    const emp1 = getEmployeeById(targetReq.requesterId);
+    const emp2 = getEmployeeById(targetReq.targetEmployeeId);
+    const user1 = (db.users || []).find((u) => u.id === emp1?.userId || u.employeeId === emp1?.id);
+
+    if (accepted) {
+      // 1. Báo cho Quản lý có yêu cầu chờ duyệt
+      addNotification({
+        recipientUserId: "manager",
+        title: "Yêu cầu đổi ca chờ duyệt",
+        message: `${emp1?.name || "Nhân viên"} và ${emp2?.name || "đồng nghiệp"} đã đồng thuận đổi ca, chờ bạn phê duyệt.`,
+        type: "shift_exchange",
+        link: "/manager/shift-exchange",
+      });
+      // 2. Báo cho Staff A biết đồng nghiệp đã đồng ý
+      if (user1) {
+        addNotification({
+          recipientUserId: user1.id,
+          title: "Đồng nghiệp đã đồng ý đổi ca",
+          message: `${emp2?.name || "Đồng nghiệp"} đã đồng ý đổi ca. Đang chờ Quản lý phê duyệt.`,
+          type: "shift_exchange",
+          link: "/employees/shift-exchange",
+        });
+      }
+    } else {
+      // Báo cho Staff A biết đồng nghiệp từ chối
+      if (user1) {
+        addNotification({
+          recipientUserId: user1.id,
+          title: "Yêu cầu đổi ca bị từ chối",
+          message: `${emp2?.name || "Đồng nghiệp"} đã từ chối yêu cầu đổi ca: ${rejectReason || "Đồng nghiệp từ chối đổi ca"}.`,
+          type: "shift_exchange",
+          link: "/employees/shift-exchange",
+        });
+      }
+    }
+  }
+
   return updated.find((r) => r.id === requestId);
 };
 
@@ -342,12 +472,37 @@ export const managerApproveExchange = (requestId, managerNote = "") => {
   });
 
   saveExchangeRequests(updated);
+
+  // Gửi thông báo phê duyệt cho cả 2 nhân sự tham gia đổi ca
+  const dbAppr = loadDb();
+  const userA = (dbAppr.users || []).find((u) => u.id === emp1?.userId || u.employeeId === emp1?.id);
+  const userB = (dbAppr.users || []).find((u) => u.id === emp2?.userId || u.employeeId === emp2?.id);
+  if (userA) {
+    addNotification({
+      recipientUserId: userA.id,
+      title: "Đổi ca thành công",
+      message: "Quản lý đã phê duyệt yêu cầu đổi ca. Lịch làm việc của bạn đã được cập nhật.",
+      type: "shift_exchange",
+      link: "/employees/schedule",
+    });
+  }
+  if (userB) {
+    addNotification({
+      recipientUserId: userB.id,
+      title: "Đổi ca thành công",
+      message: "Quản lý đã phê duyệt yêu cầu đổi ca. Lịch làm việc của bạn đã được cập nhật.",
+      type: "shift_exchange",
+      link: "/employees/schedule",
+    });
+  }
+
   return updated.find((r) => r.id === requestId);
 };
 
 // Quản lý từ chối yêu cầu đổi ca
 export const managerRejectExchange = (requestId, reason = "") => {
   const requests = getExchangeRequests();
+  const targetReq = requests.find((r) => r.id === requestId);
   const now = getNow();
   const timeStr = `${String(now.getDate()).padStart(2, "0")}/${String(
     now.getMonth() + 1
@@ -367,6 +522,36 @@ export const managerRejectExchange = (requestId, reason = "") => {
   });
 
   saveExchangeRequests(updated);
+
+  // Gửi thông báo từ chối cho cả 2 nhân sự
+  if (targetReq) {
+    const dbRej = loadDb();
+    const emp1 = getEmployeeById(targetReq.requesterId);
+    const emp2 = getEmployeeById(targetReq.targetEmployeeId);
+    const userA = (dbRej.users || []).find((u) => u.id === emp1?.userId || u.employeeId === emp1?.id);
+    const userB = (dbRej.users || []).find((u) => u.id === emp2?.userId || u.employeeId === emp2?.id);
+    const rejMsg = `Quản lý từ chối yêu cầu đổi ca: ${reason || "Không phù hợp"}.`;
+
+    if (userA) {
+      addNotification({
+        recipientUserId: userA.id,
+        title: "Yêu cầu đổi ca bị từ chối",
+        message: rejMsg,
+        type: "shift_exchange",
+        link: "/employees/shift-exchange",
+      });
+    }
+    if (userB) {
+      addNotification({
+        recipientUserId: userB.id,
+        title: "Yêu cầu đổi ca bị từ chối",
+        message: rejMsg,
+        type: "shift_exchange",
+        link: "/employees/shift-exchange",
+      });
+    }
+  }
+
   return updated.find((r) => r.id === requestId);
 };
 
@@ -386,4 +571,54 @@ export const cancelExchangeRequest = (requestId) => {
 
   saveExchangeRequests(updated);
   return updated.find((r) => r.id === requestId);
+};
+
+// Tìm kiếm danh sách đồng nghiệp đủ điều kiện nhận đổi ca (US15)
+export const getExchangeCandidates = (shift, currentUserId = null) => {
+  const db = loadDb();
+  const employees = db.employees || [];
+  let curId = currentUserId;
+  if (!curId) {
+    try {
+      const u = JSON.parse(localStorage.getItem("user") || "null");
+      curId = u?.employeeId || u?.id;
+    } catch {
+      // bỏ qua nếu không có localStorage
+    }
+  }
+
+  const shiftRole = normalizeRoleStr(shift?.roleTag || shift?.role_tag || shift?.role?.name || shift?.role || "");
+  const schedules = getSavedSchedules();
+
+  return employees
+    .filter((emp) => emp.id !== curId)
+    .map((emp) => {
+      let reason = "";
+      const empRole = normalizeRoleStr(emp.roleTag || emp.role);
+      const isActive = emp.status === "Đang làm việc";
+
+      if (!isActive) {
+        reason = `Nhân viên hiện không hoạt động (${emp.status})`;
+      } else if (shiftRole && empRole !== shiftRole) {
+        reason = `Không có Role_Tag phù hợp (${emp.roleTag || emp.role})`;
+      } else if (shift?.dayId && shift?.shiftId) {
+        const key = `${shift.shiftId}_${shift.dayId}`;
+        const shiftBlock = schedules[key];
+        if (shiftBlock?.assigned?.some((a) => (typeof a === "string" ? a : a?.id) === emp.id)) {
+          reason = "Bị trùng với ca làm việc hiện tại";
+        }
+      }
+
+      return {
+        id: emp.id,
+        name: emp.name,
+        roleTag: emp.roleTag || emp.role,
+        role_tag: emp.roleTag || emp.role,
+        active: isActive,
+        status: emp.status,
+        eligible: !reason,
+        reason,
+      };
+    })
+    .sort((a, b) => (b.eligible ? 1 : 0) - (a.eligible ? 1 : 0));
 };

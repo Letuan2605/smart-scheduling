@@ -28,16 +28,31 @@ export function checkLocationWithinRadius(
   targetLongitude,
   radiusMeters
 ) {
+  let cLat = currentLatitude;
+  let cLng = currentLongitude;
+  let tLat = targetLatitude;
+  let tLng = targetLongitude;
+  let rMeters = radiusMeters;
+
+  if (typeof currentLatitude === "object" && currentLatitude !== null) {
+    cLat = currentLatitude.latitude ?? currentLatitude.lat;
+    cLng = currentLatitude.longitude ?? currentLatitude.lng;
+    const cfg = currentLongitude || getDefaultAttendanceConfig();
+    tLat = cfg.store_latitude ?? cfg.latitude;
+    tLng = cfg.store_longitude ?? cfg.longitude;
+    rMeters = cfg.allowed_radius_meters ?? cfg.radius ?? 200;
+  }
+
   const distance = distanceInMeters(
-    currentLatitude,
-    currentLongitude,
-    targetLatitude,
-    targetLongitude
+    cLat,
+    cLng,
+    tLat,
+    tLng
   );
 
   return {
-    allowed: distance <= radiusMeters,
+    allowed: distance <= rMeters,
     distance_meters: Math.round(distance),
-    allowed_radius_meters: radiusMeters,
+    allowed_radius_meters: rMeters,
   };
 }

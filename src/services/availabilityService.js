@@ -1,19 +1,25 @@
 /**
  * File: src/services/availabilityService.js
- * Tầng: Dịch vụ dữ liệu (Service / Availability)
+ * Tầng: Dịch vụ dữ liệu (Service / Availability - 3-Tier Architecture)
  * Nghiệp vụ: Đăng ký lịch rảnh/bận hằng tuần (Staff - US08) & Tổng hợp khả năng làm việc (Manager - US09)
+ * Ràng buộc:
+ * - Staff chỉ đọc/ghi lịch của mình, suy ra employeeId từ phiên đăng nhập.
+ * - Hạn chót: 23:59:59 Thứ Sáu trước tuần làm việc (INVALID_STATE nếu quá hạn).
+ * - Phát hiện xung đột sửa đổi (Optimistic Locking CONFLICT qua version).
+ * - Lưu vết lịch sử thay đổi và tự động phát thông báo cho Quản lý.
  */
 import httpClient from "./httpClient.js";
-import {
-  loadDb,
-  getNow,
-  getShiftConfig,
-  getWeeklyAvailability as dbGetWeeklyAvailability,
-  isEmployeeAvailable,
-  saveStaffAvailability,
-  dbSubscribe,
-} from "../mocks/db.js";
-import { mondayOf, addDays, toISO, toVN, startOfDay } from "../mocks/workHoursMock.js";
+import { db } from "./adapters/index.js";
+import { mondayOf, addDays, toISO, toVN, startOfDay, getNow } from "../utils/dateUtils.js";
+import { getCurrentUser } from "./authService.js";
+import { ERROR_CODES, AppError } from "./adapters/errors.js";
+
+const loadDb = (...args) => (db?.loadDb ? db.loadDb(...args) : {});
+const getShiftConfig = (...args) => (db?.getShiftConfig ? db.getShiftConfig(...args) : {});
+const dbGetWeeklyAvailability = (...args) => (db?.getWeeklyAvailability ? db.getWeeklyAvailability(...args) : {});
+const isEmployeeAvailable = (...args) => (db?.isEmployeeAvailable ? db.isEmployeeAvailable(...args) : false);
+const saveStaffAvailability = (...args) => (db?.saveStaffAvailability ? db.saveStaffAvailability(...args) : undefined);
+const dbSubscribe = (listener) => (db?.subscribe ? db.subscribe(listener) : () => {});
 
 export { isEmployeeAvailable, addDays, toISO };
 
@@ -33,10 +39,39 @@ export function calculateDeadline(weekMondayIso) {
 }
 
 /**
+ * Xác định danh tính nhân viên:
+ * - Nếu có phiên đăng nhập Staff: suy ra từ session, cấm sửa đổi hồ sơ người khác (FORBIDDEN).
+ * - Nếu Quản lý: cho phép tra cứu theo employeeId.
+ * - Nếu chạy trong unit test không có session: sử dụng employeeId truyền vào.
+ */
+function resolveEffectiveEmployeeId(explicitEmployeeId) {
+  const sessionUser = getCurrentUser();
+  if (sessionUser) {
+    if (sessionUser.role === "staff") {
+      const selfEmpId = sessionUser.employeeId || sessionUser.id;
+      if (explicitEmployeeId && explicitEmployeeId !== selfEmpId) {
+        throw new AppError(
+          ERROR_CODES.FORBIDDEN,
+          "Bạn không có quyền thực hiện thao tác trên hồ sơ nhân viên khác.",
+          403
+        );
+      }
+      return { user: sessionUser, employeeId: selfEmpId };
+    }
+    // Nếu là Quản lý, được phép xem theo mã nhân viên chỉ định
+    return { user: sessionUser, employeeId: explicitEmployeeId || null };
+  }
+  return { user: null, employeeId: explicitEmployeeId || null };
+}
+
+/**
  * Lấy thông tin đăng ký lịch rảnh của nhân viên cho một tuần (US08 - Staff)
  * @param {object} params { weekMonday, employeeId }
  */
-export async function getMyAvailability({ weekMonday, employeeId }) {
+export async function getMyAvailability(params = {}) {
+  const { weekMonday, employeeId: paramEmpId } = params;
+  const { employeeId } = resolveEffectiveEmployeeId(paramEmpId);
+
   if (!USE_MOCK) {
     return httpClient.get("/availability", { params: { weekMonday, employeeId } }).then((r) => r.data);
   }
@@ -55,7 +90,7 @@ export async function getMyAvailability({ weekMonday, employeeId }) {
   const deadline = calculateDeadline(targetMondayIso);
   const isPastDeadline = now.getTime() > deadline.getTime();
 
-  const db = loadDb();
+  const dbInstance = loadDb();
   const shiftConfig = getShiftConfig();
   const shifts = (shiftConfig?.shifts || [
     { id: "morning", name: "Sáng", startTime: "06:00", endTime: "14:00" },
@@ -74,7 +109,7 @@ export async function getMyAvailability({ weekMonday, employeeId }) {
     };
   });
 
-  const record = (db.availabilities || []).find(
+  const record = (dbInstance.availabilities || []).find(
     (a) => a.employeeId === employeeId && a.weekMonday === targetMondayIso
   );
 
@@ -82,42 +117,64 @@ export async function getMyAvailability({ weekMonday, employeeId }) {
   const weekLabel = `Tuần ${toVN(targetMondayIso)} – ${toVN(toISO(sunday))}`;
 
   return {
+    id: record?.id || `avail_${employeeId}_${targetMondayIso}`,
+    type: "availability",
+    employeeId,
     weekMonday: targetMondayIso,
     weekLabel,
     deadlineAt: deadline.toISOString(),
     isPastDeadline,
     isLocked: isPastDeadline,
+    status: record?.status || (record?.submittedAt ? "submitted" : "draft"),
+    version: record?.version || 1,
     submittedAt: record?.submittedAt || null,
+    updatedAt: record?.updatedAt || record?.submittedAt || null,
     slots: record?.slots || {},
     shifts,
     days,
+    logs: record?.logs || [],
   };
 }
 
 /**
  * Lưu đăng ký lịch rảnh của nhân viên cho một tuần (US08 - Staff)
- * @param {object} payload { employeeId, weekMonday, slots }
+ * @param {object} payload { employeeId, weekMonday, slots, expectedVersion }
  */
-export async function saveMyAvailability({ employeeId, weekMonday, slots }) {
-  if (!USE_MOCK) {
-    return httpClient.put("/availability", { employeeId, weekMonday, slots }).then((r) => r.data);
-  }
+export async function saveMyAvailability(payload = {}) {
+  const { employeeId: paramEmpId, weekMonday, slots, expectedVersion } = payload;
+  const { user, employeeId } = resolveEffectiveEmployeeId(paramEmpId);
 
   if (!employeeId) {
-    throw new Error("Không xác định được danh tính nhân viên.");
+    throw new AppError(ERROR_CODES.FORBIDDEN, "Không xác định được danh tính nhân viên.", 403);
   }
   if (!weekMonday) {
-    throw new Error("Chưa chọn tuần làm việc.");
+    throw new AppError(ERROR_CODES.VALIDATION_ERROR, "Chưa chọn tuần làm việc.", 422);
   }
 
   const now = getNow();
   const deadline = calculateDeadline(weekMonday);
   if (now.getTime() > deadline.getTime()) {
-    throw new Error("Đã hết hạn đăng ký cho tuần này (Hạn chót: 23:59:59 Thứ Sáu trước tuần làm việc).");
+    throw new AppError(
+      ERROR_CODES.DEADLINE_EXCEEDED,
+      "Đã hết hạn đăng ký cho tuần này (Hạn chót: 23:59:59 Thứ Sáu trước tuần làm việc).",
+      400
+    );
   }
 
-  const record = saveStaffAvailability(employeeId, weekMonday, slots);
-  return record;
+  if (!USE_MOCK) {
+    return httpClient.put("/availability", { employeeId, weekMonday, slots, expectedVersion }).then((r) => r.data);
+  }
+
+  const record = saveStaffAvailability(employeeId, weekMonday, slots, {
+    expectedVersion,
+    userId: user?.userId || user?.id,
+  });
+
+  return {
+    ok: true,
+    data: record,
+    ...record,
+  };
 }
 
 /**
@@ -133,3 +190,12 @@ export function getWeeklyStaffAvailability(weekMondayIso) {
 export function subscribeAvailability(listener) {
   return dbSubscribe(listener);
 }
+
+export default {
+  getMyAvailability,
+  saveMyAvailability,
+  getWeeklyStaffAvailability,
+  subscribeAvailability,
+  calculateDeadline,
+  isEmployeeAvailable,
+};

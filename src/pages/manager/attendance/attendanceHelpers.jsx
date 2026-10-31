@@ -6,7 +6,7 @@
 /* eslint-disable react-refresh/only-export-components */
 
 import { Person, StatusPill, RowActions } from "../../../components/TableKit";
-import { getNow } from "../../../mocks/dateUtils";
+import { getNow } from "../../../utils/dateUtils";
 
 export const STATUS_META = {
   "On-Time": { badge: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500", tint: "bg-emerald-50 text-emerald-600", num: "text-emerald-600", ring: "ring-emerald-300", icon: "clipboardCheck" },

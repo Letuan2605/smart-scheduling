@@ -1,26 +1,30 @@
 import httpClient from "./httpClient.js";
-import { buildAttendance, adjustRecord, recordHistory } from "../mocks/attendanceMock.js";
-import {
-  subscribe as dbSubscribe,
-  loadDb,
-  saveDb,
-  notifyListeners,
-  getNow,
-} from "../mocks/db.js";
-import { toISO, startOfDay } from "../mocks/workHoursMock.js";
-import {
-  createMockCheckIn,
-  createMockCheckOut,
-  getMockAttendance,
-  getMockAttendanceConfig,
-} from "../mocks/attendance.js";
+import { attendanceMock, db, attendanceMocks } from "./adapters/index.js";
+import { toISO, startOfDay, getNow } from "../utils/dateUtils.js";
+import { getCurrentUser } from "./authService.js";
+
+const buildAttendance = (...args) => (attendanceMock?.buildAttendance ? attendanceMock.buildAttendance(...args) : []);
+const adjustRecord = (...args) => (attendanceMock?.adjustRecord ? attendanceMock.adjustRecord(...args) : undefined);
+const recordHistory = (...args) => (attendanceMock?.recordHistory ? attendanceMock.recordHistory(...args) : undefined);
+
+const loadDb = (...args) => (db?.loadDb ? db.loadDb(...args) : {});
+const saveDb = (...args) => (db?.saveDb ? db.saveDb(...args) : undefined);
+const notifyListeners = (...args) => (db?.notifyListeners ? db.notifyListeners(...args) : undefined);
+
+const createMockCheckIn = (...args) => (attendanceMocks?.createMockCheckIn ? attendanceMocks.createMockCheckIn(...args) : undefined);
+const createMockCheckOut = (...args) => (attendanceMocks?.createMockCheckOut ? attendanceMocks.createMockCheckOut(...args) : undefined);
+const getMockAttendance = (...args) => (attendanceMocks?.getMockAttendance ? attendanceMocks.getMockAttendance(...args) : undefined);
+const getMockAttendanceConfig = (...args) => (attendanceMocks?.getMockAttendanceConfig ? attendanceMocks.getMockAttendanceConfig(...args) : undefined);
 
 const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
 
 // FR11 - check-in/out và chỉnh chấm công
-// Toàn bộ đọc/ghi mock đều đi qua src/mocks/db.js (Single Source of Truth)
+// Toàn bộ đọc/ghi mock đều đi qua mockAdapter / db.js
 
-export const subscribeAttendance = (listener) => dbSubscribe(listener);
+export const subscribeAttendance = (listener) => {
+  if (db?.subscribe) return db.subscribe(listener);
+  return () => {};
+};
 
 /**
  * Lấy trạng thái chấm công của nhân viên trong ngày hôm nay (dùng cho Topbar chip & Thẻ Ca hôm nay)
@@ -183,15 +187,25 @@ export const getAttendanceConfig = () =>
     ? Promise.resolve(getMockAttendanceConfig())
     : httpClient.get("/attendance/config").then((response) => response.data);
 
-export const checkIn = (data) =>
-  USE_MOCK
+export const checkIn = (data) => {
+  const u = getCurrentUser();
+  if (u && u.role === "staff" && u.employeeId && data?.employeeId && data.employeeId !== u.employeeId) {
+    throw new Error("Không thể chấm công hộ nhân viên khác.");
+  }
+  return USE_MOCK
     ? Promise.resolve(createMockCheckIn(data))
     : httpClient.post("/attendance/check-in", data).then((response) => response.data);
+};
 
-export const checkOut = (data) =>
-  USE_MOCK
+export const checkOut = (data) => {
+  const u = getCurrentUser();
+  if (u && u.role === "staff" && u.employeeId && data?.employeeId && data.employeeId !== u.employeeId) {
+    throw new Error("Không thể chấm công hộ nhân viên khác.");
+  }
+  return USE_MOCK
     ? Promise.resolve(createMockCheckOut(data))
     : httpClient.post("/attendance/check-out", data).then((response) => response.data);
+};
 
 export const getAttendance = (params) =>
   USE_MOCK
@@ -211,6 +225,10 @@ export async function getAttendanceRecords(params) {
 // Điều chỉnh một bản ghi. payload: { checkIn: "HH:MM", checkOut: "HH:MM", reason, modifier }
 // Lỗi nghiệp vụ (thiếu lý do...) được ném ra dưới dạng Error có message tiếng Việt.
 export async function adjustAttendance(id, payload) {
+  const u = getCurrentUser();
+  if (u && u.role !== "manager") {
+    throw new Error("Chỉ Quản lý mới có quyền điều chỉnh chấm công.");
+  }
   if (USE_MOCK) return adjustRecord(id, payload);
   try {
     const res = await httpClient.put(`/attendance/${id}`, payload);

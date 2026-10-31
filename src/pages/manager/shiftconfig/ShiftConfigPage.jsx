@@ -56,6 +56,8 @@ export default function ShiftConfigPage() {
   return (
     <>
       <PageCard
+        icon="sliders"
+        breadcrumb={["Cấu hình", "Ca & ràng buộc"]}
         title="Ca & ràng buộc"
         subtitle="Ca làm việc mẫu, quy tắc xếp lịch tự động và cấu hình chung hệ thống."
         actions={

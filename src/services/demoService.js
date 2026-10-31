@@ -4,7 +4,7 @@
 // Liên quan: Dành riêng cho màn hình Quản lý đặt lại dữ liệu mẫu khi thuyết trình
 // =============================================================================
 
-import { resetDemoData } from "../mocks/db.js";
+import { db } from "./adapters/index.js";
 
 /**
  * Đặt lại toàn bộ dữ liệu demo về trạng thái ban đầu và làm mới trình duyệt.
@@ -14,5 +14,7 @@ import { resetDemoData } from "../mocks/db.js";
  * đưa database giả lập trở về seed data ban đầu.
  */
 export function resetDemo() {
-  resetDemoData();
+  if (db?.resetDemoData) {
+    db.resetDemoData();
+  }
 }

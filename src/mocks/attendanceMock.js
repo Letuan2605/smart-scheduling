@@ -1,3 +1,4 @@
+﻿// MOCK-ONLY: xóa khi có backend.
 // Dữ liệu giả cho US25 (Đối soát chấm công) và US26 (Điều chỉnh chấm công).
 // Đọc và ghi thẳng vào sổ cái chung (src/mocks/db.js).
 import {

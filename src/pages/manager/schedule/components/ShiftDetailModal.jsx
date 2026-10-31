@@ -141,7 +141,7 @@ export default function ShiftDetailModal({
                         <span className="ml-2 text-[10px] text-slate-400">({empObj.id})</span>
                       </div>
                     </div>
-                    <span className="rounded bg-[#E8EEFB] px-2 py-0.5 text-xs font-medium text-[#3F62C4]">
+                    <span className="rounded bg-[#CBE3F0] px-2 py-0.5 text-xs font-medium text-[#0F172A]">
                       {empObj.role}
                     </span>
                   </div>

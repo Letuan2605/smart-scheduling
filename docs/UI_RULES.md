@@ -1,178 +1,202 @@
-# Quy Chuẩn Giao Diện Hệ Thống (UI Rules) - Chuẩn Duy Nhất
+# Quy Chuẩn Giao Diện Hệ Thống (UI Rules) - Chuẩn Duy Nhất 2026
 
-Tài liệu này xác lập quy chuẩn giao diện người dùng duy nhất, nhất quán cho toàn bộ các màn hình Manager của hệ thống Smart Scheduling.
-
----
-
-## 0. Thứ Tự Khối Chuẩn Của Trang (Block Order)
-Áp dụng cho mọi trang thuộc nhóm "Lịch và ca" và "Nhân sự" (Mẫu chuẩn đối chiếu: trang *Ca trực mở* và *Giờ làm*):
-1. **Đầu khung (PageHeader)**: Tên trang (18px, đậm, slate-900) + 1 dòng mô tả ngắn (14px, slate-500) bên trái; nút hành động chính hoặc bộ chọn tuần/kỳ bên phải; đường kẻ ngang phân cách.
-2. **Dải thống kê (StatStrip)**: Nằm **NGAY DƯỚI đầu khung** (qua prop `stats` của `PageCard`, nếu trang có thống kê).
-3. **Hàng công cụ (Toolbar)**: Tab trạng thái có số đếm (`StatusTabs`) bên trái; ô tìm kiếm (`SearchInput`), các dropdown lọc danh mục (`inputClass`), nút "Xóa bộ lọc" bên phải.
-4. **Bảng dữ liệu / Lưới ma trận**: Đặt trong khung viền bo (`rounded-xl border border-slate-200`). Nếu là bảng dạng lịch thì có hàng chú thích trạng thái đặt ngay trên đầu lưới.
-5. **Phân trang (Pagination)**: Đặt ngay dưới chân bảng ("Hiển thị 1–5 trong 5 …", chọn kích thước "7 / trang").
+Tài liệu này xác lập quy chuẩn giao diện người dùng duy nhất, nhất quán cho toàn bộ các màn hình của cả **Quản lý (Manager)** và **Nhân viên (Staff)** trong hệ thống Smart Scheduling.
 
 ---
 
-## 1. Khung Trang (Page Container & Card)
-- **Bố cục tổng thể**: Nền ứng dụng màu xám nhạt (`bg-slate-50`). Toàn bộ nội dung trang nằm gọn trong **duy nhất 1 khung trắng bo góc**.
-- **Thông số Tailwind chuẩn**:
-  - Khung bao: `rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden`
-  - Đệm nội dung bên dưới đầu khung: `px-6 pb-4` (hoặc `p-6`)
-- **Component dùng chung**: `PageCard` (`src/components/PageKit.jsx`)
+## 0. Bảng Màu Chuẩn (Design Tokens)
 
----
+Toàn bộ ứng dụng sử dụng các biến CSS tập trung tại `src/index.css` (không hard-code mã màu rải rác):
 
-## 2. Đầu Khung Trang (Page Header)
-- **Quy tắc tuyệt đối**: **KHÔNG có breadcrumb**, **KHÔNG có "Home"**, **KHÔNG có "Cha › Con"** hay dải breadcrumb riêng.
-- **Bố cục đầu khung**:
-  - **Hàng 1**:
-    - Bên trái: Tiêu đề trang duy nhất, kích thước `text-[18px] font-semibold leading-tight text-slate-900`.
-    - Bên phải: Nút hành động chính (`Button`) hoặc bộ chọn kỳ (`PeriodControl`).
-  - **Hàng 2**: Dòng mô tả ngắn màu xám ngay dưới tiêu đề: `mt-1 text-[14px] leading-normal text-slate-500`.
-  - **Hàng 3 (nếu có)**: Dải tab gạch chân điều hướng (`SubNav`): `mt-3 flex items-center gap-8 text-[15px] font-medium`, tab đang chọn có `border-b-2 border-[#3F62C4] text-[#3F62C4] font-semibold pb-3`.
-  - **Đường kẻ ngăn**: Đường viền ngang phân cách nội dung: `border-b border-slate-200 px-6 pt-5 pb-5` (nếu có tab: `pb-0`).
-- **Component dùng chung**: `PageHeader`, `PeriodControl`, `DateRangeInputs` (`src/components/PageKit.jsx`)
+| Biến CSS | Mã màu | Ứng dụng giao diện |
+| :--- | :--- | :--- |
+| `--navy` | `#0F172A` | Chữ chính, tiêu đề, nút hành động chính (Primary Button), icon chính |
+| `--active-bg` | `#CBE3F0` | Nền mục menu đang chọn, tab SubNav/StatusTabs đang chọn, ô chứa icon trang / avatar initials |
+| `--highlight` | `#D9E8F5` | Nền thanh "Ca tiếp theo", cột "Hôm nay" trong lịch tuần/tháng, badge vai trò Logo |
+| `--page-bg` | `#F4F7F9` | Nền panel nội dung làm việc (thay thế nền xám đậm hoặc gradient) |
+| `--shell-bg` | `#F4F7F9` | Nền ngoài cùng khung vỏ ứng dụng (App Shell), đồng nhất với nền gốc web |
+| Thẻ / Khung | `#FFFFFF` | Nền trắng, viền mảnh nhạt `border-slate-200/90`, bo góc lớn `rounded-2xl`, bóng rất nhẹ `shadow-2xs` |
 
----
+### Quy ước màu Ca làm việc (Bảng màu LẠNH, nhạt, thanh nhã)
+Mỗi ca gồm các giá trị chuẩn: nền thẻ, viền trái 4px, chữ/chấm (chữ dùng tông đậm cùng họ màu, độ tương phản > 8:1):
+- **Ca Sáng**: Nền `#E6F4FA`, viền trái 4px `#2B9FCF`, chữ `#0C3B54`, chấm `#2B9FCF`, badge `#D4EEF9`, ô nhãn hàng `#F5FAFD`.
+- **Ca Chiều**: Nền `#E4F5F1`, viền trái 4px `#2A9D8F`, chữ `#0B4A43`, chấm `#2A9D8F`, badge `#D1EFE9`, ô nhãn hàng `#F4FBF9`.
+- **Ca Tối**: Nền `#ECEBF8`, viền trái 4px `#5B5BC4`, chữ `#27276B`, chấm `#5B5BC4`, badge `#DFDEF3`, ô nhãn hàng `#F7F7FD`.
+- **Ca tùy chỉnh (Manager cấu hình)**: Dùng sắc lạnh nhạt khác (xanh biển `#EDF3FA`, tím nhạt), tuyệt đối không dùng màu nóng.
+- **Nguồn chân lý duy nhất (SSOT)**: Tập trung tại `src/shared/shiftColors.js` (`SHIFT_COLORS`, `getShiftColors`). Landing Page, Lịch Staff, Lịch Manager, WeekShiftGrid, Chú thích ca và Modal đều đọc từ file này, không hard-code mã màu ở nơi khác.
 
-## 3. Thanh Công Cụ (Toolbar & Filters) - Bố Cục Chuẩn Duy Nhất
-- **Quy tắc duy nhất & đồng nhất**: Toàn bộ các điều khiển lọc nằm trên **cùng 1 hàng**, **cùng chiều cao chuẩn `h-9` (36px)**, **cùng bán kính bo góc `rounded-lg`**. Chỉ xuống dòng khi màn hình hẹp.
-- **Bố cục chuẩn duy nhất qua component `Toolbar`**:
-  - **Trang CÓ tab trạng thái (`StatusTabs`)**:
-    - **Bên trái**: Cụm tab đếm trạng thái `StatusTabs` (`tabs`).
-    - **Bên phải**: Ô tìm kiếm `SearchInput` (rộng cố định `w-72` / `sm:w-72`) + các ô lọc dropdown (cùng chiều cao `h-9`, rộng chuẩn `w-44`, áp dụng class `${inputClass} w-44` trực tiếp, tuyệt đối không bọc thẻ `div` thừa) + nút "Xóa bộ lọc" (`Button variant="ghost" size="md"`) + nút hành động bổ trợ (nếu có).
-  - **Trang KHÔNG có tab**:
-    - **Bên trái**: Ô tìm kiếm `SearchInput` (`sm:w-72`) + các ô lọc dropdown (`h-9 w-44`) + nút "Xóa bộ lọc".
-    - **Bên phải**: Nút thao tác/xuất dữ liệu (`ExportButton`, nút chuyển đổi chế độ xem, nút tính toán).
-- **Chú giải (Legend) nếu có**: Nằm ở **một dòng riêng biệt ngay dưới hàng công cụ** (thông qua prop `legend` của `Toolbar` hoặc component `Legend`), trước khi đến bảng/lưới dữ liệu.
-- **Bảng/Lưới**: Theo sau hàng công cụ/chú giải với khoảng cách trên đều nhau (`mt-2` hoặc phân cách sạch).
-- **Thông số Tailwind chuẩn**:
-  - Hàng chứa (`Toolbar`): `flex flex-wrap items-center justify-between gap-3 py-4`
-  - Ô tìm kiếm (`SearchInput`): `h-9 w-full sm:w-72 rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[13.5px] text-slate-900 focus:border-[#3F62C4] focus:ring-2 focus:ring-[#3F62C4]/15`
-  - Ô chọn lọc (`inputClass` / `selectClass` / `FilterSelect`): `h-9 w-44 rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] text-slate-800 focus:border-[#3F62C4] focus:ring-2 focus:ring-[#3F62C4]/15`
-  - Tab đếm trạng thái (`StatusTabs`): Container `inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[14px]`, nút tab active `bg-white text-slate-900 shadow-sm rounded-md px-3 py-1.5`, badge số lượng `rounded-full px-1.5 text-[11px] font-semibold`.
-  - Nút Xóa bộ lọc: `Button variant="ghost" size="md"` (cao `h-9`, `px-3.5 text-[13.5px] text-[#3B4C70] hover:bg-[#F2F6FC]`).
-- **Component dùng chung**:
-  - `Toolbar`, `SearchInput`, `Legend`, `ExportButton`, `inputClass`, `selectClass` (`src/components/PageKit.jsx`)
-  - `FilterSelect` (`src/components/FilterSelect.jsx`), `StatusTabs` (`src/components/StatusTabs.jsx`), `Button` (`src/components/Button.jsx`)
-
----
-
-## 4. Dải Thống Kê (Stat Strip)
-- **Quy tắc tuyệt đối**: **KHÔNG dùng các thẻ card đổ màu nền riêng rẽ**. Toàn bộ số liệu tóm tắt được đặt trong **1 dải trắng duy nhất chia ô bằng đường kẻ mảnh** (`xl:divide-x xl:divide-slate-200`), đặt ngay dưới đầu khung.
-- **Bố cục dải**:
-  - Dải nằm sát viền dưới đầu khung: `grid border-b border-slate-200 sm:grid-cols-2 xl:divide-x xl:divide-slate-200`.
-  - Mỗi ô thống kê: `flex items-center gap-3 px-5 py-5` (hoặc `px-4 py-2.5` nếu compact).
-  - Cấu trúc bên trong ô:
-    1. Icon trong ô vuông bo góc: `h-10 w-10 shrink-0 grid place-items-center rounded-lg border border-slate-200 bg-white shadow-sm`.
-    2. Nhãn thống kê: `text-[14px] font-medium text-slate-600` (có thể kèm chấm màu `dot`).
-    3. Giá trị số: `text-[24px] font-semibold leading-tight tabular-nums text-slate-900` (kèm ghi chú phụ `text-[12px] text-slate-500` nếu có).
-- **Component dùng chung**: `StatStrip` (`src/components/PageKit.jsx`)
-
----
-
-## 5. Bảng Dữ Liệu Tiêu Chuẩn (Standard Table & Pagination)
-- **Bố cục bảng**: Khung bao `overflow-x-auto rounded-xl border border-slate-200`.
-- **Hàng tiêu đề cột (`thead`)**: Nền xám nhạt `bg-slate-50 border-b border-slate-200`, chữ nhỏ xám `text-[13px] font-semibold text-slate-600 px-4 py-3.5`.
-- **Thân bảng (`tbody`)**: Cao thoáng, viền kẻ ngang `divide-y divide-slate-100 text-[14px] text-slate-800`. Mỗi ô `px-4 py-3.5`.
-- **Cột thao tác cuối hàng**: Nút menu ba chấm "⋮" (`RowActions`).
-- **Phân trang cuối bảng**: Đặt ngay dưới chân bảng, phân cách bằng đường kẻ ngang `mt-2 border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-3 text-[14px] text-slate-600`. Cú pháp nhãn hiển thị: `"Hiển thị x–y trong z [đơn vị]"` (ví dụ: `"Hiển thị 1–7 trong 22 ca trực"`). Hỗ trợ chọn số dòng `[7, 10, 20] / trang`.
-- **Component dùng chung**: `Table` với `variant="clean"`, `Pagination` (`src/components/PageKit.jsx`), `RowActions` (`src/components/TableKit.jsx`). Tệp `TablePagination.jsx` đóng vai trò cầu nối tái sử dụng `Pagination`.
-
----
-
-## 6. Bảng Dạng Lịch (Ma trận theo ngày - WeekGrid)
-Mọi bảng dạng lịch (ma trận theo ngày) trên toàn hệ thống phải dùng chung 1 mẫu chuẩn trích xuất từ tab "Bảng chấm công" (`src/components/WeekGrid.jsx`):
-- **Khung lưới**: Viền bo tròn `rounded-xl border border-slate-200 bg-white`, cuộn ngang mượt mà trong khung bảng khi màn hình hẹp (`overflow-auto`).
-- **Hàng chú thích trên bảng**: Đặt ngay mép trên bảng, gồm các chấm màu vuông bo nhỏ `h-2.5 w-2.5 rounded-sm` + tên trạng thái (`text-xs text-slate-600 border-b border-slate-100 px-4 py-2.5`).
-- **Cột cố định (Sticky Left)**: Cột "Nhân viên" rộng cố định (`width: 200px`), ghim cố định ở bên trái (`sticky left-0 z-30`) khi cuộn ngang bảng.
-- **Ô thông tin nhân viên**: Gồm tên đậm `text-[13px] font-medium text-[#141f33]` + dòng nhỏ `text-[11px] text-slate-400` hiển thị "Mã NV • Vai trò" (ví dụ: `NV001 • Cashier`). **Tuyệt đối KHÔNG dùng ảnh chân dung**.
-- **Tiêu đề cột ngày 2 dòng**:
-  - Dòng 1: Thứ trong tuần (`T2`, `T3`... `T7`, `CN`), cuối tuần (`T7`, `CN`) chữ màu đỏ `text-rose-500`.
-  - Dòng 2: Ngày/tháng nhỏ màu xám nhạt (`19/10`).
-  - Cột ngày "Hôm nay": Nền nhạt nổi bật `bg-[#EEF2FB]`.
-- **Ô dữ liệu ca**: Ô bo góc `rounded-lg border`, nền nhạt theo trạng thái, viền mảnh dịu mắt, chữ nhỏ `text-[11.5px] font-semibold`.
-- **Các cột tổng hợp bên phải**: Đặt ở cuối bảng (ví dụ: "Số ca", "Giờ làm" hoặc "Ca rảnh", "Ca bận"), phân cách bằng đường viền dọc `border-l border-slate-200`.
-- **Component dùng chung**: `WeekGrid` (`src/components/WeekGrid.jsx`).
-
----
-
-## 7. Quy Định Về Ảnh Đại Diện (Avatar)
-- **Quy tắc tuyệt đối**: **CHỈ dùng vòng tròn chứa chữ cái đầu của tên** (như `NA`, `TB` ở trang Quản lý nhân viên bằng component `Avatar` từ `TableKit.jsx`).
-- **KHÔNG dùng ảnh chân dung thật** ở bất kỳ bảng biểu, modal hay danh sách nào trên hệ thống.
-
----
-
-## 8. Nhãn Trạng Thái Dùng Chung (Status Badge / Pill)
-- **Component dùng chung**: `StatusBadge` (hoặc `StatusPill` từ `src/components/TableKit.jsx`).
-- **Hình thức chuẩn**: MỘT kích thước đồng nhất `inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-medium`, có chấm tròn `h-1.5 w-1.5 shrink-0 rounded-full`.
-- **Quy ước màu chuẩn theo nghiệp vụ**:
-  | Màu | Tone | CSS Tailwind (Nền, Chữ & Chấm) | Ý nghĩa nghiệp vụ áp dụng |
-  | :--- | :--- | :--- | :--- |
-  | **Xanh lá** | `success` | `bg-emerald-50 text-emerald-700` (chấm: `bg-emerald-500`) | Tốt, Đang làm việc, Rảnh, Đúng giờ, Đã cấp, Đã duyệt |
-  | **Vàng** | `warning` | `bg-amber-50 text-amber-700` (chấm: `bg-amber-500`) | Chờ duyệt, Cảnh báo, Nghỉ phép, Đi trễ / Về sớm, Thiếu giờ |
-  | **Đỏ** | `error` / `danger` | `bg-rose-50 text-rose-700` (chấm: `bg-rose-500`) | Bận, Vắng mặt, Từ chối, Đã khóa, Lỗi cấu hình |
-  | **Xám** | `neutral` / `gray` | `bg-slate-100 text-slate-700` (chấm: `bg-slate-400`) | Chưa có, Chưa đăng ký, Chưa diễn ra (Upcoming), Bản nháp |
-  | **Xanh dương** | `info` / `blue` | `bg-blue-50 text-blue-700` (chấm: `bg-blue-500`) hoặc `#3F62C4` | Đang diễn ra (In-Progress), Thông tin, Hệ thống |
-
----
-
-## 9. Bảng Tổng Hợp Component Dùng Chung
-
-| Thành phần UI | Tên Component | File nguồn | Mô tả sử dụng |
+### Quy ước màu Trạng thái nghiệp vụ (5 Tone chuẩn)
+| Tone | Tailwind Class | Chấm màu | Ý nghĩa nghiệp vụ |
 | :--- | :--- | :--- | :--- |
-| **Khung trang** | `PageCard` | `src/components/PageKit.jsx` | Khung trắng bao quanh toàn bộ nội dung trang |
-| **Đầu trang** | `PageHeader` | `src/components/PageKit.jsx` | Tiêu đề trang, mô tả, nút hành động, tab gạch chân |
-| **Bộ chọn kỳ** | `PeriodControl` | `src/components/PageKit.jsx` | Bộ chọn hôm nay, tuần này, tháng này, tùy chọn ngày |
-| **Dải thống kê** | `StatStrip` | `src/components/PageKit.jsx` | Dải ô thống kê phân cách bằng đường kẻ dọc |
-| **Thanh công cụ** | `Toolbar` | `src/components/PageKit.jsx` | Hàng ngang chứa tìm kiếm, lọc, nút xóa, nút xuất |
-| **Ô tìm kiếm** | `SearchInput` | `src/components/PageKit.jsx` | Ô tìm kiếm cao `h-9` có sẵn icon kính lúp |
-| **Bộ chọn Dropdown** | `inputClass` | `src/components/PageKit.jsx` | Class chuẩn cho thẻ `<select>` và `<input>` cao `h-9` |
-| **Tab đếm trạng thái** | `StatusTabs` | `src/components/StatusTabs.jsx` | Cụm tab lọc trạng thái có số đếm badge |
-| **Bảng dữ liệu** | `Table` (`clean`) | `src/components/Table.jsx` | Bảng dữ liệu chuẩn header xám, thân thoáng |
-| **Bảng dạng lịch** | `WeekGrid` | `src/components/WeekGrid.jsx` | Bảng ma trận theo ngày trích xuất từ Chấm công |
-| **Thao tác hàng** | `RowActions` | `src/components/TableKit.jsx` | Nút menu ba chấm "⋮" mở danh sách thao tác |
-| **Ảnh đại diện chữ** | `Avatar` | `src/components/TableKit.jsx` | Vòng tròn chữ cái đầu (NA, TB), không dùng ảnh thật |
-| **Nhãn trạng thái** | `StatusBadge` / `StatusPill` | `src/components/TableKit.jsx` | Nhãn trạng thái bo tròn kèm chấm màu theo chuẩn 5 tone |
-| **Nút bấm** | `Button`, `ExportButton` | `src/components/Button.jsx`, `PageKit.jsx` | Hệ thống nút chuẩn primary, secondary, outline, ghost |
-| **Phân trang** | `Pagination` | `src/components/PageKit.jsx` | Phân trang chuẩn với số bản ghi và chọn page size |
-
+| **Thành công** (`success`) | `bg-emerald-50 text-emerald-700 border-emerald-200` | `bg-emerald-500` | Tốt, Đúng giờ, Đang làm việc, Rảnh, Đã duyệt, Đã công bố |
+| **Cảnh báo** (`warning`) | `bg-amber-50 text-amber-700 border-amber-200` | `bg-amber-500` | Chờ duyệt, Cảnh báo, Nghỉ phép, Đi trễ / Về sớm, Thiếu người |
+| **Nguy hiểm** (`error`) | `bg-rose-50 text-rose-700 border-rose-200` | `bg-rose-500` | Bận, Vắng mặt, Từ chối, Đã khóa, Lỗi cấu hình |
+| **Trung tính** (`neutral`) | `bg-slate-100 text-slate-700 border-slate-200` | `bg-slate-400` | Chưa có, Chưa đăng ký, Bản nháp, Đã hủy |
+| **Thông tin** (`info`) | `bg-sky-50 text-sky-700 border-sky-200` | `bg-sky-500` | Sắp tới (Upcoming), Đang xử lý, Thông tin hệ thống |
 
 ---
 
-## 10. Quy Tắc Kiến Trúc Code & Tinh Gọn File (Code Organization Rules)
+## 1. Font Chữ & Trọng Số Chữ (Typography & Weights)
+- **Font chữ chuẩn**: `Be Vietnam Pro` cho 100% giao diện, từ thanh menu, header, nút bấm, bảng biểu cho đến sự kiện bên trong lịch FullCalendar (`font-family: inherit`).
+- **Thang cỡ chữ chuẩn**:
+  - **Tiêu đề trang (Page Title)**: `text-[22px] font-bold text-[#0F172A] tracking-tight`.
+  - **Mô tả trang (Sub-title / Description)**: `text-[13.5px] - text-[14px] font-normal text-slate-500`.
+  - **Tiêu đề khối / Card Header**: `text-[16px] font-semibold text-[#0F172A]`.
+  - **Nội dung chính / Thân bảng**: `text-[14px] - text-[15px] text-slate-800`.
+  - **Nhãn nhỏ / Chú thích / Badge**: `text-[11.5px] - text-[13px] font-medium text-slate-600`.
+- **Quy tắc trọng số (Weight Rules) trong Lịch & Thời gian**:
+  - **Chữ ngày giờ KHÔNG in đậm**: Tiêu đề cột lịch ("Thứ 2 / 26/10", "Thứ 3 / 27/10"...) dùng `font-normal text-[13.5px] - text-[15px]`, không dùng bold/semibold.
+  - Trong thanh "Ca tiếp theo": "Thứ 5, 29/10/2026", "06:00 – 12:00", "Tuần này: 5 ca (28h)" dùng `font-normal`, chỉ tên ca nhỉnh hơn (`font-medium`).
+  - Giờ trong ô ca và nhãn "Ca làm việc" cũng mang weight nhẹ (`font-normal`).
+  - Chỉ badge "Hôm nay" và tiêu đề trang h1 giữ `font-bold / font-semibold`.
 
-Nhằm giữ codebase sạch sẽ, dễ bảo trì và tra cứu nhanh, mọi màn hình chức năng của Manager phải tuân theo các quy tắc cấu trúc sau:
+---
 
-### 10.1. Số lượng file tối đa cho mỗi chức năng (~4 file)
-Mỗi module chức năng chỉ bao gồm tối đa ~4 file chính:
-1. **`[Tên]Page.jsx`**: Màn hình giao diện chính (giới hạn tối đa **$\le 300$ dòng**). Quản lý state, effect, gọi thẳng service.
-2. **`[tên]Service.js`**: Tầng xử lý nghiệp vụ, giao tiếp trực tiếp với kho dữ liệu SSOT (`src/mocks/db.js`).
-3. **`[Tên]Modals.jsx`** *(nếu có)*: Gộp toàn bộ hộp thoại chi tiết, thêm mới, điều chỉnh, lịch sử vào 1 file duy nhất.
-4. **`[tên]Helpers.jsx` hoặc `.js`** *(nếu có)*: Gộp định nghĩa cột bảng, bộ chuyển đổi định dạng và hằng số danh mục.
-5. **`export[Tên]Excel.js`** *(nếu có)*: Giữ riêng tiện ích xuất Excel nếu module có tính năng này.
+## 2. Khung Vỏ Ứng Dụng Cố Định (App Shell Architecture)
+- **Bố cục tổng thể (Single Container AppShell)**:
+  - Chiều cao đúng 100vh: `h-screen w-screen overflow-hidden`.
+  - Nền ngoài cùng là nền gốc toàn hệ thống `--shell-bg: #F4F7F9`, có khoảng đệm quanh mép (`p-2.5 sm:p-3.5 gap-3`).
+  - **Menu (Sidebar)**: Khung card trắng bo góc lớn (`rounded-2xl border border-slate-200/90 shadow-sm`), nổi bật độc lập trên nền xanh pastel.
+  - **Panel làm việc bên phải**: Khung card bo góc lớn nền `--page-bg: #F4F7F9` (`rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col flex-1 h-full min-w-0`).
+  - **Header ở trên**: CỐ ĐỊNH, không cuộn (`h-[64px] shrink-0 bg-white/80 backdrop-blur-md border-b border-slate-200/70`).
+  - **Vùng nội dung bên dưới**: CUỘN ĐỘC LẬP (`flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6`).
+  - Cuộn trang thì menu và header đứng yên; body KHÔNG ĐƯỢC có thanh cuộn.
+- **Mobile Responsive**:
+  - Menu thu thành drawer mở trượt từ mép trái (`fixed inset-y-2.5 left-2.5 z-50 rounded-2xl w-[270px]`), có lớp phủ mờ (backdrop).
+  - Header giữ gọn gàng: nút hamburger, ngày giờ rút gọn, chuông thông báo, avatar initials.
 
-> **Tuyệt đối KHÔNG tách vụn file**: Không tạo riêng từng file hook (`use...Data`), cột (`...Columns`), hằng số (`...Data`), component nhỏ (`...Item`, `...Badge`) nếu chúng chỉ được sử dụng tại đúng 1 màn hình.
+---
 
-### 10.2. Viết kiểu React đơn giản, trực diện
-- Quản lý trạng thái (`useState`), tác vụ tải dữ liệu (`useEffect`) trực tiếp ngay tại file `Page`.
-- Gọi hàm từ tầng service trực tiếp (ví dụ: `getAttendanceRecords`, `adjustAttendance`), không bọc qua các tầng hook trung gian không cần thiết.
-- Tái sử dụng `usePagination` có sẵn từ `src/hooks/usePagination.js` để phân trang.
+## 3. Logo Chuẩn
+- **Cấu trúc ô vuông cố định**: Đặt logo trong ô vuông 40x40px (`h-10 w-10 rounded-xl bg-[#CBE3F0] p-1.5 shadow-2xs`), logo hình ảnh bên trong co giãn vừa vặn (`object-contain`).
+- **Tên thương hiệu**: "Smart Scheduling" chữ navy `#0F172A` đậm.
+- **Badge vai trò**: Nhỏ gọn, nền nhạt `bg-[#D9E8F5] text-[#0F172A] rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold`, căn thẳng hàng ngang với tên ứng dụng.
 
-### 10.3. Xóa bỏ chuỗi re-export lòng vòng
-- Hàm hoặc biến nào thuộc về Service thì được định nghĩa chuẩn tại Service đó.
-- Nơi nào cần dùng (Page, Solver, Test) thì `import` trực tiếp từ Service gốc, **không re-export qua file shared trung gian**.
-- Ví dụ: `isEmployeeAvailable` định nghĩa chuẩn tại `src/services/availabilityService.js`, các nơi khác import trực tiếp từ file này.
+---
 
-### 10.4. Tiêu chuẩn Comment & Ghi chú điều hướng
-1. **Đầu mỗi file**: Phải có 1 block comment tiếng Việt ngắn gọn:
-   - File này làm gì.
-   - Thuộc tầng nào (Trang / Service / Helper / Modals).
-   - Liên quan mã User Story nào (ví dụ: US09, US25, US26).
-2. **Trong code Page**: Phân khu giao diện rõ ràng bằng các comment khối:
-   - `{/* ===== CỤM BỘ LỌC VÀ TÌM KIẾM ===== */}`
-   - `{/* ===== BẢNG DỮ LIỆU ===== */}`
-   - `{/* ===== PHÂN TRANG ===== */}`
-   - `{/* ===== HỘP THOẠI CHI TIẾT & ĐIỀU CHỈNH ===== */}`
-3. **Hàm xử lý nghiệp vụ**: Có JSDoc 1-2 dòng giải thích ngắn gọn đầu vào, đầu ra và điều kiện nghiệp vụ.
+## 4. Tiêu Đề Trang Trong Card Riêng (PageHeader Component)
+- **Quy chuẩn bắt buộc**: Tiêu đề trang PHẢI nằm trong 1 card trắng riêng biệt (`rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs`), không để trôi nổi trên nền xám.
+- **Cấu trúc bên trong Card Tiêu đề**:
+  - **Breadcrumb nhỏ phía trên**: Dạng "Nhóm menu / Tên trang" (ví dụ: `Lịch và ca / Lịch của tôi`), chữ xám nhỏ `text-[12px] text-slate-400`, mục cuối cùng in đậm hơn (`font-semibold text-slate-700`).
+  - **Icon của trang**: Nằm bên TRÁI tiêu đề, đặt trong 1 ô vuông bo góc `h-11 w-11 rounded-xl bg-[#CBE3F0] text-[#0F172A] shadow-2xs` chứa đúng icon của menu bên trái.
+  - **Tiêu đề h1**: `text-[22px] font-bold tracking-tight text-[#0F172A]`.
+  - **Mô tả ngắn**: Dòng chữ màu xám `mt-1 text-[13.5px] text-slate-500 font-normal`.
+  - **Nút hành động / Bộ chọn kỳ**: Nằm ở góc phải card tiêu đề.
+  - **Tab SubNav (nếu có)**: Segmented pill không gạch chân nằm ở hàng dưới.
+
+### 4.1 Quy Tắc Bố Cục Trang Duy Nhất (Single PageCard Architecture)
+- **Quy tắc bắt buộc**: "Mọi trang (Staff và Manager) đặt nội dung chính trong MỘT PageCard trắng; tab, thanh công cụ, danh sách, bảng, form nằm trong card đó; chỉ PageHeader và khối thống kê là card riêng bên trên."
+- **Cấu trúc phân tầng chuẩn từ trên xuống**:
+  1. Card tiêu đề (`PageHeader`): card trắng độc lập chứa breadcrumb, icon, tiêu đề h1, mô tả và nút hành động.
+  2. Khối thống kê (`StatStrip` nếu có): lưới các thẻ KPI nhỏ màu trắng độc lập, cách nhau khoảng trống đều `gap-5`.
+  3. MỘT khung `PageCard` trắng duy nhất: chứa toàn bộ nội dung thao tác nghiệp vụ (tab trạng thái, thanh tìm kiếm, bộ lọc, lưới dữ liệu, danh sách và form). Tuyệt đối không để tab, danh sách hay form trôi nổi trực tiếp trên nền xám.
+
+---
+
+## 5. Khung Thống Kê & Chỉ Số (StatStrip / KPI Cards)
+- **Tách thành Card riêng**: Nằm ở khối riêng biệt, tách rời khỏi card tiêu đề và card nội dung bảng/lịch bằng khoảng trống đều (`gap-5`).
+- **Cấu trúc từng thẻ KPI nhỏ**:
+  - Card trắng riêng rẽ: `rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-2xs flex items-center justify-between gap-3`.
+  - Nhãn nhỏ viết hoa: `text-[11.5px] font-semibold uppercase tracking-wider text-slate-500`.
+  - Số lớn: `text-[24px] font-bold tabular-nums text-[#0F172A] leading-tight`.
+  - Chú thích nhỏ: `text-[12px] font-normal text-slate-500`.
+  - Icon: Đặt trong ô vuông bo góc nền `#CBE3F0` ở góc phải card.
+  - Bố cục responsive: Xếp 4 cột trên desktop, 2 cột trên tablet/mobile.
+- **Khung Thống Kê KPI Trang "Lịch của tôi" (Staff StatStrip)**:
+  - 4 thẻ KPI chuẩn thiết kế tối giản Swiss & neo-ambient:
+    - Thẻ 1: **Ca tiếp theo** (Tên ca, ngày giờ, đếm ngược còn X giờ/phút hoặc Đang diễn ra, dải footer giờ bắt đầu/kết thúc).
+    - Thẻ 2: **Tổng ca tuần này** (Số ca, nhãn Chính thức / Bản nháp, dải footer trạng thái công bố).
+    - Thẻ 3: **Giờ làm dự kiến** (Số giờ, % định mức tuần 40h, dải footer chênh lệch định mức +/-).
+    - Thẻ 4: **Nghỉ phép tuần này** (Số ngày nghỉ đã duyệt, bảo lưu quyền lợi).
+  - Tích hợp dải `it.footer` bo tròn đáy thẻ với nền nhẹ `bg-slate-50/70 border-t border-slate-100/80`.
+- **Thanh "Ca tiếp theo" (Trang Lịch của tôi)**:
+  - Nền trung tính `#F4F7F9` (hoặc `#EEF4F9`), viền 1px `#D9E8F5`, bo góc lớn `rounded-2xl`, chữ navy `#0F172A`. Không dùng `#D9E8F5` hoặc `#CBE3F0` làm nền cả thanh.
+  - Chấm tròn cạnh tên ca dùng đúng màu viền của ca đó (`#2B9FCF`, `#2A9D8F`, `#5B5BC4`).
+  - Đặt thành 1 KHỐI RIÊNG độc lập giữa card tiêu đề và card lịch tuần.
+
+---
+
+## 6. Lưới Lịch Tuần (WeekShiftGrid)
+- **Cột "Hôm nay"**: Nền trung tính `#F0F6FB`, đầu cột giữ nhãn "Hôm nay" màu navy `#0F172A`.
+- **Ô trống trong lịch**: Nền `#FAFBFC`, viền `#E5ECF1`, bỏ dấu "—" ở ô trống.
+- **Ô nhãn bên trái mỗi hàng ca**: Nền gần trắng pha màu ca (~40% độ đậm của nền thẻ), không tô đậm cả ô (`#F5FAFD`, `#F4FBF9`, `#F7F7FD`).
+- **Ô Ca làm việc**:
+  - Chiều cao chuẩn `min-h-[88px] h-[88px] p-2`, giúp nhãn vai trò `roleTag` có khoảng thở và không bị cắt ở đáy ô.
+  - Tên ca: `text-[14px] font-medium leading-tight`.
+  - Giờ làm việc: `mt-0.5 text-[12.5px] font-normal text-slate-600 tabular-nums`.
+  - Tag vai trò: `mt-1 text-[11px] font-normal px-1.5 py-0.5 rounded leading-none`.
+- **Không có thanh cuộn lồng nhau**: Toàn bộ ma trận ca tuần hiển thị phẳng, chỉ duy nhất panel chính cuộn dọc.
+
+---
+
+## 7. Trang Giới Thiệu (Landing Page) & Màn Hình Đăng Nhập
+
+### 7.1 Trang Giới Thiệu Công Khai (Landing Page - Route `/`)
+- **Đối tượng & Trạng thái**: Công khai, mở cho tất cả người dùng và khách vãng lai khi chưa đăng nhập. Không có nút chọn vai tắt, dùng thử hay vào thẳng.
+- **Phong cách thiết kế**: Swiss minimalism kết hợp soft neo-ambient layering, nền `--page-bg: #F4F7F9` thoáng đãng, đồng bộ bảng màu Navy `#0F172A` và pastel `#CBE3F0` / `#D9E8F5`.
+- **Cấu trúc màn hình**:
+  - **Thanh điều hướng (Header Sticky)**: Logo hệ thống bên trái, liên kết nhảy neo (Tính năng, Quy trình, Phân hệ, Hiệu quả) và nút hành động chính "Đăng nhập" $\rightarrow$ `/login`.
+  - **Khối Hero**: Badge nhãn "Nền tảng Quản lý & Xếp lịch ca thông minh 2026", tiêu đề lớn giới thiệu OR-Tools, đổi ca 2 bước và chốt lương bất biến; nút CTA chính "Vào hệ thống đăng nhập" và "Khám phá tính năng".
+  - **Mockup ma trận ca tuần trực quan (WeekShiftGrid Preview Card)**: Card trắng nổi bo góc lớn `rounded-3xl` hiển thị lịch mẫu chuẩn hóa 3 ca (Sáng, Chiều, Tối) đúng bảng màu ca.
+  - **Dải chỉ số ấn tượng (Key Metrics)**: 4 chỉ số nổi bật (Tiết kiệm 85% thời gian, Hài lòng 98%, Minh bạch 100%, Lập lương < 5 phút).
+  - **Lưới tính năng cốt lõi (Core Features)**: 6 thẻ tính năng card trắng viền mảnh với icon navy trong ô `#CBE3F0`.
+  - **Quy trình vận hành 4 bước (Workflow Steps)**: Trực quan hóa lộ trình từ khảo sát rảnh/bận $\rightarrow$ thuật toán OR-Tools $\rightarrow$ vận hành đổi ca / ca mở $\rightarrow$ đối soát GPS & chốt sổ lương.
+  - **Phân hệ không gian làm việc (Workspaces Showcase)**: So sánh trực quan giữa Không gian Quản lý (Manager) và Không gian Nhân viên (Staff).
+  - **Chân trang (Footer)**: Bản quyền Smart Scheduling 2026.
+
+### 7.2 Màn Hình Đăng Nhập Smart Scheduling (Route `/login`)
+- **Bố cục 1 card căn giữa (Centered Card)**: Toàn màn hình nền gốc `--page-bg: #F4F7F9`, card trắng bo góc lớn `rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-sm` nổi ở giữa màn hình trên nền `#F4F7F9`. Phía trên có Top Header với Logo Smart Scheduling chuẩn và liên kết "← Quay lại Trang Chủ" cùng email hỗ trợ.
+- **Form đăng nhập chuẩn hóa**:
+  - Không phân chia tab vai trò: 1 form duy nhất với Email đăng nhập và Mật khẩu, vai trò do hệ thống tài khoản (`users.role`) quyết định.
+  - Ô 1: Email đăng nhập (`name="email"`, `id="email"`, icon `Mail`, placeholder `name@company.com`).
+  - Ô 2: Mật khẩu (`name="password"`, `id="password"`, icon `Lock`, nút toggle ẩn/hiện mật khẩu).
+  - Checkbox: "Ghi nhớ đăng nhập trên thiết bị này".
+  - Nút submit chính nền navy `#0F172A` chữ trắng, bo góc `rounded-xl`, hover `#1E293B`, có trạng thái xoay loading và vô hiệu hóa chống click đúp (`disabled`).
+  - Ghi chú hỗ trợ chân card: "Quên mật khẩu? Liên hệ Quản lý để được cấp lại." và "Tài khoản nhân sự mới do Quản lý cấp trực tiếp trong hệ thống."
+  - Chân trang (Footer): `© 2026 Smart Scheduling • Đồ án C1SE_57` và email hỗ trợ kỹ thuật `lethanhhien414@gmail.com`.
+- **Bảo mật và Xác thực**:
+  - Tự động focus vào ô tài khoản khi nạp trang.
+  - Client-side validation: để trống hiển thị thông báo lỗi màu đỏ ngay dưới ô nhập liệu (`#account-error`, `#password-error`).
+  - Sai tài khoản hoặc mật khẩu: hiển thị banner cảnh báo chung an toàn `"Tài khoản hoặc mật khẩu không đúng."`.
+  - Tài khoản nghỉ việc/bị vô hiệu hóa: hiển thị banner riêng `"Tài khoản không còn hoạt động."`.
+- **Bảo vệ route hai chiều & Điều hướng thông minh**:
+  - Chưa đăng nhập vào route nội bộ $\rightarrow$ chuyển hướng về `/login` kèm `state.from`.
+  - Đăng nhập thành công khi có `state.from` hợp lệ $\rightarrow$ tự động đưa người dùng quay lại đúng trang ban đầu yêu cầu (ví dụ `/employees/leave`).
+  - Chưa đăng nhập vào `/` $\rightarrow$ hiển thị trang Landing Page công khai.
+  - Đã đăng nhập vào `/` hoặc `/login` $\rightarrow$ tự động chuyển tiếp về không gian làm việc tương ứng (`/manager/dashboard` cho Quản lý, `/employees/schedule` cho Nhân viên).
+  - Staff cố truy cập `/manager/*` $\rightarrow$ bị chặn và chuyển về `/employees/schedule`.
+  - Manager cố truy cập `/employees/*` $\rightarrow$ bị chặn và chuyển về `/manager/dashboard`.
+  - Đăng xuất $\rightarrow$ xóa sạch phiên (`localStorage`) và quay trở lại `/login`.
+
+### 7.3 Trang Đổi Ca Trực Nhân Viên (Route `/employees/shift-exchange`)
+- **Phong cách thiết kế**: Bố cục Swiss minimalism & soft neo-ambient, đồng bộ nền `--shell-bg: #F4F7F9` và thẻ trắng bo góc `rounded-2xl border border-slate-200/90 shadow-2xs`.
+- **Card Tiêu đề (PageHeader)**: Breadcrumb `["Lịch và ca", "Đổi ca"]`, icon `swap` trong ô `#CBE3F0`, tiêu đề `Đổi ca` (khớp menuConfig.js), mô tả ngắn đúng nghiệp vụ: "Gửi yêu cầu hoán đổi ca làm việc cho đồng nghiệp và theo dõi tiến trình phê duyệt của Quản lý.", nút hành động `Lịch sử đổi ca` và `Tạo yêu cầu đổi ca`. Tuyệt đối không dùng nhãn AI trang trí.
+- **Dải chỉ số thực tế (StatStrip - 4 Thẻ KPI)**: 4 thẻ riêng biệt cách nhau gap-5, hiển thị số liệu thực tế (Yêu cầu đến cần xử lý, Đang chờ đồng nghiệp, Đang chờ Quản lý duyệt, Đổi ca thành công), không dùng footer văn bản trang trí tĩnh hay hard-code "chi nhánh".
+- **MỘT PageCard trắng duy nhất chứa TOÀN BỘ nội dung chính**:
+  - Hàng đầu: `StatusTabs` ("Tất cả yêu cầu", "Yêu cầu đến (cần duyệt)", "Yêu cầu của tôi", "Lịch sử đã xong") bên trái, ô `SearchInput` bên phải. Cho phép cuộn riêng trên màn hình nhỏ và co giãn linh hoạt, không gây tràn ngang.
+  - Bên dưới (Desktop): 2 cột trong cùng card. Cột trái là danh sách thẻ yêu cầu đổi ca `ShiftExchangeCard` (có đếm số yêu cầu, cuộn trong vùng riêng nếu dài). Cột phải là form "Tạo yêu cầu đổi ca", ngăn cách bằng đường kẻ dọc mảnh `border-l border-slate-200 pl-6`, KHÔNG phải card nổi thứ hai ngoài khung trắng.
+  - Mobile (< 1024px): Bố cục xếp dọc, form tạo yêu cầu chuyển thành nút "Tạo yêu cầu đổi ca" mở `Modal` chuẩn hóa.
+- **Hộp thoại (Modal)**: Modal tạo yêu cầu đổi ca (trên mobile), Modal từ chối yêu cầu kèm lý do và Modal xác nhận hủy yêu cầu.
+
+---
+
+## 8. Bảng Tổng Hợp Component Dùng Chung
+
+| Thành phần UI | Tên Component | File nguồn | Đặc tả giao diện mới |
+| :--- | :--- | :--- | :--- |
+| **Trang giới thiệu** | `LandingPage` | `src/pages/login/LandingPage.jsx` | Trang landing công khai tại `/`, phong cách Swiss minimalism, đầy đủ Hero, Features, Workflow, Workspaces, CTA |
+| **Trang đăng nhập** | `LoginPage` | `src/pages/login/LoginPage.jsx` | Card trắng giữa màn hình, link về trang giới thiệu, form email/mật khẩu thật |
+| **Khung vỏ ứng dụng** | `AppShell` | `src/components/AppShell.jsx` | Cao 100vh cố định, nền `--shell-bg: #DCEBF5`, menu nổi, panel phải cuộn riêng |
+| **Đầu trang card riêng** | `PageHeader` | `src/components/PageKit.jsx` | Card trắng `rounded-2xl`, breadcrumb nhỏ, icon trong ô `#CBE3F0`, tiêu đề 22px |
+| **Khung trang chia khối** | `PageCard` | `src/components/PageKit.jsx` | Tự động phân tách PageHeader, Stats và Content thành các Card riêng với `gap-5` |
+| **Khung chỉ số KPI** | `StatStrip` | `src/components/PageKit.jsx` | Lưới các card nhỏ trắng riêng rẽ `rounded-2xl`, nhãn uppercase, icon trong ô `#CBE3F0` |
+| **Tab điều hướng** | `SubNav` | `src/components/PageKit.jsx` | Segmented pill không gạch chân: active nền `#CBE3F0` chữ `#0F172A` |
+| **Thanh công cụ** | `Toolbar` | `src/components/PageKit.jsx` | Hàng ngang chứa tìm kiếm bo tròn, lọc dropdown bo `rounded-xl` |
+| **Tab đếm trạng thái** | `StatusTabs` | `src/components/StatusTabs.jsx` | Tab active nền `#CBE3F0`, chữ `#0F172A`, bo `rounded-xl` |
+| **Nút bấm** | `Button` | `src/components/Button.jsx` | Primary nền `#0F172A` chữ trắng hover `#1E293B`, bo `rounded-xl` |
+| **Bảng dữ liệu** | `Table` | `src/components/Table.jsx` | Bo góc lớn `rounded-2xl border-slate-200/90`, bóng `shadow-2xs` |
+| **Lưới lịch tuần** | `WeekShiftGrid` | `src/shared/WeekShiftGrid.jsx` | Cột hôm nay `#D9E8F5`, ô ca cao 88px, chữ ngày giờ font-normal |
+| **Hộp thoại** | `Modal` | `src/components/Modal.jsx` | Bo góc `rounded-2xl`, nút đóng tròn, tiêu đề `#0F172A` |
+| **Ảnh đại diện** | `Avatar` | `src/components/TableKit.jsx` | Vòng tròn chữ cái đầu (initials) nền `#CBE3F0`, chữ `#0F172A` font-bold |
+| **Nhãn trạng thái** | `StatusBadge` | `src/components/TableKit.jsx` | Bo tròn kèm chấm màu theo chuẩn 5 tone |
+| **Logo chuẩn** | `Logo` | `src/components/Logo.jsx` | Ô vuông 40x40px nền `#CBE3F0`, chữ navy `#0F172A`, badge vai trò `#D9E8F5` |

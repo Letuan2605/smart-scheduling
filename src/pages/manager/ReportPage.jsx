@@ -43,6 +43,8 @@ export default function ReportPage() {
 
   return (
     <PageCard
+      icon="barChart"
+      breadcrumb={["Báo cáo & Phân tích", "Báo cáo"]}
       title="Báo cáo"
       subtitle="Xem nhanh số liệu tháng hiện tại và xuất báo cáo ra file Excel: lịch làm việc, giờ làm, chấm công, bảng lương, Dashboard."
       stats={showOverview ? <ReportStatsOverview overview={overview} /> : null}

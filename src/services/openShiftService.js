@@ -4,35 +4,42 @@
 // =============================================================================
 
 import httpClient from "./httpClient.js";
-import { getSavedOpenShifts, saveOpenShifts } from "../mocks/openShiftMock.js";
-import { SHIFT_DEFS, WEEKLY_PATTERN } from "../mocks/workHoursMock.js";
 import {
-  syncAttendanceOpenShiftClaim,
-  isPeriodLocked,
-  hasShiftStarted,
-  loadDb,
-  subscribe as dbSubscribe,
-  getNow,
-} from "../mocks/db.js";
-import {
-  ROLES,
-  MAX_NEEDED,
-  MAX_NOTE,
-  dayLabel,
-  statusOf,
-  weekdayOf,
-  fmtDate,
-  getCancelRule,
-  getEditRule,
-  validateOpenShift,
-  validateClaim,
-  isEligible,
-  isClaimedBy,
-  toISO,
-  parseISO,
-  todayISO,
-  addDaysISO,
-} from "../mocks/openShiftRulesMock.js";
+  openShiftMock,
+  openShiftRulesMock,
+  workHoursMock,
+  db,
+} from "./adapters/index.js";
+import { getCurrentUser } from "./authService.js";
+
+const getSavedOpenShifts = (...args) => openShiftMock?.getSavedOpenShifts?.(...args);
+const saveOpenShifts = (...args) => openShiftMock?.saveOpenShifts?.(...args);
+const SHIFT_DEFS = workHoursMock?.SHIFT_DEFS || {};
+const WEEKLY_PATTERN = workHoursMock?.WEEKLY_PATTERN || {};
+
+const syncAttendanceOpenShiftClaim = (...args) => db?.syncAttendanceOpenShiftClaim?.(...args);
+const isPeriodLocked = (...args) => db?.isPeriodLocked?.(...args);
+const hasShiftStarted = (...args) => db?.hasShiftStarted?.(...args);
+const loadDb = (...args) => db?.loadDb?.(...args);
+const getNow = (...args) => db?.getNow?.(...args);
+
+const ROLES = openShiftRulesMock?.ROLES || ["Pha chế", "Thu ngân", "Phục vụ"];
+const MAX_NEEDED = openShiftRulesMock?.MAX_NEEDED || 10;
+const MAX_NOTE = openShiftRulesMock?.MAX_NOTE || 250;
+const dayLabel = (...args) => openShiftRulesMock?.dayLabel?.(...args);
+const statusOf = (...args) => openShiftRulesMock?.statusOf?.(...args);
+const weekdayOf = (...args) => openShiftRulesMock?.weekdayOf?.(...args);
+const fmtDate = (...args) => openShiftRulesMock?.fmtDate?.(...args);
+const getCancelRule = (...args) => openShiftRulesMock?.getCancelRule?.(...args);
+const getEditRule = (...args) => openShiftRulesMock?.getEditRule?.(...args);
+const validateOpenShift = (...args) => openShiftRulesMock?.validateOpenShift?.(...args);
+const validateClaim = (...args) => openShiftRulesMock?.validateClaim?.(...args);
+const isEligible = (...args) => openShiftRulesMock?.isEligible?.(...args);
+const isClaimedBy = (...args) => openShiftRulesMock?.isClaimedBy?.(...args);
+const toISO = (...args) => openShiftRulesMock?.toISO?.(...args);
+const parseISO = (...args) => openShiftRulesMock?.parseISO?.(...args);
+const todayISO = (...args) => openShiftRulesMock?.todayISO?.(...args);
+const addDaysISO = (...args) => openShiftRulesMock?.addDaysISO?.(...args);
 
 // Re-export toàn bộ hằng số và quy tắc nghiệp vụ để các màn hình UI chỉ cần import qua service
 export {
@@ -94,6 +101,10 @@ export const getOpenShifts = (params) => {
 
 // p = { date, shiftCode, shiftName, startTime, endTime, role, needed, bonus?, note? }
 export async function createOpenShift(p) {
+  const u = getCurrentUser();
+  if (u && u.role !== "manager") {
+    throw businessError("Chỉ Quản lý mới có quyền tạo ca trực mở.");
+  }
   if (!USE_MOCK) return httpClient.post("/open-shifts", p).then((r) => r.data);
   const list = getSavedOpenShifts();
   const err = validateOpenShift(p, list);
@@ -110,10 +121,28 @@ export async function createOpenShift(p) {
     claims: [],
   };
   saveOpenShifts([shift, ...list]);
+
+  // Thông báo tới toàn bộ nhân sự
+  const dbInst = loadDb();
+  const staffUsers = (dbInst?.users || []).filter((u) => u.role === "staff" && u.status === "active");
+  staffUsers.forEach((u) => {
+    db?.addNotification?.({
+      recipientUserId: u.id,
+      title: "Ca trực mở mới",
+      message: `Quản lý vừa đăng ca trực mở ngày ${shift.date}. Bạn có thể đăng ký nhận ca.`,
+      type: "open_shift",
+      link: "/employees/open-shifts",
+    });
+  });
+
   return shift;
 }
 
 export async function updateOpenShift(p) {
+  const u = getCurrentUser();
+  if (u && u.role !== "manager") {
+    throw businessError("Chỉ Quản lý mới có quyền chỉnh sửa ca trực mở.");
+  }
   if (!USE_MOCK) return httpClient.put(`/open-shifts/${p.id}`, p).then((r) => r.data);
   const list = getSavedOpenShifts();
   const s = find(list, p.id);
@@ -128,6 +157,10 @@ export async function updateOpenShift(p) {
 
 // Chỉ hủy được khi chưa có người nhận. Hủy = chuyển "Đã hủy" (giữ lại để xem lịch sử). Trả về { action: "cancelled" }.
 export async function cancelOpenShift(id) {
+  const u = getCurrentUser();
+  if (u && u.role !== "manager") {
+    throw businessError("Chỉ Quản lý mới có quyền hủy ca trực mở.");
+  }
   if (!USE_MOCK) return httpClient.delete(`/open-shifts/${id}`).then((r) => r.data);
   const list = getSavedOpenShifts();
   const s = find(list, id);
@@ -148,15 +181,31 @@ export const acceptOpenShift = (id, data, expectedVersion) =>
 // nếu ca đã bị ghi đè trong lúc đó (có người nhận, quản lý sửa...) thì từ chối, không bao giờ trùng ca.
 // employee = { employeeId, name, phone, roleTags }. Trả về { shift, filled, bonus }.
 export async function claimOpenShift(shiftId, employee, expectedVersion) {
+  let actualShiftId = shiftId;
+  let actualEmployee = employee;
+  let actualVersion = expectedVersion;
+
+  if (typeof shiftId === "object" && shiftId !== null) {
+    actualShiftId = shiftId.shiftId || shiftId.id;
+    actualEmployee = shiftId.employee || {
+      employeeId: shiftId.employeeId || shiftId.id,
+      name: shiftId.name,
+      phone: shiftId.phone,
+      roleTags: shiftId.roleTags,
+    };
+    actualVersion = shiftId.version ?? shiftId.expectedVersion;
+  }
+
   if (!USE_MOCK)
-    return httpClient.post(`/open-shifts/${shiftId}/claim`, { version: expectedVersion }).then((r) => r.data);
+    return httpClient.post(`/open-shifts/${actualShiftId}/claim`, { version: actualVersion }).then((r) => r.data);
   const list = getSavedOpenShifts();
-  const s = find(list, shiftId);
+  const s = find(list, actualShiftId);
 
   // 0. Chặn nhân viên đã nghỉ việc nhận ca trực mở
   const db = loadDb();
-  const empRec = (db.employees || []).find((e) => e.id === (employee.employeeId || employee.id));
-  if (employee.status === "Nghỉ việc" || empRec?.status === "Nghỉ việc") {
+  const empId = actualEmployee?.employeeId || actualEmployee?.id;
+  const empRec = (db.employees || []).find((e) => e.id === empId);
+  if (actualEmployee?.status === "Nghỉ việc" || empRec?.status === "Nghỉ việc") {
     throw businessError("Nhân viên đã nghỉ việc, không thể nhận ca trực mở!");
   }
 
@@ -172,30 +221,54 @@ export async function claimOpenShift(shiftId, employee, expectedVersion) {
 
   // 3. Chặn nhận ca khi đã có check-in cho ca này
   const att = (db.attendance || []).find(
-    (a) => a.employeeId === employee.employeeId && a.iso === s.date && a.shiftName === s.shiftName
+    (a) => a.employeeId === empId && a.iso === s.date && a.shiftName === s.shiftName
   );
   if (att && att.checkInMin != null) {
     throw businessError("Nhân viên đã có dữ liệu chấm công cho ca này, không thể nhận ca!");
   }
 
-  const err = validateClaim(s, employee, list, officialShiftsOf(employee.employeeId, s.date));
+  const err = validateClaim(s, actualEmployee, list, officialShiftsOf(empId, s.date));
   if (err) throw businessError(err);
-  if (expectedVersion !== undefined && s.version !== expectedVersion)
+  if (actualVersion !== undefined && s.version !== actualVersion)
     throw businessError("Ca này vừa được cập nhật, vui lòng tải lại danh sách rồi nhận lại.");
 
   const claim = {
     id: `C${Date.now()}`,
-    employeeId: employee.employeeId,
-    name: employee.name,
-    phone: employee.phone ?? "",
+    employeeId: empId,
+    name: actualEmployee?.name || empRec?.name || empId,
+    phone: actualEmployee?.phone ?? empRec?.phone ?? "",
     claimedAt: getNow().toISOString(),
   };
   const next = commit(list, { ...s, claims: [...s.claims, claim] });
 
   // K6: Đồng bộ vào db.schedules và db.attendance (kèm tiền thưởng thật)
-  syncAttendanceOpenShiftClaim({ openShift: s, employee });
+  syncAttendanceOpenShiftClaim({ openShift: s, employee: { ...actualEmployee, employeeId: empId, name: claim.name } });
 
-  return { shift: next, filled: next.claims.length >= next.needed, bonus: next.bonus };
+  // Gửi thông báo đến Quản lý và Nhân viên nhận ca
+  const dbInst = loadDb();
+  db?.addNotification?.({
+    recipientUserId: "manager",
+    title: "Nhân viên nhận ca trực mở",
+    message: `Nhân viên ${claim.name} đã đăng ký nhận ca trực mở ngày ${s.date}.`,
+    type: "open_shift_claimed",
+    link: "/manager/open-shifts",
+  });
+
+  const staffUser = (dbInst?.users || []).find((u) => u.id === empRec?.userId || u.employeeId === empId);
+  if (staffUser) {
+    db?.addNotification?.({
+      recipientUserId: staffUser.id,
+      title: "Nhận ca trực mở thành công",
+      message: `Bạn đã nhận ca trực mở ngày ${s.date} thành công. Lịch làm việc của bạn đã được cập nhật.`,
+      type: "open_shift_claimed",
+      link: "/employees/schedule",
+    });
+  }
+
+  return { ok: true, shift: next, filled: next.claims.length >= next.needed, bonus: next.bonus };
 }
 
-export const subscribeOpenShift = (listener) => dbSubscribe(listener);
+export const subscribeOpenShift = (listener) => {
+  if (db?.subscribe) return db.subscribe(listener);
+  return () => {};
+};

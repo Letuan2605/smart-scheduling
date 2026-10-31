@@ -1,3 +1,14 @@
+/**
+ * File: src/pages/employees/LeavePage.jsx
+ * Tầng: Giao diện Staff (Employee Presentation)
+ * Nghiệp vụ: Tạo và theo dõi đơn xin nghỉ phép (US20, US21, US22, US23)
+ * Bố cục chuẩn theo trang Đổi ca (ShiftExchangePage):
+ * - PageHeader: breadcrumbs, icon, tiêu đề "Nghỉ phép", subtitle, nút "Tạo đơn xin nghỉ"
+ * - Duy nhất 1 PageCard: StatusTabs -> SearchInput -> Bảng Table (variant="clean")
+ * - Bảng hiển thị: Ca xin nghỉ (chấm màu + ngày, ca + giờ), Lý do nghỉ, Thời gian gửi, Trạng thái (StatusBadge), Thao tác (Hủy)
+ * - Modal tạo đơn chuẩn đồng bộ
+ */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -8,19 +19,58 @@ import {
   LoaderCircle,
   Plus,
   RefreshCw,
+  Send,
   X,
 } from "lucide-react";
-import { getMySchedule } from "../../services/scheduleService";
-import { cancelLeaveRequest, getLeaveRequests, submitLeave } from "../../services/leaveService";
+import { useAuth } from "../../context/AuthContext.jsx";
+import { getMySchedule } from "../../services/scheduleService.js";
+import {
+  cancelLeaveRequest,
+  getLeaveRequests,
+  submitLeave,
+  subscribeLeave,
+} from "../../services/leaveService.js";
+import { PageHeader, PageCard, SearchInput } from "../../components/PageKit.jsx";
+import StatusTabs from "../../components/StatusTabs.jsx";
+import Table from "../../components/Table.jsx";
+import Button from "../../components/Button.jsx";
+import Modal from "../../components/Modal.jsx";
+import { StatusBadge } from "../../components/TableKit.jsx";
+import { getShiftColors } from "../../shared/shiftColors.js";
+import STAFF_LAYOUT from "../../shared/layoutTokens.js";
 
 const STATUS_LABELS = {
-  pending_approval: "Chờ duyệt",
   pending: "Chờ duyệt",
+  pending_approval: "Chờ duyệt",
   approved: "Đã duyệt",
-  replacement_confirmed: "Đã xác nhận người thay",
+  replacement_confirmed: "Đã duyệt",
   rejected: "Bị từ chối",
   cancelled: "Đã hủy",
 };
+
+const STATUS_TONES = {
+  pending: "warning",
+  pending_approval: "warning",
+  approved: "success",
+  replacement_confirmed: "success",
+  rejected: "error",
+  cancelled: "neutral",
+};
+
+function statusOf(request) {
+  return String(request?.status || "pending").toLowerCase();
+}
+
+function stripAccents(str) {
+  if (!str) return "";
+  return String(str)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .trim();
+}
 
 function isoDate(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -51,13 +101,13 @@ function localDateTime(date, time) {
 function normalizeShifts(payload) {
   const body = payload?.data && !Array.isArray(payload.data) ? payload.data : payload;
   const schedule = body?.schedule && !Array.isArray(body.schedule) ? { ...body, ...body.schedule } : body;
-  const published = schedule?.official_published ?? schedule?.is_official_published ?? schedule?.isOfficialPublished ?? schedule?.is_published;
+  const published = schedule?.published ?? schedule?.official_published ?? schedule?.is_official_published ?? schedule?.isOfficialPublished ?? schedule?.is_published;
   if (published === false || ["0", "false", "no"].includes(String(published).toLowerCase())) return [];
-  const values = Array.isArray(schedule) ? schedule : schedule?.shifts ?? schedule?.events ?? schedule?.schedule_items ?? [];
+  const values = Array.isArray(schedule) ? schedule : schedule?.myShifts ?? schedule?.shifts ?? schedule?.events ?? schedule?.schedule_items ?? [];
 
   return values
     .filter((shift) => {
-      const official = shift.is_official ?? shift.isOfficial;
+      const official = shift.published ?? shift.is_official ?? shift.isOfficial;
       const type = String(shift.schedule_type ?? shift.type ?? "").toLowerCase();
       return official !== false
         && !["0", "false", "no"].includes(String(official).toLowerCase())
@@ -93,61 +143,115 @@ function listFrom(payload) {
   if (Array.isArray(payload?.data)) return payload.data;
   if (Array.isArray(payload?.items)) return payload.items;
   if (Array.isArray(payload?.requests)) return payload.requests;
-  if (Array.isArray(payload?.data?.items)) return payload.data.items;
-  if (Array.isArray(payload?.data?.requests)) return payload.data.requests;
-  if (Array.isArray(payload?.data?.data)) return payload.data.data;
   return [];
 }
 
-function statusOf(request) {
-  const value = String(request.status ?? request.state ?? "pending_approval").toLowerCase().replace(/[\s-]+/g, "_");
-  if (["pending", "pending_approval", "waiting", "waiting_approval", "pending_manager"].includes(value)) return "pending_approval";
-  if (["approved", "accepted"].includes(value)) return "approved";
-  if (["replacement_confirmed", "confirmed_replacement", "replacement_accepted"].includes(value)) return "replacement_confirmed";
-  if (["rejected", "declined"].includes(value)) return "rejected";
-  if (["cancelled", "canceled", "withdrawn"].includes(value)) return "cancelled";
-  return value;
+function formatDate(value, includeWeekday = true) {
+  if (!value) return "Chưa có thông tin ca";
+  const str = String(value).trim();
+  if (/^(Thứ|Chủ|CN|T\d)/i.test(str)) {
+    return str;
+  }
+  let dateObj;
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+    const [year, month, day] = str.slice(0, 10).split("-").map(Number);
+    dateObj = new Date(year, month - 1, day);
+  } else if (/^\d{1,2}\/\d{1,2}\/\d{4}/.test(str)) {
+    const [day, month, year] = str.slice(0, 10).split("/").map(Number);
+    dateObj = new Date(year, month - 1, day);
+  } else {
+    dateObj = new Date(str);
+  }
+  if (!dateObj || Number.isNaN(dateObj.getTime())) return str;
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const y = dateObj.getFullYear();
+  const weekdayStr = includeWeekday
+    ? `${dateObj.toLocaleDateString("vi-VN", { weekday: "short" })}, `
+    : "";
+  return `${weekdayStr}${d}/${m}/${y}`;
 }
 
-function statusClass(status) {
-  if (status === "approved") return "bg-emerald-50 text-emerald-700";
-  if (status === "replacement_confirmed") return "bg-violet-50 text-violet-700";
-  if (status === "rejected" || status === "cancelled") return "bg-rose-50 text-rose-700";
-  return "bg-amber-50 text-amber-800";
+function formatShiftName(name) {
+  if (!name) return "Ca làm việc";
+  const trimmed = String(name).trim();
+  if (/^ca\s+/i.test(trimmed)) return trimmed;
+  return `Ca ${trimmed}`;
 }
 
-function shiftForRequest(request) {
-  return request.shift ?? request.schedule_shift ?? request.work_shift ?? {
-    id: request.shift_id ?? request.shiftId,
-    date: request.shift_date ?? request.date,
-    shift_name: request.shift_name,
-    start_time: request.start_time,
-    end_time: request.end_time,
-    role_tag: request.role_tag,
+function formatTimeRange(timeStr) {
+  if (!timeStr) return "--:-- – --:--";
+  const str = String(timeStr).trim();
+  if (str.includes(" - ")) return str.replace(" - ", " – ");
+  if (str.includes("-")) return str.replace("-", " – ");
+  return str;
+}
+
+function shiftFromRequest(request, shiftsList = []) {
+  const shiftObj = request.shift ?? request.schedule_shift ?? request.work_shift ?? null;
+  const shiftId = request.shift_id ?? request.shiftId ?? shiftObj?.id;
+  const matchedScheduleShift = shiftsList.find((s) => String(s.id) === String(shiftId));
+
+  const dateVal =
+    request.shiftDate ??
+    request.isoDate ??
+    request.date ??
+    request.shift_date ??
+    shiftObj?.shiftDate ??
+    shiftObj?.date ??
+    matchedScheduleShift?.date;
+
+  const nameVal =
+    request.shiftName ??
+    request.shift_name ??
+    request.name ??
+    shiftObj?.shiftName ??
+    shiftObj?.shift_name ??
+    shiftObj?.name ??
+    matchedScheduleShift?.shiftName;
+
+  const timeVal =
+    request.shiftTime ??
+    request.time ??
+    (request.startTime && request.endTime ? `${request.startTime} - ${request.endTime}` : null) ??
+    (shiftObj?.startTime && shiftObj?.endTime ? `${shiftObj.startTime} - ${shiftObj.endTime}` : null) ??
+    (shiftObj?.start_time && shiftObj?.end_time ? `${shiftObj.start_time} - ${shiftObj.end_time}` : null) ??
+    (matchedScheduleShift ? `${matchedScheduleShift.startTime} - ${matchedScheduleShift.endTime}` : null);
+
+  const roleTag =
+    request.roleTag ??
+    request.role_tag ??
+    shiftObj?.roleTag ??
+    shiftObj?.role_tag ??
+    matchedScheduleShift?.roleTag;
+
+  return {
+    id: shiftId,
+    date: dateVal,
+    shiftName: nameVal,
+    time: timeVal,
+    roleTag,
+    hasShiftInfo: Boolean(dateVal || nameVal),
   };
 }
 
-function dateLabel(value) {
-  if (!value) return "Ngày chưa xác định";
-  const [year, month, day] = String(value).slice(0, 10).split("-").map(Number);
-  const date = new Date(year, month - 1, day);
-  return `${date.toLocaleDateString("vi-VN", { weekday: "short" })}, ${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`;
-}
-
-function shiftLabel(shift) {
-  const date = shift.date ?? shift.shift_date ?? shift.work_date;
-  const name = shift.shift_name ?? shift.shiftName ?? shift.name ?? "Ca làm việc";
-  const start = timeText(shift.start_time ?? shift.startTime ?? shift.starts_at);
-  const end = timeText(shift.end_time ?? shift.endTime ?? shift.ends_at);
-  const role = shift.role_tag ?? shift.roleTag ?? shift.role?.name;
-  return `${dateLabel(date)} · Ca ${name} · ${start}–${end}${role ? ` · ${role}` : ""}`;
-}
-
-function submittedAt(request) {
-  const value = request.submitted_at ?? request.created_at ?? request.sent_at;
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" });
+function formatSubmittedAt(request) {
+  const raw = request.createdAt ?? request.created_at ?? request.submitted_at ?? request.sent_at;
+  if (!raw) return "—";
+  const str = String(raw).trim();
+  const dmyMatch = str.match(/^(\d{1,2}\/\d{1,2}\/\d{4})(?:\s+|T)(\d{2}:\d{2})/);
+  if (dmyMatch) {
+    return `${dmyMatch[1]} · ${dmyMatch[2]}`;
+  }
+  const dateObj = new Date(str);
+  if (Number.isNaN(dateObj.getTime())) {
+    return str;
+  }
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const y = dateObj.getFullYear();
+  const time = dateObj.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  return `${d}/${m}/${y} · ${time}`;
 }
 
 function errorText(error) {
@@ -155,13 +259,19 @@ function errorText(error) {
 }
 
 export default function LeavePage() {
+  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryShiftId = searchParams.get("shiftId");
+
   const [shifts, setShifts] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [activeTab, setActiveTab] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+
   const [selectedShiftId, setSelectedShiftId] = useState(queryShiftId ?? "");
   const [reason, setReason] = useState("");
   const [formOpen, setFormOpen] = useState(Boolean(queryShiftId));
+  const [detailRequest, setDetailRequest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState("");
@@ -171,8 +281,20 @@ export default function LeavePage() {
 
   const selectedShift = shifts.find((shift) => String(shift.id) === String(selectedShiftId));
   const unavailableShiftIds = useMemo(() => new Set(requests
-    .filter((request) => ["pending_approval", "approved", "replacement_confirmed"].includes(statusOf(request)))
-    .map((request) => String(request.shift_id ?? request.shiftId ?? shiftForRequest(request).id))), [requests]);
+    .filter((request) => ["pending", "pending_approval", "approved", "replacement_confirmed"].includes(statusOf(request)))
+    .map((request) => String(request.shift_id ?? request.shiftId ?? request.shift?.id))), [requests]);
+
+  // Đồng bộ thông tin đơn đang xem chi tiết khi dữ liệu cập nhật
+  useEffect(() => {
+    if (!detailRequest) return;
+    const current = requests.find((r) => String(r.id) === String(detailRequest.id));
+    if (!current && requests.length > 0) {
+      setDetailRequest(null);
+      setFeedback({ type: "error", text: "Không còn thông tin đơn nghỉ này." });
+    } else if (current) {
+      setDetailRequest(current);
+    }
+  }, [requests, detailRequest]);
 
   const loadData = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
@@ -184,22 +306,48 @@ export default function LeavePage() {
         date.setDate(date.getDate() + index * 7);
         return isoDate(date);
       });
+      const currentUid = user?.employeeId || user?.id;
       const [scheduleResponses, leaveResponse] = await Promise.all([
-        Promise.all(weekStarts.map((weekStart) => getMySchedule({ week_start: weekStart, view: "official" }))),
+        Promise.all(weekStarts.map((weekStart) => getMySchedule({
+          week_start: weekStart,
+          view: "official",
+          employeeId: currentUid,
+          currentUserId: currentUid,
+        }))),
         getLeaveRequests(),
       ]);
-      const allShifts = scheduleResponses.flatMap(normalizeShifts);
+      const now = new Date();
+      const allShifts = scheduleResponses.flatMap(normalizeShifts).filter((shift) => {
+        const shiftDate = shift.date || shift.isoDate;
+        if (!shiftDate) return true;
+        const [sh, sm] = (shift.startTime || "00:00").split(":").map(Number);
+        const [y, m, d] = shiftDate.split("-").map(Number);
+        const startDt = new Date(y, m - 1, d, sh, sm);
+        return startDt > now;
+      });
       setShifts([...new Map(allShifts.map((shift) => [String(shift.id), shift])).values()]);
-      setRequests(listFrom(leaveResponse));
+      const userRequests = listFrom(leaveResponse).filter((r) => {
+        const reqEmpId = r.employeeId || r.employee_id;
+        return String(reqEmpId) === String(currentUid);
+      });
+      setRequests(userRequests);
       setLoadError("");
     } catch (error) {
       setLoadError(errorText(error));
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [user?.employeeId, user?.id]);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // Live synchronization with database changes (Manager approval / rejection / etc.)
+  useEffect(() => {
+    const unsubscribe = subscribeLeave(() => loadData({ silent: true }));
+    return () => unsubscribe();
+  }, [loadData]);
 
   useEffect(() => {
     if (!queryShiftId) return;
@@ -237,7 +385,7 @@ export default function LeavePage() {
     setFormError("");
     setFeedback(null);
     if (!selectedShift) {
-      setFormError("Vui lòng chọn một ca Official sắp tới của bạn.");
+      setFormError("Vui lòng chọn ca làm việc cần xin nghỉ.");
       return;
     }
     if (selectedShift.startsAt <= new Date()) {
@@ -245,7 +393,7 @@ export default function LeavePage() {
       return;
     }
     if (unavailableShiftIds.has(String(selectedShift.id))) {
-      setFormError("Ca này đã có yêu cầu nghỉ trước đó hoặc đang chờ xử lý.");
+      setFormError("Ca này đã có đơn xin nghỉ trước đó hoặc đang chờ duyệt.");
       return;
     }
     if (!reason.trim()) {
@@ -255,9 +403,28 @@ export default function LeavePage() {
 
     setSaving(true);
     try {
-      await submitLeave({ shift_id: selectedShift.id, shift: selectedShift, reason: reason.trim() });
-      await loadData();
-      setFeedback({ type: "success", text: "Đã gửi yêu cầu nghỉ thành công. Trạng thái: Chờ duyệt." });
+      const currentUserId = user?.employeeId || user?.id || "NV001";
+      const currentUserName = user?.name || "Nhân viên";
+      await submitLeave({
+        shift_id: selectedShift.id,
+        shiftId: selectedShift.id,
+        shiftDate: formatDate(selectedShift.date, true),
+        isoDate: selectedShift.date,
+        date: selectedShift.date,
+        shiftName: selectedShift.shiftName,
+        shiftTime: `${selectedShift.startTime} - ${selectedShift.endTime}`,
+        startTime: selectedShift.startTime,
+        endTime: selectedShift.endTime,
+        shift: selectedShift,
+        employeeId: currentUserId,
+        employeeName: currentUserName,
+        roleTag: selectedShift.roleTag,
+        leaveType: "emergency",
+        leaveTypeName: "Nghỉ việc riêng đột xuất",
+        reason: reason.trim(),
+      });
+      await loadData({ silent: true });
+      setFeedback({ type: "success", text: "Đã gửi yêu cầu nghỉ thành công." });
       setReason("");
       setSelectedShiftId("");
       setFormOpen(false);
@@ -269,134 +436,598 @@ export default function LeavePage() {
     }
   };
 
-  const cancelRequest = async (request) => {
+  const cancelRequest = useCallback(async (request) => {
     setBusyId(String(request.id));
     setFeedback(null);
     try {
       await cancelLeaveRequest(request.id);
-      await loadData();
+      await loadData({ silent: true });
       setFeedback({ type: "success", text: "Đã hủy yêu cầu nghỉ." });
     } catch (error) {
       setFeedback({ type: "error", text: errorText(error) });
     } finally {
       setBusyId("");
     }
-  };
+  }, [loadData]);
+
+  const tabsConfig = [
+    { id: "all", label: "Tất cả" },
+    { id: "pending", label: "Chờ duyệt" },
+    { id: "approved", label: "Đã duyệt" },
+    { id: "rejected", label: "Bị từ chối" },
+    { id: "cancelled", label: "Đã hủy" },
+  ];
+
+  const tabCounts = useMemo(() => ({
+    all: requests.length,
+    pending: requests.filter((r) => ["pending", "pending_approval"].includes(statusOf(r))).length,
+    approved: requests.filter((r) => ["approved", "replacement_confirmed"].includes(statusOf(r))).length,
+    rejected: requests.filter((r) => statusOf(r) === "rejected").length,
+    cancelled: requests.filter((r) => statusOf(r) === "cancelled").length,
+  }), [requests]);
+
+  const filteredRequests = useMemo(() => {
+    let list = requests;
+    if (activeTab === "pending") {
+      list = list.filter((r) => ["pending", "pending_approval"].includes(statusOf(r)));
+    } else if (activeTab === "approved") {
+      list = list.filter((r) => ["approved", "replacement_confirmed"].includes(statusOf(r)));
+    } else if (activeTab === "rejected") {
+      list = list.filter((r) => statusOf(r) === "rejected");
+    } else if (activeTab === "cancelled") {
+      list = list.filter((r) => statusOf(r) === "cancelled");
+    }
+
+    if (searchQuery.trim()) {
+      const q = stripAccents(searchQuery);
+      list = list.filter((r) => {
+        const shift = shiftFromRequest(r, shifts);
+        const dateStr = stripAccents(shift.date ?? "");
+        const formattedDateStr = stripAccents(formatDate(shift.date, true));
+        const shiftNameStr = stripAccents(shift.shiftName ?? "");
+        const reasonStr = stripAccents(r.reason ?? r.note ?? "");
+        const statusLabel = STATUS_LABELS[statusOf(r)] ?? "";
+        const statusStr = stripAccents(statusLabel);
+        return (
+          dateStr.includes(q) ||
+          formattedDateStr.includes(q) ||
+          shiftNameStr.includes(q) ||
+          reasonStr.includes(q) ||
+          statusStr.includes(q)
+        );
+      });
+    }
+
+    return list;
+  }, [requests, activeTab, searchQuery, shifts]);
+
+  const columns = useMemo(() => [
+    {
+      key: "shift",
+      label: "Ca xin nghỉ",
+      width: "24%",
+      align: "left",
+      render: (req) => {
+        const shift = shiftFromRequest(req, shifts);
+        if (!shift.hasShiftInfo) {
+          return <span className="text-[13px] text-slate-400">Chưa có thông tin ca</span>;
+        }
+        const colors = getShiftColors(shift.shiftName);
+        return (
+          <div className="space-y-0.5 min-w-[160px]">
+            <div className="flex items-center gap-1.5 font-medium text-slate-900 text-[14px]">
+              <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: colors.border }} />
+              <span className="tabular-nums">{formatDate(shift.date, true)}</span>
+            </div>
+            <div className="text-[13px] text-slate-500 font-normal">
+              {formatShiftName(shift.shiftName)} · {formatTimeRange(shift.time)}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: "reason",
+      label: "Lý do nghỉ",
+      width: "32%",
+      align: "left",
+      render: (req) => {
+        const reasonText = req.reason ?? req.note ?? "—";
+        return (
+          <div className="max-w-xs min-w-[180px]">
+            <span
+              className="line-clamp-2 text-[14px] text-slate-700 font-normal"
+              title={reasonText !== "—" ? reasonText : undefined}
+            >
+              {reasonText}
+            </span>
+          </div>
+        );
+      },
+    },
+    {
+      key: "createdAt",
+      label: "Thời gian gửi",
+      width: "16%",
+      align: "left",
+      render: (req) => (
+        <span className="whitespace-nowrap text-[13px] text-slate-500 tabular-nums">
+          {formatSubmittedAt(req)}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      label: "Trạng thái",
+      width: "16%",
+      align: "center",
+      render: (req) => {
+        const s = statusOf(req);
+        const tone = STATUS_TONES[s] ?? "warning";
+        const label = STATUS_LABELS[s] ?? req.status ?? "Chờ duyệt";
+        const rejectReason = s === "rejected" ? (req.rejectReason || req.managerNote || req.response_reason || "") : "";
+        return (
+          <div className="flex flex-col items-center justify-center space-y-1 min-w-[130px]">
+            <StatusBadge tone={tone}>{label}</StatusBadge>
+            {rejectReason && (
+              <span
+                className="line-clamp-2 text-center text-[13px] font-normal text-rose-600"
+                title={`Lý do từ chối: ${rejectReason}`}
+              >
+                Lý do từ chối: {rejectReason}
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      key: "actions",
+      label: "Thao tác",
+      width: "12%",
+      align: "center",
+      render: (req) => {
+        const s = statusOf(req);
+        if (s === "pending" || s === "pending_approval") {
+          const isBusy = busyId === String(req.id);
+          return (
+            <div className="flex items-center justify-center">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isBusy}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  cancelRequest(req);
+                }}
+              >
+                {isBusy ? "Đang hủy..." : "Hủy"}
+              </Button>
+            </div>
+          );
+        }
+        return (
+          <div className="flex items-center justify-center">
+            <span className="text-[13px] text-slate-400">—</span>
+          </div>
+        );
+      },
+    },
+  ], [shifts, busyId, cancelRequest]);
 
   return (
-    <div className="mx-auto max-w-[1400px] pt-1">
-      <header className="mb-5 flex items-start justify-between gap-12">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Xin nghỉ</h1>
-          <p className="mt-1 text-sm text-slate-500">Gửi yêu cầu nghỉ cho ca Official sắp tới và theo dõi trạng thái xử lý.</p>
-        </div>
-        <button type="button" onClick={openForm} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">
-          <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Yêu cầu nghỉ</span><span className="sm:hidden">Xin nghỉ</span>
-        </button>
-      </header>
-
-      {feedback && <div role="status" className={`mb-4 flex items-start gap-2 rounded-xl border px-4 py-3 text-sm ${feedback.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-red-200 bg-red-50 text-red-700"}`}>
-        {feedback.type === "success" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />}{feedback.text}
-      </div>}
-
-      {loadError && <div role="alert" className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-        <span className="flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />{loadError}</span>
-        <button type="button" onClick={loadData} className="inline-flex shrink-0 items-center gap-1 font-medium"><RefreshCw className="h-4 w-4" /> Thử lại</button>
-      </div>}
-
-      {loading ? (
-        <section className="flex min-h-64 items-center justify-center gap-2 rounded-2xl bg-white text-sm text-slate-500 shadow-sm"><LoaderCircle className="h-5 w-5 animate-spin" /> Đang tải yêu cầu nghỉ...</section>
-      ) : (
-        <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4 sm:px-5">
-            <div>
-              <h2 className="font-semibold text-slate-900">Yêu cầu của tôi</h2>
-              <p className="mt-1 text-xs text-slate-500">Theo dõi các yêu cầu nghỉ đột xuất đã gửi.</p>
-            </div>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{requests.length} yêu cầu</span>
+    <div className={STAFF_LAYOUT.blockGap}>
+      {feedback && (
+        <div
+          role="status"
+          className={`flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-[14px] ${
+            feedback.type === "success"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-rose-200 bg-rose-50 text-rose-700"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {feedback.type === "success" ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+            )}
+            <span>{feedback.text}</span>
           </div>
-
-          {requests.length === 0 ? (
-            <div className="grid min-h-64 place-items-center px-5 py-10 text-center">
-              <div><CalendarDays className="mx-auto h-9 w-9 text-slate-300" /><p className="mt-3 font-medium text-slate-700">Bạn chưa gửi yêu cầu nghỉ nào.</p><p className="mt-1 text-sm text-slate-500">Bấm “Yêu cầu nghỉ” để chọn ca và nhập lý do.</p></div>
-            </div>
-          ) : (
-            <>
-              <div className="hidden overflow-x-auto md:block">
-                <table className="w-full min-w-[780px] text-left text-sm">
-                  <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] uppercase tracking-wide text-slate-500">
-                    <tr><th className="px-5 py-3">Ca</th><th className="px-5 py-3">Lý do</th><th className="px-5 py-3">Thời gian gửi</th><th className="px-5 py-3">Trạng thái</th><th className="px-5 py-3">Thao tác</th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {requests.map((request) => {
-                      const status = statusOf(request);
-                      return <tr key={request.id} className="align-top hover:bg-slate-50/60">
-                        <td className="max-w-[330px] px-5 py-4 font-medium text-slate-800">{shiftLabel(shiftForRequest(request))}</td>
-                        <td className="max-w-[320px] whitespace-pre-wrap px-5 py-4 text-slate-600">{request.reason ?? request.note ?? "—"}</td>
-                        <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-500">{submittedAt(request)}</td>
-                        <td className="px-5 py-4"><span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${statusClass(status)}`}>{STATUS_LABELS[status] ?? request.status}</span></td>
-                        <td className="px-5 py-4">{status === "pending_approval" ? <button type="button" disabled={busyId === String(request.id)} onClick={() => cancelRequest(request)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50">{busyId === String(request.id) ? "Đang hủy..." : "Hủy yêu cầu"}</button> : <span className="text-xs text-slate-400">—</span>}</td>
-                      </tr>;
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="space-y-3 p-3 md:hidden">
-                {requests.map((request) => {
-                  const status = statusOf(request);
-                  return <article key={request.id} className="rounded-xl border border-slate-100 p-4">
-                    <div className="flex items-start justify-between gap-3"><p className="text-sm font-semibold leading-5 text-slate-800">{shiftLabel(shiftForRequest(request))}</p><span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-medium ${statusClass(status)}`}>{STATUS_LABELS[status] ?? request.status}</span></div>
-                    <p className="mt-3 whitespace-pre-wrap text-sm text-slate-600">{request.reason ?? request.note ?? "—"}</p>
-                    <p className="mt-2 text-[11px] text-slate-400">Gửi lúc {submittedAt(request)}</p>
-                    {status === "pending_approval" && <button type="button" disabled={busyId === String(request.id)} onClick={() => cancelRequest(request)} className="mt-3 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700">{busyId === String(request.id) ? "Đang hủy..." : "Hủy yêu cầu"}</button>}
-                  </article>;
-                })}
-              </div>
-            </>
-          )}
-        </section>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-slate-400 hover:text-slate-600 cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       )}
 
-      {formOpen && <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-950/40 p-0 sm:items-center sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) closeForm(); }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="leave-form-title" className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:max-w-xl sm:rounded-2xl sm:p-6">
-          <div className="mb-5 flex items-start justify-between gap-3">
-            <div><h2 id="leave-form-title" className="text-lg font-semibold text-slate-900">Yêu cầu nghỉ đột xuất</h2><p className="mt-1 text-sm text-slate-500">Chọn ca Official chưa bắt đầu và cho Manager biết lý do.</p></div>
-            <button type="button" onClick={closeForm} disabled={saving} aria-label="Đóng form" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 disabled:opacity-50"><X className="h-5 w-5" /></button>
+      {loadError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[14px] text-rose-700"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            {loadError}
+          </span>
+          <button
+            type="button"
+            onClick={() => loadData()}
+            className="inline-flex shrink-0 items-center gap-1 font-medium cursor-pointer"
+          >
+            <RefreshCw className="h-4 w-4" /> Thử lại
+          </button>
+        </div>
+      )}
+
+      {/* HEADER ĐẦU TRANG THEO CHUẨN ĐỔI CA */}
+      <PageHeader
+        breadcrumbs={[
+          { label: "Nhân viên", to: "/employees" },
+          { label: "Nghỉ phép" },
+        ]}
+        icon="fileText"
+        title="Nghỉ phép"
+        subtitle="Gửi yêu cầu nghỉ phép cho ca làm việc sắp tới và theo dõi trạng thái phê duyệt từ Quản lý."
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            icon={<Plus className="w-4 h-4" />}
+            onClick={openForm}
+          >
+            Tạo đơn xin nghỉ
+          </Button>
+        }
+      />
+
+      {/* DUY NHẤT 1 CARD CHỨA BỘ LỌC VÀ BẢNG DANH SÁCH */}
+      <PageCard>
+        <div className="space-y-4">
+          <StatusTabs
+            tabs={tabsConfig}
+            value={activeTab}
+            onChange={setActiveTab}
+            counts={tabCounts}
+          />
+
+          <div className="w-full min-w-0 pt-1 border-t border-slate-100">
+            <SearchInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Tìm kiếm theo ngày, ca làm việc, lý do..."
+              onClear={() => setSearchQuery("")}
+              className="w-full min-w-0"
+            />
           </div>
 
-          {formError && <div role="alert" className="mb-4 flex gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{formError}</div>}
-
-          <form onSubmit={submitRequest} className="space-y-4">
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-medium text-slate-700">Ca cần xin nghỉ <span className="text-red-500">*</span></span>
-              <select required value={selectedShiftId} onChange={(event) => { setSelectedShiftId(event.target.value); setFormError(""); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
-                <option value="">Chọn ca Official chưa bắt đầu</option>
-                {shifts.map((shift) => <option key={shift.id} value={shift.id} disabled={unavailableShiftIds.has(String(shift.id))}>
-                  {dateLabel(shift.date)} · Ca {shift.shiftName} · {shift.startTime}–{shift.endTime} · {shift.roleTag}{unavailableShiftIds.has(String(shift.id)) ? " · Đã có yêu cầu nghỉ" : ""}
-                </option>)}
-              </select>
-              {shifts.length === 0 && <span className="mt-1.5 block text-xs text-slate-500">Bạn không có ca Official sắp tới để gửi yêu cầu.</span>}
-              {queryShiftId && !loading && !selectedShift && <span className="mt-1.5 block text-xs text-red-600">Ca được chọn đã bắt đầu, đã kết thúc hoặc không còn thuộc lịch Official của bạn.</span>}
-            </label>
-
-            {selectedShift && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
-              <span className="font-medium text-slate-800">{dateLabel(selectedShift.date)} · Ca {selectedShift.shiftName}</span><span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{selectedShift.startTime}–{selectedShift.endTime}</span><span>{selectedShift.roleTag}</span>
-            </div>}
-            {selectedShift && unavailableShiftIds.has(String(selectedShift.id)) && <p className="-mt-2 text-xs text-red-600">Ca này đã có yêu cầu nghỉ trước đó hoặc đang chờ xử lý.</p>}
-
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-medium text-slate-700">Lý do nghỉ <span className="text-red-500">*</span></span>
-              <textarea required value={reason} onChange={(event) => { setReason(event.target.value); setFormError(""); }} rows={4} placeholder="Nhập lý do xin nghỉ..." className="w-full resize-y rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
-            </label>
-
-            <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
-              <button type="button" onClick={closeForm} disabled={saving} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">Hủy</button>
-              <button type="submit" disabled={saving || !shifts.length || !selectedShift || !reason.trim() || unavailableShiftIds.has(String(selectedShiftId))} className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300">{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Gửi yêu cầu</button>
+          {loading ? (
+            <div className="flex min-h-56 items-center justify-center gap-2 text-sm text-slate-500">
+              <LoaderCircle className="h-5 w-5 animate-spin" /> Đang tải yêu cầu nghỉ...
             </div>
-          </form>
-        </section>
-      </div>}
+          ) : filteredRequests.length === 0 ? (
+            <div className="grid min-h-60 place-items-center rounded-2xl border border-dashed border-slate-200 bg-white px-5 py-10 text-center">
+              <div>
+                <CalendarDays className="mx-auto h-9 w-9 text-slate-300" />
+                <p className="mt-3 font-semibold text-slate-700 text-[15px]">
+                  {searchQuery ? "Không có kết quả phù hợp" : "Bạn chưa có đơn xin nghỉ nào"}
+                </p>
+                <p className="mt-1 text-[13px] text-slate-500">
+                  {searchQuery
+                    ? "Thử tìm kiếm bằng từ khóa hoặc bộ lọc khác."
+                    : "Bấm “Tạo đơn xin nghỉ” để chọn ca và nhập lý do."}
+                </p>
+                {!searchQuery && (
+                  <div className="mt-4 flex justify-center">
+                    <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />} onClick={openForm}>
+                      Tạo đơn xin nghỉ
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <Table
+              columns={columns}
+              rows={filteredRequests}
+              variant="clean"
+              minWidth={780}
+              onRowClick={(req) => setDetailRequest(req)}
+              rowAriaLabel={(req) => {
+                const shift = shiftFromRequest(req, shifts);
+                return `Xem chi tiết đơn xin nghỉ ${formatDate(shift.date, true)}`;
+              }}
+            />
+          )}
+        </div>
+      </PageCard>
+
+      {/* MODAL TẠO ĐƠN XIN NGHỈ (CHUẨN FORM THEO ĐỔI CA) */}
+      <Modal
+        open={formOpen}
+        isOpen={formOpen}
+        onClose={closeForm}
+        title="Tạo đơn xin nghỉ phép"
+        size="md"
+      >
+        <form onSubmit={submitRequest} className="space-y-4 text-left">
+          {formError && (
+            <div
+              role="alert"
+              className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="leave-shift-select" className="mb-1.5 block text-[13px] font-semibold uppercase tracking-wider text-slate-600">
+              Ca cần xin nghỉ <span className="text-rose-500">*</span>
+            </label>
+            <select
+              id="leave-shift-select"
+              required
+              value={selectedShiftId}
+              onChange={(e) => {
+                setSelectedShiftId(e.target.value);
+                setFormError("");
+              }}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[14px] text-slate-800 outline-none focus:border-[#0F172A] focus:ring-2 focus:ring-[#CBE3F0]"
+            >
+              <option value="">-- Chọn ca chính thức chưa bắt đầu --</option>
+              {shifts.map((shift) => {
+                const isPending = unavailableShiftIds.has(String(shift.id));
+                return (
+                  <option
+                    key={shift.id}
+                    value={shift.id}
+                    disabled={isPending}
+                  >
+                    {formatDate(shift.date, true)} · {formatShiftName(shift.shiftName)} ({shift.startTime}–{shift.endTime}) · {shift.roleTag}{isPending ? " (Đã có đơn chờ duyệt)" : ""}
+                  </option>
+                );
+              })}
+            </select>
+            {!selectedShiftId && formError === "Vui lòng chọn ca làm việc cần xin nghỉ." && (
+              <p className="mt-1 text-xs text-rose-600 font-medium">Vui lòng chọn ca</p>
+            )}
+          </div>
+
+          {selectedShift && (() => {
+            const colors = getShiftColors(selectedShift.shiftName);
+            return (
+              <div
+                className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl p-3 text-[13px]"
+                style={{
+                  borderLeftWidth: "4px",
+                  borderLeftColor: colors.border,
+                  backgroundColor: colors.bg,
+                }}
+              >
+                <span className="font-semibold text-slate-900">
+                  {formatDate(selectedShift.date, true)} · {formatShiftName(selectedShift.shiftName)}
+                </span>
+                <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+                  <Clock3 className="h-3.5 w-3.5" />
+                  {selectedShift.startTime} – {selectedShift.endTime}
+                </span>
+                <span className="font-medium text-slate-600">
+                  {selectedShift.roleTag}
+                </span>
+              </div>
+            );
+          })()}
+
+          <div>
+            <label htmlFor="leave-reason-textarea" className="mb-1.5 block text-[13px] font-semibold uppercase tracking-wider text-slate-600">
+              Lý do xin nghỉ <span className="text-rose-500">*</span>
+            </label>
+            <textarea
+              id="leave-reason-textarea"
+              required
+              value={reason}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setFormError("");
+              }}
+              rows={4}
+              placeholder="Nhập lý do cụ thể gửi Quản lý phê duyệt..."
+              className="w-full resize-y rounded-xl border border-slate-200 px-3 py-2 text-[14px] outline-none placeholder:text-slate-400 focus:border-[#0F172A] focus:ring-2 focus:ring-[#CBE3F0]"
+            />
+            {!reason.trim() && formError === "Vui lòng nhập lý do nghỉ." && (
+              <p className="mt-1 text-xs text-rose-600 font-medium">Vui lòng nhập lý do</p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={closeForm}
+              disabled={saving}
+            >
+              Hủy
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              disabled={
+                saving ||
+                !shifts.length ||
+                !selectedShift ||
+                !reason.trim() ||
+                unavailableShiftIds.has(String(selectedShiftId))
+              }
+              icon={
+                saving ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )
+              }
+            >
+              {saving ? "Đang gửi..." : "Gửi yêu cầu"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* MODAL CHI TIẾT ĐƠN NGHỈ PHÉP (CHUẨN FORM CHI TIẾT THEO MANAGER) */}
+      {detailRequest && (() => {
+        const dShift = shiftFromRequest(detailRequest, shifts);
+        const dStatus = statusOf(detailRequest);
+        const dRejectReason = dStatus === "rejected" ? (detailRequest.rejectReason || detailRequest.managerNote || detailRequest.response_reason || "") : "";
+        const canCancel = dStatus === "pending" || dStatus === "pending_approval";
+        const isBusy = busyId === String(detailRequest.id);
+
+        return (
+          <Modal
+            open={Boolean(detailRequest)}
+            onClose={() => setDetailRequest(null)}
+            size="md"
+            header={
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[#CBE3F0] text-[#0F172A] shrink-0">
+                  <CalendarDays className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                      Chi tiết đơn nghỉ phép
+                    </h2>
+                    <StatusBadge tone={STATUS_TONES[dStatus]}>
+                      {STATUS_LABELS[dStatus] || detailRequest.status}
+                    </StatusBadge>
+                  </div>
+                  <p className="text-[12px] text-slate-500 mt-0.5">
+                    Gửi lúc {formatSubmittedAt(detailRequest)}
+                  </p>
+                </div>
+              </div>
+            }
+            footer={
+              <>
+                {canCancel && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    disabled={isBusy}
+                    onClick={async () => {
+                      await cancelRequest(detailRequest);
+                      setDetailRequest(null);
+                    }}
+                  >
+                    {isBusy ? "Đang hủy..." : "Hủy đơn"}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  onClick={() => setDetailRequest(null)}
+                >
+                  Đóng
+                </Button>
+              </>
+            }
+          >
+            <div className="p-6 space-y-4 min-w-0 w-full">
+              <dl className="divide-y divide-[#E5ECF1] border-y border-[#E5ECF1]">
+                <div className="flex items-center justify-between gap-4 py-2.5 text-[14px]">
+                  <dt className="text-slate-500">Ngày làm</dt>
+                  <dd className="font-medium text-[#0F172A] text-right">{formatDate(dShift.date, true)}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 py-2.5 text-[14px]">
+                  <dt className="text-slate-500">Ca làm việc</dt>
+                  <dd className="font-medium text-[#0F172A] text-right flex items-center gap-1.5 flex-wrap justify-end">
+                    {(() => {
+                      const c = getShiftColors(dShift.shiftName);
+                      return (
+                        <>
+                          <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: c.border }} />
+                          <span className="px-1.5 py-0.5 rounded text-xs" style={{ backgroundColor: c.bg, color: c.text }}>
+                            Ca {dShift.shiftName}
+                          </span>
+                          <span className="text-slate-500 text-xs">({dShift.startTime} – {dShift.endTime})</span>
+                        </>
+                      );
+                    })()}
+                  </dd>
+                </div>
+                {dShift.roleTag && (
+                  <div className="flex items-center justify-between gap-4 py-2.5 text-[14px]">
+                    <dt className="text-slate-500">Vai trò</dt>
+                    <dd className="text-right">
+                      <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-[#D9E8F5] text-[#0F172A]">
+                        {dShift.roleTag}
+                      </span>
+                    </dd>
+                  </div>
+                )}
+                {detailRequest.leaveTypeName && (
+                  <div className="flex items-center justify-between gap-4 py-2.5 text-[14px]">
+                    <dt className="text-slate-500">Loại nghỉ</dt>
+                    <dd className="font-medium text-[#0F172A] text-right">{detailRequest.leaveTypeName}</dd>
+                  </div>
+                )}
+              </dl>
+
+              <div>
+                <h4 className="text-[14px] font-medium text-[#0F172A] mb-1.5">Lý do nghỉ</h4>
+                <div className="bg-[#F4F7F9] border border-[#E5ECF1] rounded-xl p-3 text-[13.5px] text-[#0F172A] leading-relaxed break-words">
+                  {detailRequest.reason || detailRequest.note || "—"}
+                </div>
+              </div>
+
+              {dRejectReason && (
+                <div>
+                  <h4 className="text-[14px] font-medium text-rose-600 mb-1">Lý do từ chối</h4>
+                  <p className="text-[13.5px] text-rose-600">
+                    {dRejectReason}
+                  </p>
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-[#E5ECF1]">
+                <h4 className="text-[14px] font-medium text-[#0F172A] mb-3">Tiến trình xử lý</h4>
+                <div className="space-y-2 text-[13.5px]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">1. Đã gửi:</span>
+                    <span className="font-medium text-[#0F172A]">{formatSubmittedAt(detailRequest)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">2. Quản lý xem xét:</span>
+                    <span className="font-medium text-[#0F172A]">
+                      {canCancel ? "Đang chờ xem xét" : "Đã hoàn tất"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">3. Kết quả:</span>
+                    <span className={`font-medium ${
+                      dStatus === "approved" || dStatus === "replacement_confirmed"
+                        ? "text-emerald-700"
+                        : dStatus === "rejected"
+                        ? "text-rose-600"
+                        : dStatus === "cancelled"
+                        ? "text-slate-600"
+                        : "text-amber-700"
+                    }`}>
+                      {STATUS_LABELS[dStatus] || detailRequest.status}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Modal>
+        );
+      })()}
     </div>
   );
 }

@@ -61,14 +61,18 @@ export async function loginAsManager(page) {
     await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle0' });
   }
   await page.evaluate(() => {
-    localStorage.setItem('user', JSON.stringify({
+    const userObj = {
       id: 1,
       employeeId: 'QL001',
       name: 'Manager (mock)',
       email: 'manager@coffee.com',
       role: 'manager',
-    }));
+    };
+    localStorage.setItem('user', JSON.stringify(userObj));
     localStorage.setItem('token', 'mock-jwt-token');
+    localStorage.setItem('rememberMe', 'true');
+    sessionStorage.setItem('user', JSON.stringify(userObj));
+    sessionStorage.setItem('token', 'mock-jwt-token');
   });
   await page.goto(`${BASE_URL}/manager/schedule`, { waitUntil: 'networkidle0' });
 }
@@ -104,15 +108,19 @@ export async function loginAsStaff(page, email = 'nguyenvanan@gmail.com') {
     await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle0' });
   }
   await page.evaluate((mail) => {
-    localStorage.setItem('user', JSON.stringify({
+    const userObj = {
       id: 'NV001',
       employeeId: 'NV001',
       name: 'Nguyễn Văn An',
       email: mail,
       role: 'staff',
       roleTags: ['Shift_Leader', 'Phục vụ'],
-    }));
+    };
+    localStorage.setItem('user', JSON.stringify(userObj));
     localStorage.setItem('token', 'mock-jwt-token');
+    localStorage.setItem('rememberMe', 'true');
+    sessionStorage.setItem('user', JSON.stringify(userObj));
+    sessionStorage.setItem('token', 'mock-jwt-token');
   }, email);
   await page.goto(`${BASE_URL}/employees/open-shifts`, { waitUntil: 'networkidle0' });
 }

@@ -1,7 +1,9 @@
 /**
  * Tầng: Bố cục chính (Layout - Employee / Staff)
- * Chức năng: Khung điều hướng giao diện Nhân viên gồm Thanh bên chia nhóm chuẩn Manager, Đầu trang, Đồng hồ thời gian thực và Chuyển vai demo
- * Bố cục đồng bộ 100% với ManagerLayout theo UI_RULES.md
+ * Chức năng: Khung điều hướng giao diện Nhân viên dùng chung AppShell:
+ *   - Thanh bên menu trắng bo góc lớn nổi trên nền xanh pastel (--shell-bg: #DCEBF5)
+ *   - Panel làm việc nền #F4F7F9 với Header cố định và Vùng nội dung cuộn riêng
+ * Bố cục chuẩn theo ảnh mẫu thiết kế (Design Tokens 2026: #0F172A, #CBE3F0, #D9E8F5, #F4F7F9, #DCEBF5)
  */
 
 import { useEffect, useState } from "react";
@@ -10,26 +12,21 @@ import { useAuth } from "../context/AuthContext";
 import NotificationBell from "../components/NotificationBell";
 import Logo from "../components/Logo";
 import MenuIcon from "../components/MenuIcon";
+import AppShell from "../components/AppShell";
 import { getTodayAttendanceStatus, subscribeAttendance } from "../services/attendanceService";
-import { resetDemo } from "../services/demoService.js";
-import RoleSwitcherModal from "../components/RoleSwitcherModal";
 
-const FONT = '"Be Vietnam Pro", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
-
-const ACTIVE_PILL =
-  "bg-white font-semibold text-[#3F62C4] shadow-[0_1px_2px_rgba(63,98,196,0.14),0_6px_16px_-4px_rgba(63,98,196,0.22)]";
-const IDLE_PILL = "text-[#3B4C70] hover:bg-white/60 hover:text-[#0E1A3A]";
+const ACTIVE_PILL = "bg-[#CBE3F0] font-medium text-[#0F172A] shadow-2xs";
+const IDLE_PILL = "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900";
 
 const DATE_FMT = new Intl.DateTimeFormat("vi-VN", {
   weekday: "long",
-  day: "numeric",
-  month: "numeric",
+  day: "2-digit",
+  month: "2-digit",
   year: "numeric",
 });
 const TIME_FMT = new Intl.DateTimeFormat("vi-VN", {
   hour: "2-digit",
   minute: "2-digit",
-  second: "2-digit",
   hour12: false,
 });
 
@@ -39,9 +36,11 @@ function LiveClock() {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
+  const dateStr = DATE_FMT.format(now);
+  const dateCapitalized = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
   return (
-    <p className="truncate text-[12.5px] capitalize text-[#62718F]">
-      {DATE_FMT.format(now)}, <span className="tabular-nums">{TIME_FMT.format(now)}</span>
+    <p className="truncate text-[13.5px] font-normal text-slate-600">
+      {dateCapitalized} · <span className="tabular-nums font-medium">{TIME_FMT.format(now)}</span>
     </p>
   );
 }
@@ -73,17 +72,17 @@ function IconButton({ label, onClick, className = "", children }) {
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[#DCE6F5] bg-white text-[#3B4C70] transition-colors hover:bg-[#EEF2FB] hover:text-[#3F62C4] focus-visible:outline-2 focus-visible:outline-[#4A6FD0] ${className}`}
+      className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#0F172A] focus-visible:outline-2 focus-visible:outline-[#0F172A] ${className}`}
     >
       {children}
     </button>
   );
 }
 
-// Danh mục menu Staff chia nhóm như Manager theo yêu cầu VIỆC B.1
+// Danh mục menu Staff chia 2 nhóm
 const MENU_GROUPS = [
   {
-    title: "Lịch và ca",
+    title: "LỊCH VÀ CA",
     items: [
       { to: "/employees/schedule", icon: "calendar", label: "Lịch của tôi" },
       { to: "/employees/availability", icon: "calendarClock", label: "Đăng ký rảnh/bận" },
@@ -92,7 +91,7 @@ const MENU_GROUPS = [
     ],
   },
   {
-    title: "Cá nhân",
+    title: "CÁ NHÂN",
     items: [
       { to: "/employees/leave", icon: "fileText", label: "Nghỉ phép" },
       { to: "/employees/attendance", icon: "clipboardCheck", label: "Chấm công" },
@@ -105,7 +104,6 @@ export default function EmployeeLayout() {
   const { user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [roleModalOpen, setRoleModalOpen] = useState(false);
   const [attendanceStatus, setAttendanceStatus] = useState(() =>
     getTodayAttendanceStatus(user?.employeeId || user?.id || "NV001")
   );
@@ -123,163 +121,100 @@ export default function EmployeeLayout() {
     };
   }, [user?.employeeId, user?.id]);
 
-  return (
-    <div className="flex min-h-screen bg-[#F7FAFF] text-[#0E1A3A]" style={{ fontFamily: FONT }}>
-      {/* Lớp phủ mờ khi mở menu trên điện thoại */}
-      {mobileOpen && (
-        <div
-          role="presentation"
-          onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm md:hidden"
-        />
-      )}
+  // Nội dung thanh bên (Sidebar)
+  const sidebarContent = (
+    <div className="flex h-full flex-col min-h-0">
+      {/* Đầu sidebar: Logo + Nhãn Staff + Nút đóng trên Mobile */}
+      <div className={`flex h-[72px] shrink-0 items-center justify-between px-5 ${collapsed ? "md:justify-center md:px-0" : ""}`}>
+        <Link to="/employees/schedule" className="outline-none">
+          <Logo compact={collapsed} role="Staff" />
+        </Link>
+        <IconButton label="Đóng menu" onClick={() => setMobileOpen(false)} className="md:hidden">
+          <svg {...svgProps} className="h-5 w-5">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </IconButton>
+      </div>
 
-      {/* THANH ĐIỀU HƯỚNG BÊN TRÁI (SIDEBAR) */}
-      <aside
-        aria-label="Thanh điều hướng nhân viên"
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-[#D9E5F7] bg-[#F2F6FC] transition-all duration-200 md:static ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
-        } ${collapsed ? "w-20" : "w-[264px]"}`}
-      >
-        {/* Đầu sidebar: Logo + Tên ứng dụng */}
-        <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-[#DCE6F5] px-4">
-          <Logo compact={collapsed} />
-          <IconButton label="Đóng menu" onClick={() => setMobileOpen(false)} className="md:hidden">
-            <svg {...svgProps}>
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </IconButton>
-        </div>
-
-        {/* Danh sách mục menu chia 2 nhóm */}
-        <nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 pb-4 pt-3 [scrollbar-width:thin] [scrollbar-color:rgba(63,98,196,0.25)_transparent]">
-          {MENU_GROUPS.map((group) => (
-            <div key={group.title} className="flex flex-col gap-1">
-              <p
-                className={`px-3 pb-1 text-[12px] font-semibold text-[#5D7099] uppercase tracking-wider ${
-                  collapsed ? "md:hidden" : ""
-                }`}
-              >
-                {group.title}
-              </p>
-              {group.items.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setMobileOpen(false)}
-                  title={collapsed ? item.label : undefined}
-                  className={({ isActive }) =>
-                    `flex items-center rounded-xl px-3 py-2.5 text-[14px] transition-colors outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0] ${
-                      collapsed ? "gap-0 md:justify-center md:px-0" : "gap-3"
-                    } ${isActive ? ACTIVE_PILL : IDLE_PILL}`
-                  }
-                >
-                  <MenuIcon name={item.icon} />
-                  <span className={collapsed ? "md:hidden" : ""}>{item.label}</span>
-                </NavLink>
-              ))}
-            </div>
-          ))}
-        </nav>
-
-        {/* Thẻ thông tin nhân viên dưới chân sidebar */}
-        <div className={`shrink-0 transition-all ${collapsed ? "p-2" : "p-3"}`}>
-          <div
-            className={`flex items-center rounded-2xl bg-white shadow-[0_1px_3px_rgba(63,98,196,0.12)] transition-all ${
-              collapsed ? "flex-col gap-2 p-2 justify-center" : "gap-2.5 p-3"
-            }`}
-          >
-            <span
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[14px] font-bold text-white shadow-sm"
-              style={{ background: "linear-gradient(135deg,#3F62C4,#4A6FD0)" }}
-              title={`${user?.name || "Nhân viên"} (${user?.employeeId || "NV"})`}
-            >
-              {initials(user?.name)}
-            </span>
-            <div className={`min-w-0 flex-1 ${collapsed ? "md:hidden" : ""}`}>
-              <p className="truncate text-[14px] font-semibold leading-tight text-[#0E1A3A]" title={user?.name}>
-                {user?.name || "Nhân viên"}
-              </p>
-              <p className="text-[12px] text-[#62718F]">
-                {user?.roleTags?.[0] || user?.role || "Nhân viên"}
-              </p>
-            </div>
-
-            {/* Nút Chuyển vai (demo) */}
-            {import.meta.env.VITE_USE_MOCK !== "false" && (
-              <button
-                type="button"
-                onClick={() => setRoleModalOpen(true)}
-                aria-label="Chuyển vai (demo)"
-                title="Chuyển vai (demo)"
-                className={`grid shrink-0 place-items-center rounded-xl text-[#3F62C4] transition-colors hover:bg-[#EEF2FB] hover:text-[#3452A8] focus-visible:outline-2 focus-visible:outline-[#4A6FD0] ${
-                  collapsed ? "h-8 w-8" : "h-9 w-9"
-                }`}
-              >
-                <svg {...svgProps} className={collapsed ? "h-4 w-4" : "h-[18px] w-[18px]"}>
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                  <circle cx="9" cy="7" r="4" />
-                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                </svg>
-              </button>
-            )}
-
-            {/* Nút Đặt lại dữ liệu demo */}
-            {import.meta.env.VITE_USE_MOCK !== "false" && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      "Bạn có chắc chắn muốn đặt lại toàn bộ dữ liệu demo về trạng thái ban đầu không? Mọi thay đổi thử nghiệm sẽ được làm mới."
-                    )
-                  ) {
-                    resetDemo();
-                    window.location.reload();
-                  }
-                }}
-                aria-label="Đặt lại dữ liệu demo"
-                title="Đặt lại dữ liệu demo"
-                className={`grid shrink-0 place-items-center rounded-xl text-[#3F62C4] transition-colors hover:bg-[#EEF2FB] hover:text-[#3452A8] focus-visible:outline-2 focus-visible:outline-[#4A6FD0] ${
-                  collapsed ? "h-8 w-8" : "h-9 w-9"
-                }`}
-              >
-                <svg {...svgProps} className={collapsed ? "h-4 w-4" : "h-[18px] w-[18px]"}>
-                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                  <path d="M3 3v5h5" />
-                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-                  <path d="M16 21h5v-5" />
-                </svg>
-              </button>
-            )}
-
-            {/* Nút Đăng xuất */}
-            <button
-              type="button"
-              onClick={logout}
-              aria-label="Đăng xuất"
-              title="Đăng xuất"
-              className={`grid shrink-0 place-items-center rounded-xl text-[#E5484D] transition-colors hover:bg-[#FFF0F0] hover:text-[#D9383E] focus-visible:outline-2 focus-visible:outline-[#E5484D] ${
-                collapsed ? "h-8 w-8" : "h-9 w-9"
+      {/* Danh sách mục menu chia 2 nhóm */}
+      <nav className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden px-3.5 pb-4 pt-2 [scrollbar-width:thin]">
+        {MENU_GROUPS.map((group) => (
+          <div key={group.title} className="flex flex-col gap-1">
+            <p
+              className={`px-3 pb-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider ${
+                collapsed ? "md:hidden" : ""
               }`}
             >
-              <svg {...svgProps} className={collapsed ? "h-4 w-4" : "h-[18px] w-[18px]"}>
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <path d="m16 17 5-5-5-5" />
-                <path d="M21 12H9" />
-              </svg>
-            </button>
+              {group.title}
+            </p>
+            {group.items.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={() => setMobileOpen(false)}
+                title={collapsed ? item.label : undefined}
+                className={({ isActive }) =>
+                  `flex items-center rounded-xl px-3 py-2.5 text-[14px] transition-colors outline-none focus:outline-none focus:ring-0 focus-visible:ring-2 focus-visible:ring-[#0F172A] ${
+                    collapsed ? "gap-0 md:justify-center md:px-0" : "gap-3"
+                  } ${isActive ? ACTIVE_PILL : IDLE_PILL}`
+                }
+              >
+                <MenuIcon name={item.icon} size={18} />
+                <span className={collapsed ? "md:hidden" : ""}>{item.label}</span>
+              </NavLink>
+            ))}
+          </div>
+        ))}
+      </nav>
+
+      {/* Chân sidebar: Avatar, tên, vai trò và nút Đăng xuất */}
+      <div className="shrink-0 border-t border-slate-100 p-3.5 flex flex-col gap-2.5 bg-white">
+        <div className={`flex items-center gap-2.5 ${collapsed ? "justify-center" : ""}`}>
+          <span
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[13px] font-bold bg-[#CBE3F0] text-[#0F172A] shadow-2xs"
+            title={`${user?.name || "Nhân viên"}`}
+          >
+            {initials(user?.name)}
+          </span>
+          <div className={`min-w-0 flex-1 ${collapsed ? "md:hidden" : ""}`}>
+            <p className="truncate text-[13.5px] font-semibold leading-tight text-[#0F172A]" title={user?.name}>
+              {user?.name || "Nhân viên"}
+            </p>
+            <p className="text-[11.5px] text-slate-500">
+              {user?.roleTags?.[0] || user?.roleTag || "Nhân viên"}
+            </p>
           </div>
         </div>
-      </aside>
 
-      {/* KHU VỰC NỘI DUNG CHÍNH (MAIN CONTENT) */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* THANH ĐẦU TRANG (TOP HEADER) */}
-        <header className="sticky top-0 z-20 flex h-[72px] shrink-0 items-center gap-3 border-b border-[#E3EAF5] bg-white/85 px-4 backdrop-blur md:px-8">
+        <button
+          type="button"
+          onClick={logout}
+          title="Đăng xuất"
+          className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[14px] font-medium text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-600 ${
+            collapsed ? "justify-center px-0" : ""
+          }`}
+        >
+          <svg {...svgProps} className="h-5 w-5 shrink-0">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <path d="m16 17 5-5-5-5" />
+            <path d="M21 12H9" />
+          </svg>
+          <span className={collapsed ? "md:hidden" : ""}>Đăng xuất</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <AppShell
+      sidebar={sidebarContent}
+      collapsed={collapsed}
+      mobileOpen={mobileOpen}
+      onMobileClose={() => setMobileOpen(false)}
+      headerLeft={
+        <>
           <IconButton label="Mở menu" onClick={() => setMobileOpen(true)} className="md:hidden">
-            <svg {...svgProps}>
+            <svg {...svgProps} className="h-5 w-5">
               <path d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </IconButton>
@@ -288,68 +223,74 @@ export default function EmployeeLayout() {
             onClick={() => setCollapsed((c) => !c)}
             className="hidden md:grid"
           >
-            <svg {...svgProps}>
+            <svg {...svgProps} className="h-5 w-5">
               <rect x="3" y="4" width="18" height="16" rx="3" />
               <path d="M9 4v16" />
             </svg>
           </IconButton>
-
-          <div className="min-w-0">
-            <p className="truncate text-[17px] font-bold leading-tight tracking-tight">Xin chào, {user?.name}</p>
-            <div className="flex items-center gap-2 flex-wrap pt-0.5">
-              <LiveClock />
-              <Link
-                to="/employees/attendance"
-                title="Bấm để tới trang Chấm công"
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-medium transition-colors ${
-                  attendanceStatus?.isCheckedIn
-                    ? "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                    : attendanceStatus?.canCheckIn
-                      ? "border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                      : attendanceStatus?.hasShift
-                        ? "border border-[#DCE6F5] bg-[#EEF2FB] text-[#3F62C4] hover:bg-[#E3EAF5]"
-                        : "border border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    attendanceStatus?.isCheckedIn
-                      ? "bg-emerald-500"
-                      : attendanceStatus?.canCheckIn
-                        ? "bg-amber-500 animate-pulse"
-                        : attendanceStatus?.hasShift
-                          ? "bg-[#3F62C4]"
-                          : "bg-slate-400"
-                  }`}
-                />
-                <span className="truncate max-w-[240px] sm:max-w-none">{attendanceStatus?.label || "Hôm nay không có ca"}</span>
-              </Link>
-            </div>
-          </div>
-
-          <div className="ml-auto flex items-center gap-2.5">
-            <NotificationBell />
-
+          <LiveClock />
+        </>
+      }
+      headerSearch={
+        <div className="relative w-full">
+          <svg
+            {...svgProps}
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            type="search"
+            placeholder="Tìm ca, đồng nghiệp..."
+            className="h-9 w-full rounded-full border border-slate-200 bg-white pl-10 pr-4 text-[13.5px] outline-none placeholder:text-slate-400 focus:border-[#0F172A] focus:ring-2 focus:ring-[#0F172A]/10 transition-all shadow-2xs"
+          />
+        </div>
+      }
+      headerRight={
+        <>
+          {attendanceStatus?.hasShift && (
             <Link
-              to="/employees/availability"
-              className="hidden h-10 items-center gap-2 rounded-lg bg-[#3F62C4] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#3452A8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A6FD0] sm:inline-flex"
+              to="/employees/attendance"
+              title="Bấm để tới trang Chấm công"
+              className={`hidden lg:inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+                attendanceStatus?.isCheckedIn
+                  ? "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                  : attendanceStatus?.canCheckIn
+                    ? "border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
             >
-              <MenuIcon name="calendarClock" size={16} />
-              Đăng ký rảnh/bận
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  attendanceStatus?.isCheckedIn
+                    ? "bg-emerald-500"
+                    : attendanceStatus?.canCheckIn
+                      ? "bg-amber-500 animate-pulse"
+                      : "bg-[#0F172A]"
+                }`}
+              />
+              <span className="truncate max-w-[180px]">{attendanceStatus?.label}</span>
             </Link>
-          </div>
-        </header>
+          )}
 
-        {/* NỘI DUNG TRANG */}
-        <main className="min-w-0 flex-1 px-4 pb-10 pt-6 md:px-8">
-          <div className="mx-auto w-full max-w-[1440px]">
-            <Outlet />
-          </div>
-        </main>
-      </div>
+          <NotificationBell />
 
-      {/* Modal Chuyển vai (demo) */}
-      <RoleSwitcherModal open={roleModalOpen} onClose={() => setRoleModalOpen(false)} />
-    </div>
+          <div className="flex items-center gap-2 pl-1">
+            <span
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[13px] font-bold bg-[#CBE3F0] text-[#0F172A] shadow-2xs"
+              title={`${user?.name || "Nhân viên"} (${user?.employeeId || "NV"})`}
+            >
+              {initials(user?.name)}
+            </span>
+            <span className="hidden sm:inline-block text-[14px] font-medium text-slate-800 truncate max-w-[140px]">
+              {user?.name || "Nhân viên"}
+            </span>
+          </div>
+        </>
+      }
+    >
+      <Outlet />
+    </AppShell>
   );
 }

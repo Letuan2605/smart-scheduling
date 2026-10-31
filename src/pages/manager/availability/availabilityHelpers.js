@@ -41,3 +41,72 @@ export function getSlotLabel(status) {
   if (status === "busy") return "Bận";
   return "Chưa đăng ký";
 }
+
+/**
+ * Đếm số ca rảnh và ca bận từ dữ liệu slots (dùng chung cho cả Manager và Staff)
+ * @param {object} slots - Đối tượng slots dạng { "0_Sáng": "available", ... }
+ * @returns {{ available: number, busy: number }}
+ */
+export function countAvailabilitySlots(slots = {}, totalSlots = 21) {
+  const values = Object.values(slots || {});
+  const available = values.filter((v) => v === "available").length;
+  const busy = values.filter((v) => v === "busy").length;
+  const unselected = Math.max(0, totalSlots - available - busy);
+  return {
+    available,
+    busy,
+    unselected,
+  };
+}
+
+/**
+ * Tính toán cảnh báo thiếu người theo từng ca x ngày trong tuần
+ * So sánh số nhân sự rảnh với định mức nhân sự trong templates ca
+ */
+export function calculateShiftShortages(employees = [], days = [], shifts = [], templates = []) {
+  const warnings = [];
+  const getRequired = (shiftName) => {
+    const tpl = templates.find((t) => t.name?.toLowerCase().includes(shiftName.toLowerCase()));
+    if (!tpl) return 2;
+    if (typeof tpl.total === "number" && tpl.total > 0) return tpl.total;
+    const sum = (Number(tpl.phucVu) || 0) + (Number(tpl.phaChe) || 0) + (Number(tpl.thuNgan) || 0);
+    return sum > 0 ? sum : 2;
+  };
+
+  days.forEach((day) => {
+    shifts.forEach((s) => {
+      const required = getRequired(s.name);
+      const availCount = employees.filter(
+        (emp) => getSlotStatus(emp, day.dayIndex, s.name) === "available"
+      ).length;
+
+      if (availCount < required) {
+        warnings.push({
+          key: `${day.dayIndex}_${s.name}`,
+          dayIndex: day.dayIndex,
+          dayName: day.dayName,
+          dateVn: day.dateVn,
+          shiftName: s.name,
+          availCount,
+          required,
+          shortage: required - availCount,
+          level: "shortage",
+        });
+      } else if (availCount === required) {
+        warnings.push({
+          key: `${day.dayIndex}_${s.name}`,
+          dayIndex: day.dayIndex,
+          dayName: day.dayName,
+          dateVn: day.dateVn,
+          shiftName: s.name,
+          availCount,
+          required,
+          shortage: 0,
+          level: "tight",
+        });
+      }
+    });
+  });
+
+  return warnings;
+}

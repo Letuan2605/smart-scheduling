@@ -1,4 +1,5 @@
 import { formatMoney, formatNumber } from "../../../utils/format";
+import { SHIFT_COLORS } from "../../../shared/shiftColors";
 
 export const PERIODS = [
   { value: "week", label: "Tuần này" },
@@ -10,9 +11,21 @@ export const SHIFT_OPTIONS = ["Sáng", "Chiều", "Tối"];
 export const DAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
 export const SHIFT_STYLE = {
-  "Sáng": { bg: "#e0f2fe", fg: "#0369a1", dot: "#0ea5e9" },
-  "Chiều": { bg: "#e0e7ff", fg: "#3730a3", dot: "#6366f1" },
-  "Tối": { bg: "#ede9fe", fg: "#5b21b6", dot: "#8b5cf6" },
+  "Sáng": {
+    bg: SHIFT_COLORS.morning.bg,
+    fg: SHIFT_COLORS.morning.text,
+    dot: SHIFT_COLORS.morning.dot,
+  },
+  "Chiều": {
+    bg: SHIFT_COLORS.afternoon.bg,
+    fg: SHIFT_COLORS.afternoon.text,
+    dot: SHIFT_COLORS.afternoon.dot,
+  },
+  "Tối": {
+    bg: SHIFT_COLORS.evening.bg,
+    fg: SHIFT_COLORS.evening.text,
+    dot: SHIFT_COLORS.evening.dot,
+  },
 };
 
 // Màu biểu đồ trung tính

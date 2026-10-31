@@ -1,63 +1,94 @@
 /**
  * File: src/pages/employees/MySchedulePage.jsx
  * Tầng: Giao diện Staff (Employee Presentation)
- * Nghiệp vụ: Xem lịch làm việc cá nhân dạng khung giờ trực quan (US13)
- * Tuân thủ US13 & US03: Staff chỉ xem ca của chính mình, chỉ lịch Official
+ * Nghiệp vụ: Xem lịch làm việc của tôi theo tuần, ngày, tháng (US13)
+ * Quy chuẩn mới:
+ * 1. Màu theo CA (Sáng/Chiều/Tối), KHÔNG theo thứ.
+ * 2. Thanh "Ca tiếp theo": chữ to, rõ, font-normal, StatusBadge chuẩn.
+ * 3. Hàng điều khiển: chữ 15px, chiều cao 40px (h-10), khoảng cách rộng rãi.
+ * 4. Bố cục Tuần: Hàng theo Ca (WeekShiftGrid), không có thanh cuộn lồng nhau.
+ * 5. Trên điện thoại: hiển thị dạng danh sách theo ngày (US13); máy tính dùng WeekGrid/FullCalendar.
+ * 6. Chuột & nút hoạt động 100%, hover/active rõ ràng.
  */
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import FullCalendar from "@fullcalendar/react";
-import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
-import listPlugin from "@fullcalendar/list";
+import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import {
-  Calendar as CalendarIcon,
+  AlertCircle,
   Clock,
+  Calendar,
+  Briefcase,
   CheckCircle2,
-  ShieldCheck,
   ArrowLeftRight,
   CalendarClock,
-  AlertCircle,
+  RotateCw,
 } from "lucide-react";
-import { useAuth } from "../../context/AuthContext.jsx";
-import {
-  getMySchedule,
-  subscribeSchedule,
-  mondayOf,
-  toISO,
-} from "../../services/scheduleService.js";
+import { useAuth } from "../../context/AuthContext";
+import { getMySchedule, subscribeSchedule } from "../../services/scheduleService";
 import {
   getTodayAttendanceStatus,
-  staffCheckInToday,
   subscribeAttendance,
-} from "../../services/attendanceService.js";
+} from "../../services/attendanceService";
+import Button from "../../components/Button";
+import { StatusBadge } from "../../components/TableKit";
+import { PageHeader, StatStrip } from "../../components/PageKit";
+import CalendarToolbar from "../../shared/CalendarToolbar";
+import WeekShiftGrid from "../../shared/WeekShiftGrid";
+import ShiftModal from "../../shared/ShiftModal";
 import {
-  PageCard,
-  StatStrip,
-  PeriodControl,
-  roleLabel,
-} from "../../components/PageKit.jsx";
-import Button from "../../components/Button.jsx";
-import Modal from "../../components/Modal.jsx";
+  getShiftColors,
+  calculateScheduleStats,
+  NEXT_SHIFT_BAR,
+} from "../../shared/shiftColors";
+import STAFF_LAYOUT from "../../shared/layoutTokens";
+import "../../shared/calendarStyles.css";
 
+// Ngôn ngữ tiếng Việt cho FullCalendar
 const VI_LOCALE = {
   code: "vi",
-  week: { dow: 1, doy: 4 }, // Tuần bắt đầu từ Thứ 2
+  week: { dow: 1, doy: 4 },
   buttonText: {
-    prev: "Trước",
-    next: "Sau",
+    prev: "‹",
+    next: "›",
     today: "Hôm nay",
     month: "Tháng",
     week: "Tuần",
     day: "Ngày",
     list: "Danh sách",
   },
-  weekText: "Tuần",
-  allDayText: "Nghỉ phép",
-  noEventsText: "Bạn không có ca làm việc trong khoảng thời gian này",
+  allDayText: "Cả ngày",
+  moreLinkText: (n) => `+${n} ca nữa`,
+  noEventsText: "Không có ca làm việc",
 };
+
+function toISO(date) {
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function mondayOf(date) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function formatWeekRange(startMonday) {
+  const sunday = new Date(startMonday);
+  sunday.setDate(sunday.getDate() + 6);
+  const startD = startMonday.getDate();
+  const startM = startMonday.getMonth() + 1;
+  const endD = sunday.getDate();
+  const endM = sunday.getMonth() + 1;
+  const endY = sunday.getFullYear();
+  return `${startD} thg ${startM} – ${endD} thg ${endM}, ${endY}`;
+}
+
+const VI_DAYS = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
 
 export default function MySchedulePage() {
   const { user } = useAuth();
@@ -65,18 +96,17 @@ export default function MySchedulePage() {
   const calendarRef = useRef(null);
 
   const employeeId = user?.employeeId || user?.id || "NV001";
-  const [viewMode, setViewMode] = useState("week"); // 'day' | 'week' | 'month'
-  const [periodLabel, setPeriodLabel] = useState("");
+
+  const [currentDate, setCurrentDate] = useState(() => new Date());
   const [scheduleData, setScheduleData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [viewMode, setViewMode] = useState("week"); // 'day' | 'week' | 'month'
+  const [isMobile, setIsMobile] = useState(() => (typeof window !== "undefined" ? window.innerWidth < 768 : false));
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [feedback, setFeedback] = useState(null);
-  const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.innerWidth < 768);
 
-  const [todayStatus, setTodayStatus] = useState(() =>
-    getTodayAttendanceStatus(employeeId)
-  );
-
-  // Phát hiện màn hình điện thoại
+  // Phát hiện thiết bị di động
   useEffect(() => {
     const handleResize = () => {
       const mobile = window.innerWidth < 768;
@@ -86,169 +116,525 @@ export default function MySchedulePage() {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  // Tải dữ liệu lịch từ service
   const loadData = useCallback(
-    async (targetWeek) => {
+    async (targetDate) => {
+      const refMonday = mondayOf(targetDate || currentDate);
+      const weekStartIso = toISO(refMonday);
       try {
+        setLoading(true);
+        setError(null);
         const res = await getMySchedule({
-          week_start: targetWeek,
+          week_start: weekStartIso,
           employeeId,
           currentUserId: employeeId,
         });
         setScheduleData(res);
       } catch (err) {
         console.error("Lỗi tải lịch của tôi:", err);
+        setError(err.message || "Không thể tải dữ liệu lịch làm việc. Vui lòng thử lại.");
+      } finally {
+        setLoading(false);
       }
     },
-    [employeeId]
+    [employeeId, currentDate]
   );
 
   useEffect(() => {
+    loadData(currentDate);
+  }, [loadData, currentDate]);
+
+  // Lắng nghe cập nhật lịch và chấm công
+  useEffect(() => {
     const unsubSched = subscribeSchedule(() => {
-      const api = calendarRef.current?.getApi();
-      if (api) {
-        const start = api.view.currentStart;
-        loadData(toISO(mondayOf(start)));
-      } else {
-        loadData("");
-      }
+      loadData(currentDate);
     });
     const unsubAtt = subscribeAttendance(() => {
-      setTodayStatus(getTodayAttendanceStatus(employeeId));
+      getTodayAttendanceStatus(employeeId);
     });
     return () => {
       unsubSched?.();
       unsubAtt?.();
     };
-  }, [loadData, employeeId]);
+  }, [loadData, currentDate, employeeId]);
 
-  // Điều hướng lịch FullCalendar
+  // ---------------------------------------------------------------------------
+  // ĐIỀU HƯỚNG LỊCH (Đảm bảo hoạt động 100% trên cả Desktop và Mobile)
+  // ---------------------------------------------------------------------------
+  const handleToday = () => {
+    const today = new Date();
+    setCurrentDate(today);
+    if (!isMobile && calendarRef.current) {
+      calendarRef.current.getApi()?.today();
+    }
+  };
+
   const handlePrev = () => {
-    const api = calendarRef.current?.getApi();
-    if (api) {
-      api.prev();
-      updateDates(api);
+    const prev = new Date(currentDate);
+    if (isMobile || viewMode === "week") {
+      prev.setDate(prev.getDate() - 7);
+    } else if (viewMode === "day") {
+      prev.setDate(prev.getDate() - 1);
+    } else if (viewMode === "month") {
+      prev.setMonth(prev.getMonth() - 1);
+    }
+    setCurrentDate(prev);
+    if (!isMobile && calendarRef.current) {
+      calendarRef.current.getApi()?.gotoDate(prev);
     }
   };
 
   const handleNext = () => {
-    const api = calendarRef.current?.getApi();
-    if (api) {
-      api.next();
-      updateDates(api);
+    const next = new Date(currentDate);
+    if (isMobile || viewMode === "week") {
+      next.setDate(next.getDate() + 7);
+    } else if (viewMode === "day") {
+      next.setDate(next.getDate() + 1);
+    } else if (viewMode === "month") {
+      next.setMonth(next.getMonth() + 1);
+    }
+    setCurrentDate(next);
+    if (!isMobile && calendarRef.current) {
+      calendarRef.current.getApi()?.gotoDate(next);
     }
   };
 
-  const handleToday = () => {
-    const api = calendarRef.current?.getApi();
-    if (api) {
-      api.today();
-      updateDates(api);
-    }
-  };
-
-  const updateDates = (api) => {
-    const view = api.view;
-    setPeriodLabel(view.title);
-    const start = view.currentStart;
-    loadData(toISO(mondayOf(start)));
-  };
-
-  const handleDatesSet = (dateInfo) => {
-    setPeriodLabel(dateInfo.view.title);
-    const start = dateInfo.view.currentStart;
-    loadData(toISO(mondayOf(start)));
-  };
-
-  // Đổi chế độ xem Ngày / Tuần / Tháng
   const handleViewChange = (mode) => {
     setViewMode(mode);
-    const api = calendarRef.current?.getApi();
-    if (!api) return;
-
-    if (mode === "day") {
-      api.changeView(isMobile ? "timeGridDay" : "timeGridDay");
-    } else if (mode === "week") {
-      api.changeView(isMobile ? "listWeek" : "timeGridWeek");
-    } else if (mode === "month") {
-      api.changeView("dayGridMonth");
+    if (!isMobile && calendarRef.current) {
+      const api = calendarRef.current.getApi();
+      if (!api) return;
+      if (mode === "day") {
+        api.changeView("timeGridDay");
+        api.gotoDate(currentDate);
+      } else if (mode === "month") {
+        api.changeView("dayGridMonth");
+        api.gotoDate(currentDate);
+      }
     }
   };
 
-  const handleQuickCheckIn = async (shiftName) => {
-    try {
-      const res = await staffCheckInToday({ employeeId, shiftName });
-      if (res.ok) {
-        setFeedback({ tone: "success", text: "Check-in thành công!" });
-        setTodayStatus(getTodayAttendanceStatus(employeeId));
-      }
-    } catch (err) {
-      setFeedback({ tone: "error", text: err.message || "Lỗi khi check-in." });
-    }
+  // Mở Modal chi tiết ca khi bấm vào thẻ ca
+  const handleShiftCardClick = (shift) => {
+    setSelectedEvent({
+      id: shift.id,
+      title: shift.title || `Ca ${shift.shiftName}`,
+      isLeave: shift.isLeave || false,
+      date: shift.date || shift.dateIso,
+      startTime: shift.startTime,
+      endTime: shift.endTime,
+      shiftName: shift.shiftName,
+      roleTag: shift.roleTag || shift.role,
+      status: shift.status,
+      reason: shift.reason,
+      ...shift,
+    });
   };
 
   const handleEventClick = (info) => {
-    const props = info.event.extendedProps || {};
+    const props = info.event?.extendedProps || {};
     setSelectedEvent({
-      id: info.event.id,
-      title: info.event.title,
+      id: info.event?.id,
+      title: info.event?.title,
       isLeave: props.isLeave || false,
+      date: props.date || toISO(info.event?.start),
+      startTime: props.startTime,
+      endTime: props.endTime,
+      shiftName: props.shiftName || info.event?.title,
+      roleTag: props.roleTag || props.role,
+      status: props.status,
+      reason: props.reason,
       ...props,
     });
   };
 
-  const todayShift = scheduleData?.todayShift || null;
+  // Nhãn khoảng thời gian hiển thị trên thanh điều khiển
+  const periodLabel = useMemo(() => {
+    if (viewMode === "day" && !isMobile) {
+      const d = currentDate.getDate();
+      const m = currentDate.getMonth() + 1;
+      const y = currentDate.getFullYear();
+      const dayName = VI_DAYS[currentDate.getDay()];
+      return `${dayName}, ${d} thg ${m}, ${y}`;
+    }
+    if (viewMode === "month" && !isMobile) {
+      const m = currentDate.getMonth() + 1;
+      const y = currentDate.getFullYear();
+      return `Tháng ${m}, ${y}`;
+    }
+    const refMonday = mondayOf(currentDate);
+    return formatWeekRange(refMonday);
+  }, [currentDate, viewMode, isMobile]);
 
-  // Dải thống kê 4 ô chuẩn Manager (không có thu nhập ước tính)
+  // ---------------------------------------------------------------------------
+  // TÍNH TOÁN SỐ LIỆU "TUẦN NÀY: X CA (YH)" DÙNG CHUNG HÀM calculateScheduleStats
+  // ---------------------------------------------------------------------------
+  const weekStats = useMemo(() => {
+    return calculateScheduleStats(scheduleData?.myShifts);
+  }, [scheduleData?.myShifts]);
+
+  // ---------------------------------------------------------------------------
+  // TÍNH TOÁN THANH "CA TIẾP THEO" THEO CODE MẪU
+  // Nền trắng/xám rất nhạt, viền mảnh, KHÔNG dùng màu ca cho cả thanh và không viền trái dày.
+  // Chữ to, rõ, KHÔNG in đậm (font-normal).
+  // ---------------------------------------------------------------------------
+  const nextShiftInfo = useMemo(() => {
+    const myShifts = scheduleData?.myShifts || [];
+    const published = scheduleData?.published !== false;
+    const now = new Date();
+
+    if (myShifts.length === 0) {
+      return { hasNext: false, published };
+    }
+
+    const sorted = [...myShifts].sort((a, b) => {
+      const tA = new Date(`${a.date}T${a.startTime || "00:00"}:00`).getTime();
+      const tB = new Date(`${b.date}T${b.startTime || "00:00"}:00`).getTime();
+      return tA - tB;
+    });
+
+    let target = null;
+    let isOngoing = false;
+
+    for (const s of sorted) {
+      const start = new Date(`${s.date}T${s.startTime || "00:00"}:00`);
+      const end = new Date(`${s.date}T${s.endTime || "23:59"}:00`);
+      if (now >= start && now <= end) {
+        target = s;
+        isOngoing = true;
+        break;
+      }
+      if (start > now) {
+        target = s;
+        break;
+      }
+    }
+
+    if (!target) {
+      target = sorted[0];
+    }
+
+    const colors = getShiftColors(target);
+    const start = new Date(`${target.date}T${target.startTime || "00:00"}:00`);
+    const diffMs = start.getTime() - now.getTime();
+
+    let countdownText;
+    if (isOngoing) {
+      countdownText = "Đang diễn ra";
+    } else if (diffMs > 0) {
+      const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+      const diffDays = Math.floor(diffHours / 24);
+      if (diffDays > 0) {
+        countdownText = `còn ${diffDays} ngày nữa`;
+      } else if (diffHours > 0) {
+        countdownText = `còn ${diffHours} giờ nữa`;
+      } else {
+        const diffMins = Math.max(1, Math.floor(diffMs / (1000 * 60)));
+        countdownText = `còn ${diffMins} phút nữa`;
+      }
+    } else {
+      countdownText = "Đã hoàn thành";
+    }
+
+    const targetDateObj = new Date(`${target.date}T00:00:00`);
+    const dayName = VI_DAYS[targetDateObj.getDay()];
+    const [y, m, d] = target.date.split("-");
+    const dateVn = `${d}/${m}/${y}`;
+
+    return {
+      hasNext: true,
+      shift: target,
+      colors,
+      isOngoing,
+      dayName,
+      dateVn,
+      shiftName: target.shiftName || colors.name,
+      timeRange: `${target.startTime} – ${target.endTime}`,
+      countdownText,
+      published,
+    };
+  }, [scheduleData]);
+
+  // ---------------------------------------------------------------------------
+  // DẢI 4 THẺ KPI CHỈ SỐ NHANH (STATSTRIP) CHUẨN DESIGN SYSTEM
+  // ---------------------------------------------------------------------------
   const statItems = useMemo(() => {
-    const s = scheduleData?.stats || {};
+    const published = scheduleData?.published !== false;
+    const contractHours = scheduleData?.stats?.contractHours || 40;
+    const diffHours = (weekStats.totalHours || 0) - contractHours;
+    const approvedLeavesCount = scheduleData?.approvedLeaves?.length || 0;
+
     return [
       {
-        key: "shifts",
-        icon: <CalendarIcon className="w-5 h-5" />,
-        color: "#6366F1",
-        label: "Số ca tuần này",
-        value: `${s.shiftCount || 0} ca`,
-        note: s.shiftCount > 0 ? "Theo lịch chính thức" : "Không có ca",
-      },
-      {
-        key: "hours",
-        icon: <Clock className="w-5 h-5" />,
-        color: "#3F62C4",
-        label: "Tổng giờ dự kiến",
-        value: `${s.totalHours || 0}h`,
-        note: `Định mức ${s.contractHours || 40}h`,
-      },
-      {
-        key: "next",
-        icon: <CheckCircle2 className="w-5 h-5" />,
-        color: "#10B981",
+        key: "next-shift",
         label: "Ca tiếp theo",
-        value: s.nextShift?.label || "Không có ca",
-        note: s.nextShift?.sub || "Đã xong lịch tuần này",
+        value: nextShiftInfo.hasNext
+          ? `Ca ${nextShiftInfo.shiftName}`
+          : !published
+            ? "Chưa công bố"
+            : "Không có ca",
+        badge: nextShiftInfo.isOngoing
+          ? "Đang diễn ra"
+          : nextShiftInfo.hasNext
+            ? nextShiftInfo.countdownText
+            : null,
+        note: nextShiftInfo.hasNext
+          ? `${nextShiftInfo.dayName}, ${nextShiftInfo.dateVn}`
+          : !published
+            ? "Đang chờ quản lý ban hành"
+            : "Nghỉ ngơi tuần này",
+        dot: nextShiftInfo.colors?.dot || "#0F172A",
+        icon: <Clock className="w-4 h-4 text-[#0F172A]" />,
+        footer: (
+          <>
+            <span className="tabular-nums font-medium text-slate-700">
+              {nextShiftInfo.hasNext ? nextShiftInfo.timeRange : "Chưa có ca trực"}
+            </span>
+            <span className="font-semibold text-[#0F172A]">
+              {nextShiftInfo.hasNext ? nextShiftInfo.countdownText : "—"}
+            </span>
+          </>
+        ),
       },
       {
-        key: "status",
-        icon: <ShieldCheck className="w-5 h-5" />,
-        color: "#3F62C4",
-        label: "Trạng thái lịch",
-        value: s.published ? "Đã công bố" : "Chưa công bố",
-        dot: s.published ? "#10B981" : "#94A3B8",
-        note: "Chính thức",
+        key: "week-shifts",
+        label: "Tổng ca tuần này",
+        value: `${weekStats.shiftCount} ca`,
+        badge: published ? "Chính thức" : "Bản nháp",
+        note: published ? "Phân công cá nhân" : "Lịch chưa ban hành",
+        dot: "#2A9D8F",
+        icon: <Calendar className="w-4 h-4 text-[#0F172A]" />,
+        footer: (
+          <>
+            <span>Trạng thái tuần:</span>
+            <span className={`font-semibold ${published ? "text-emerald-700" : "text-amber-700"}`}>
+              {published ? "Đã công bố" : "Chờ công bố"}
+            </span>
+          </>
+        ),
+      },
+      {
+        key: "work-hours",
+        label: "Giờ làm dự kiến",
+        value: `${weekStats.totalHours} giờ`,
+        badge: `${Math.round((weekStats.totalHours / contractHours) * 100)}%`,
+        note: `Định mức: ${contractHours}h/tuần`,
+        dot: "#2B9FCF",
+        icon: <Briefcase className="w-4 h-4 text-[#0F172A]" />,
+        footer: (
+          <>
+            <span>Chênh lệch định mức:</span>
+            <span className="font-semibold tabular-nums text-[#0F172A]">
+              {diffHours >= 0 ? `+${diffHours}h` : `${diffHours}h`}
+            </span>
+          </>
+        ),
+      },
+      {
+        key: "leaves",
+        label: "Nghỉ phép tuần này",
+        value: `${approvedLeavesCount} ngày`,
+        badge: approvedLeavesCount > 0 ? "Đã duyệt" : "Sẵn sàng",
+        note: approvedLeavesCount > 0 ? "Đơn đã được phê duyệt" : "Không có lịch nghỉ phép",
+        dot: "#5B5BC4",
+        icon: <CheckCircle2 className="w-4 h-4 text-[#0F172A]" />,
+        footer: (
+          <>
+            <span>Quyền lợi:</span>
+            <span className="font-semibold text-purple-700">Đã bảo lưu</span>
+          </>
+        ),
       },
     ];
-  }, [scheduleData?.stats]);
+  }, [scheduleData, nextShiftInfo, weekStats]);
+
+  // Cuộn tới giờ phù hợp trong FullCalendar
+  const computedScrollTime = useMemo(() => {
+    const myShifts = scheduleData?.myShifts || [];
+    if (myShifts.length > 0) {
+      const starts = myShifts.map((s) => s.startTime).filter(Boolean).sort();
+      if (starts.length > 0) {
+        const h = parseInt(starts[0].split(":")[0], 10);
+        const scrollH = Math.max(6, h - 1);
+        return `${String(scrollH).padStart(2, "0")}:00:00`;
+      }
+    }
+    return "06:00:00";
+  }, [scheduleData]);
+
+  // Đầu cột ngày trong FullCalendar: 2 dòng (Thứ 2 15px và 26/10 17px)
+  const renderDayHeader = useCallback((headerInfo) => {
+    const d = headerInfo.date;
+    const dayName = VI_DAYS[d.getDay()];
+    const dateStr = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const isToday = toISO(d) === toISO(new Date());
+
+    return (
+      <div className={`flex flex-col items-center justify-center py-1.5 ${isToday ? "text-[#0F172A]" : "text-slate-800"}`}>
+        <span className="text-[15px] font-semibold">
+          {dayName}
+        </span>
+        <span className="text-[17px] font-bold leading-tight mt-0.5">
+          {dateStr}
+        </span>
+      </div>
+    );
+  }, []);
+
+  // Hiển thị nội dung từng khối Ca trên FullCalendar (Chế độ Ngày và Tháng)
+  const renderEventContent = useCallback((eventInfo) => {
+    const props = eventInfo.event?.extendedProps || {};
+    const isMonthView = eventInfo.view.type === "dayGridMonth";
+    const colors = getShiftColors(props);
+
+    if (props.isLeave) {
+      return (
+        <div className="flex h-full w-full items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-2 py-1 text-purple-900">
+          <span className="text-[14px]">🏖️</span>
+          <span className="truncate text-[13px] font-semibold">
+            {eventInfo.event.title || "Nghỉ phép"}
+          </span>
+        </div>
+      );
+    }
+
+    if (isMonthView) {
+      return (
+        <div
+          className="flex w-full items-center gap-1.5 overflow-hidden rounded px-2 py-0.5 text-left leading-tight"
+          style={{ backgroundColor: colors.bg, borderLeft: `3px solid ${colors.border}` }}
+        >
+          <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: colors.dot }} />
+          <span className="truncate text-[13px] font-medium text-slate-800">
+            {props.shiftName || eventInfo.event.title} ({props.startTime})
+          </span>
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className="flex h-full w-full flex-col justify-between rounded-xl border border-slate-200/70 p-2.5 sm:p-3 text-left transition-all"
+        style={{
+          borderLeftWidth: "4px",
+          borderLeftColor: colors.border,
+          backgroundColor: colors.bg,
+        }}
+      >
+        <div>
+          <div className="flex items-center justify-between gap-1">
+            <span
+              className="text-[16px] font-medium leading-snug"
+              style={{ color: colors.text }}
+            >
+              {props.shiftName || eventInfo.event.title}
+            </span>
+            {props.status === "ongoing" && (
+              <span className="rounded px-1.5 py-0.5 text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                Đang làm
+              </span>
+            )}
+          </div>
+
+          <div className="mt-1 flex items-center gap-1 text-[15px] font-normal text-slate-700 whitespace-nowrap tabular-nums">
+            <Clock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <span>{props.startTime} – {props.endTime}</span>
+          </div>
+        </div>
+
+        {props.roleTag && (
+          <div className="mt-2 pt-1 border-t border-slate-200/60">
+            <span
+              className="inline-block rounded-md px-2 py-0.5 text-[13px] font-medium whitespace-nowrap"
+              style={{ backgroundColor: colors.badgeBg, color: colors.badgeText }}
+            >
+              {props.roleTag}
+            </span>
+          </div>
+        )}
+      </div>
+    );
+  }, []);
+
+  // Danh sách các ca gom theo từng ngày (Dành cho hiển thị trên điện thoại theo US13)
+  const mobileDaysList = useMemo(() => {
+    const refMonday = mondayOf(currentDate);
+    const days = [];
+    const myShifts = scheduleData?.myShifts || [];
+    const approvedLeaves = scheduleData?.approvedLeaves || [];
+
+    for (let i = 0; i < 7; i++) {
+      const curDate = new Date(refMonday);
+      curDate.setDate(curDate.getDate() + i);
+      const iso = toISO(curDate);
+      const dayName = VI_DAYS[curDate.getDay()];
+      const dateVn = `${String(curDate.getDate()).padStart(2, "0")}/${String(curDate.getMonth() + 1).padStart(2, "0")}`;
+      const isToday = iso === toISO(new Date());
+
+      const shiftsForDay = myShifts.filter((s) => s.date === iso);
+      const leavesForDay = approvedLeaves.filter((l) => l.isoDate === iso);
+
+      days.push({
+        iso,
+        dayName,
+        dateVn,
+        isToday,
+        shifts: shiftsForDay,
+        leaves: leavesForDay,
+      });
+    }
+
+    return days;
+  }, [currentDate, scheduleData]);
+
+  const headerActions = (
+    <div className="flex flex-wrap items-center gap-2.5">
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => navigate("/employees/shift-exchange")}
+        className="gap-2 shadow-2xs cursor-pointer"
+      >
+        <ArrowLeftRight className="w-4 h-4 text-slate-600" />
+        <span>Yêu cầu đổi ca</span>
+      </Button>
+      <Button
+        type="button"
+        variant="primary"
+        onClick={() => navigate("/employees/availability")}
+        className="gap-2 shadow-2xs cursor-pointer"
+      >
+        <CalendarClock className="w-4 h-4 text-white" />
+        <span>Đăng ký rảnh/bận</span>
+      </Button>
+    </div>
+  );
 
   return (
-    <div className="space-y-4">
-      {/* Thông báo thao tác */}
+    <div className={STAFF_LAYOUT.blockGap}>
+      {/* ========================================================= */}
+      {/* ĐẦU TRANG: TIÊU ĐỀ + PHỤ ĐỀ NẰM TRONG 1 CARD RIÊNG        */}
+      {/* ========================================================= */}
+      <PageHeader
+        icon="calendar"
+        breadcrumb={["Lịch và ca", "Lịch của tôi"]}
+        title="Lịch của tôi"
+        badge={
+          scheduleData && (
+            <StatusBadge tone={scheduleData.published !== false ? "success" : "neutral"}>
+              {scheduleData.published !== false ? "Đã công bố" : "Chưa công bố"}
+            </StatusBadge>
+          )
+        }
+        description="Xem lịch làm việc cá nhân, đăng ký ca rảnh hàng tuần và quản lý các ca trực đã phân công tại chi nhánh."
+        actions={headerActions}
+      />
+
+      {/* Thông báo phản hồi */}
       {feedback && (
         <div
           role="status"
-          className={`flex items-center justify-between rounded-xl border px-4 py-3 text-[14px] ${
-            feedback.tone === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-              : "border-rose-200 bg-rose-50 text-rose-900"
-          }`}
+          className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[14px] text-emerald-900"
         >
           <span>{feedback.text}</span>
           <button
@@ -261,7 +647,29 @@ export default function MySchedulePage() {
         </div>
       )}
 
-      {/* Cảnh báo khi tuần chưa được công bố */}
+      {/* Lỗi tải dữ liệu */}
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[14px] text-rose-900"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => loadData(currentDate)}
+            className="cursor-pointer"
+          >
+            Thử lại
+          </Button>
+        </div>
+      )}
+
+      {/* Cảnh báo khi lịch tuần chưa được công bố */}
       {scheduleData && scheduleData.published === false && (
         <div
           role="alert"
@@ -272,410 +680,259 @@ export default function MySchedulePage() {
         </div>
       )}
 
-      {/* KHUNG TRANG CHÍNH (PAGECARD DUY NHẤT) */}
-      <PageCard
-        title="Lịch của tôi"
-        subtitle="Xem ca làm việc của bạn dạng khung giờ trực quan theo trục thời gian thực."
-        actions={
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Bộ chọn kỳ & nút điều hướng */}
-            <PeriodControl
-              label={periodLabel || scheduleData?.weekLabel || "Tuần hiện tại"}
-              onPrev={handlePrev}
-              onNext={handleNext}
-              onToday={handleToday}
-              todayLabel="Hôm nay"
-            />
+      {/* ========================================================= */}
+      {/* KHỐI CHỈ SỐ KPI NHANH (4 CARDS) CHUẨN THIẾT KẾ MẪU        */}
+      {/* ========================================================= */}
+      {statItems && <StatStrip items={statItems} />}
 
-            {/* Công tắc Ngày | Tuần | Tháng */}
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[13px] font-medium">
-              <button
-                type="button"
-                onClick={() => handleViewChange("day")}
-                className={`rounded-md px-3 py-1.5 transition-all cursor-pointer ${
-                  viewMode === "day"
-                    ? "bg-white font-semibold text-[#3F62C4] shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Ngày
-              </button>
-              <button
-                type="button"
-                onClick={() => handleViewChange("week")}
-                className={`rounded-md px-3 py-1.5 transition-all cursor-pointer ${
-                  viewMode === "week"
-                    ? "bg-white font-semibold text-[#3F62C4] shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Tuần
-              </button>
-              <button
-                type="button"
-                onClick={() => handleViewChange("month")}
-                className={`rounded-md px-3 py-1.5 transition-all cursor-pointer ${
-                  viewMode === "month"
-                    ? "bg-white font-semibold text-[#3F62C4] shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Tháng
-              </button>
-            </div>
-
-            {/* Nút Yêu cầu đổi ca */}
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              icon={<ArrowLeftRight className="w-4 h-4" />}
-              onClick={() => navigate("/employees/shift-exchange")}
-            >
-              Yêu cầu đổi ca
-            </Button>
-
-            {/* Nút Đăng ký rảnh/bận tuần sau */}
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              icon={<CalendarClock className="w-4 h-4" />}
-              onClick={() => navigate("/employees/availability")}
-            >
-              Đăng ký rảnh/bận
-            </Button>
-          </div>
-        }
-        stats={<StatStrip items={statItems} />}
+      {/* ========================================================= */}
+      {/* THẺ 1: THANH "CA TIẾP THEO"                               */}
+      {/* Nền trung tính #F4F7F9, viền 1px #D9E8F5, bo góc lớn       */}
+      {/* rounded-2xl, chữ navy (#0F172A), ngày giờ font-normal.    */}
+      {/* ========================================================= */}
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-2xs transition-all text-[#0F172A]"
+        style={{
+          backgroundColor: NEXT_SHIFT_BAR.bg,
+          borderColor: NEXT_SHIFT_BAR.border,
+        }}
       >
-        <div className="space-y-4 pt-3">
-          {/* THẺ CA HÔM NAY CỦA CHÍNH MÌNH */}
-          {todayShift ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
-              <div className="flex items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#EEF2FB] text-[#3F62C4]">
-                  <Clock className="w-5 h-5" />
-                </span>
-                <div>
-                  <p className="text-[12.5px] font-semibold uppercase tracking-wider text-slate-500">
-                    Ca hôm nay của bạn
-                  </p>
-                  <p className="text-[16px] font-bold text-slate-900">
-                    Ca {todayShift.shiftName} • {todayShift.startTime} – {todayShift.endTime}
-                    <span className="ml-2 text-[13.5px] font-medium text-slate-600">
-                      ({roleLabel(todayShift.roleTag || todayShift.role)})
-                    </span>
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {todayStatus?.isCheckedIn ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[13px] font-semibold text-emerald-800">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    Đã check-in lúc {todayStatus.checkInTime}
-                  </span>
-                ) : todayStatus?.canCheckIn ? (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="md"
-                    onClick={() => handleQuickCheckIn(todayShift.shiftName)}
-                  >
-                    Check-in ngay
-                  </Button>
-                ) : (
-                  <span className="text-[13px] text-slate-500 italic">
-                    {todayStatus?.label || "Chưa đến giờ check-in"}
-                  </span>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white p-3.5 text-[13.5px] text-slate-600 shadow-xs">
-              <span className="h-2 w-2 rounded-full bg-slate-300 shrink-0" />
-              <span>Hôm nay bạn không có ca làm việc. Hãy nghỉ ngơi lấy lại năng lượng!</span>
-            </div>
-          )}
-
-          {/* KHUNG LỊCH FULLCALENDAR TRỤC GIỜ DỌC */}
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs p-3">
-            <div className="staff-calendar h-[70vh] min-h-[560px]">
-              <FullCalendar
-                ref={calendarRef}
-                plugins={[timeGridPlugin, dayGridPlugin, listPlugin, interactionPlugin]}
-                initialView={isMobile ? "timeGridDay" : "timeGridWeek"}
-                headerToolbar={false}
-                locales={[VI_LOCALE]}
-                locale="vi"
-                firstDay={1}
-                nowIndicator={true}
-                allDaySlot={true}
-                allDayText="Nghỉ phép"
-                slotMinTime="06:00:00"
-                slotMaxTime="23:00:00"
-                slotDuration="01:00:00"
-                scrollTime="06:00:00"
-                expandRows={true}
-                stickyHeaderDates={true}
-                events={scheduleData?.calendarEvents || []}
-                datesSet={handleDatesSet}
-                eventClick={handleEventClick}
-                eventContent={renderEventContent}
-                height="100%"
-              />
-            </div>
-          </div>
-
-          {/* CHÚ GIẢI LỊCH */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-[13px] text-slate-500">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-              <span className="flex items-center gap-1.5 font-medium text-slate-700">
-                <span className="h-3 w-3 rounded bg-[#3F62C4]" /> Ca Sáng (06:00 – 12:00)
-              </span>
-              <span className="flex items-center gap-1.5 font-medium text-slate-700">
-                <span className="h-3 w-3 rounded bg-[#D97706]" /> Ca Chiều (12:00 – 17:00)
-              </span>
-              <span className="flex items-center gap-1.5 font-medium text-slate-700">
-                <span className="h-3 w-3 rounded bg-[#6366F1]" /> Ca Tối (17:00 – 22:00)
-              </span>
-              <span className="flex items-center gap-1.5 font-medium text-rose-700">
-                <span className="h-3 w-3 rounded border border-rose-300 bg-rose-100" /> Ngày nghỉ phép
-              </span>
-            </div>
-            <span className="italic">
-              * Mọi thay đổi sau khi chốt lịch phải được Quản lý duyệt qua Đổi ca hoặc Báo nghỉ.
-            </span>
-          </div>
-        </div>
-      </PageCard>
-
-      {/* MODAL CHI TIẾT CA LÀM VIỆC */}
-      <Modal
-        open={!!selectedEvent}
-        onClose={() => setSelectedEvent(null)}
-        title={selectedEvent?.isLeave ? "Chi tiết ngày nghỉ phép" : "Chi tiết ca làm việc"}
-        footer={
-          <div className="flex items-center justify-end gap-2.5">
-            {!selectedEvent?.isLeave && selectedEvent?.status !== "completed" && (
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-[14px] font-normal text-slate-700">
+            Ca tiếp theo:
+          </span>
+          <div className="flex items-center gap-2 text-[15px] font-normal text-[#0F172A]">
+            {nextShiftInfo.hasNext ? (
               <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setSelectedEvent(null);
-                    navigate("/employees/shift-exchange");
-                  }}
-                >
-                  Yêu cầu đổi ca
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setSelectedEvent(null);
-                    navigate("/employees/leave");
-                  }}
-                >
-                  Xin nghỉ
-                </Button>
+                <span className="font-normal">{nextShiftInfo.dayName}, {nextShiftInfo.dateVn} ·</span>
+                <span className="inline-flex items-center gap-1.5 font-normal">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: nextShiftInfo.colors?.dot || "#0F172A" }}
+                  />
+                  <span>Ca <span className="font-medium text-[#0F172A]">{nextShiftInfo.shiftName}</span> {nextShiftInfo.timeRange}</span>
+                </span>
               </>
-            )}
-            <Button type="button" variant="primary" onClick={() => setSelectedEvent(null)}>
-              Đóng
-            </Button>
-          </div>
-        }
-      >
-        {selectedEvent && (
-          <div className="space-y-4 text-left">
-            {selectedEvent.isLeave ? (
-              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4 space-y-2">
-                <p className="text-[16px] font-bold text-rose-900">
-                  🏖️ {selectedEvent.title}
-                </p>
-                <p className="text-[13.5px] text-rose-800">
-                  Ngày nghỉ: <span className="font-semibold">{selectedEvent.isoDate || selectedEvent.date}</span>
-                </p>
-                <p className="text-[13.5px] text-rose-800">
-                  Loại nghỉ: <span className="font-semibold">{selectedEvent.leaveTypeName || "Nghỉ phép cá nhân"}</span>
-                </p>
-                {selectedEvent.reason && (
-                  <p className="text-[13px] text-rose-700 italic">
-                    Lý do: {selectedEvent.reason}
-                  </p>
-                )}
-              </div>
+            ) : scheduleData?.published === false ? (
+              <span className="text-slate-600 font-normal">Lịch tuần này chưa được công bố</span>
             ) : (
-              <div className="space-y-3">
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1.5">
-                  <p className="text-[17px] font-bold text-slate-900">
-                    Ca {selectedEvent.shiftName} ({selectedEvent.startTime} – {selectedEvent.endTime})
-                  </p>
-                  <p className="text-[14px] text-slate-700">
-                    Ngày trực: <span className="font-semibold text-slate-900">{selectedEvent.dayName}, {selectedEvent.dateVn || selectedEvent.date}</span>
-                  </p>
-                  <p className="text-[14px] text-slate-700">
-                    Vai trò của bạn: <span className="font-semibold text-slate-900">{roleLabel(selectedEvent.roleTag || selectedEvent.role)}</span>
-                  </p>
-                  <p className="text-[14px] text-slate-700">
-                    Trạng thái ca:{" "}
-                    <span
-                      className={`font-semibold ${
-                        selectedEvent.status === "ongoing"
-                          ? "text-emerald-700"
-                          : selectedEvent.status === "completed"
-                            ? "text-slate-600"
-                            : "text-[#3F62C4]"
-                      }`}
-                    >
-                      {selectedEvent.status === "ongoing"
-                        ? "Đang diễn ra"
-                        : selectedEvent.status === "completed"
-                          ? "Đã hoàn thành"
-                          : "Sắp tới"}
-                    </span>
-                  </p>
-                </div>
-
-                {selectedEvent.status !== "completed" && (
-                  <p className="text-[13px] text-slate-500 italic">
-                    Nếu bạn bận hoặc muốn đổi ca cho đồng nghiệp, vui lòng bấm nút "Yêu cầu đổi ca" hoặc "Xin nghỉ" bên dưới để gửi đơn lên Quản lý.
-                  </p>
-                )}
-              </div>
+              <span className="text-slate-600 font-normal">Bạn không có ca làm việc trong tuần này</span>
             )}
           </div>
-        )}
-      </Modal>
-
-      {/* FULLCALENDAR TOKEN OVERRIDE STYLES */}
-      <style>{`
-        .staff-calendar {
-          font-family: inherit !important;
-        }
-        .staff-calendar * {
-          font-family: inherit !important;
-        }
-        .staff-calendar .fc-theme-standard td,
-        .staff-calendar .fc-theme-standard th {
-          border-color: #E2E8F0 !important;
-        }
-        .staff-calendar .fc-day-today {
-          background-color: #EEF2FB !important;
-        }
-        .staff-calendar .fc-timegrid-slot {
-          height: 50px !important;
-        }
-        .staff-calendar .fc-timegrid-slot-label-cushion {
-          font-size: 13px !important;
-          font-weight: 500 !important;
-          color: #64748B !important;
-        }
-        .staff-calendar .fc-col-header-cell-cushion {
-          font-size: 14px !important;
-          font-weight: 600 !important;
-          color: #0F172A !important;
-          padding: 8px 0 !important;
-        }
-        .staff-calendar .fc-timegrid-now-indicator-line {
-          border-color: #EF4444 !important;
-          border-width: 2px !important;
-        }
-        .staff-calendar .fc-timegrid-now-indicator-arrow {
-          border-color: #EF4444 !important;
-        }
-        .staff-calendar .fc-event {
-          border-radius: 8px !important;
-          border: none !important;
-          box-shadow: 0 1px 3px rgba(63, 98, 196, 0.15) !important;
-          cursor: pointer !important;
-          transition: transform 0.12s ease, box-shadow 0.12s ease !important;
-          overflow: hidden !important;
-        }
-        .staff-calendar .fc-event:hover {
-          transform: translateY(-1px) !important;
-          box-shadow: 0 4px 12px rgba(63, 98, 196, 0.28) !important;
-        }
-        .staff-calendar .fc-event-main {
-          padding: 0 !important;
-          height: 100% !important;
-        }
-      `}</style>
-    </div>
-  );
-}
-
-/**
- * Hàm hiển thị nội dung từng khối Event trên FullCalendar
- */
-function renderEventContent(eventInfo) {
-  const props = eventInfo.event.extendedProps || {};
-  if (props.isLeave) {
-    return (
-      <div className="flex h-full w-full items-center gap-1.5 rounded-lg bg-rose-100 border border-rose-300 px-2 py-1 text-rose-800">
-        <span className="text-[13px]">🏖️</span>
-        <span className="truncate text-[12.5px] font-bold">
-          {eventInfo.event.title}
-        </span>
-      </div>
-    );
-  }
-
-  const isOngoing = props.status === "ongoing";
-  const isCompleted = props.status === "completed";
-  const bg =
-    eventInfo.event.backgroundColor ||
-    (props.shiftCode === "afternoon"
-      ? "#D97706"
-      : props.shiftCode === "evening"
-        ? "#6366F1"
-        : "#3F62C4");
-
-  return (
-    <div
-      style={{ backgroundColor: bg }}
-      className={`flex h-full w-full flex-col justify-between overflow-hidden rounded-lg p-2 text-left leading-tight ${
-        isCompleted ? "opacity-80" : ""
-      }`}
-    >
-      <div>
-        <div className="flex items-center justify-between gap-1 pb-0.5">
-          <span className="truncate text-[13.5px] font-bold text-white">
-            Ca {props.shiftName}
-          </span>
-          {isOngoing && (
-            <span className="shrink-0 rounded-full bg-emerald-400 px-1.5 py-0.2 text-[10px] font-black text-slate-900 animate-pulse">
-              Đang làm
-            </span>
-          )}
-          {isCompleted && (
-            <span className="shrink-0 rounded-full bg-white/25 px-1.5 py-0.2 text-[10px] font-semibold text-white">
-              ✓ Đã làm
+          {nextShiftInfo.hasNext && nextShiftInfo.countdownText && (
+            <span className="text-[13.5px] font-normal text-slate-600">
+              ({nextShiftInfo.countdownText})
             </span>
           )}
         </div>
-        <p className="text-[15px] font-bold tabular-nums text-white">
-          {props.startTime} – {props.endTime}
-        </p>
-        <p className="truncate text-[13px] font-medium text-white/90 pt-0.5">
-          {roleLabel(props.roleTag || props.role)}
-        </p>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="text-[14.5px] font-normal text-[#0F172A]">
+            Tuần này: <span className="font-normal">{weekStats.shiftCount} ca ({weekStats.totalHours}h)</span>
+          </span>
+          <StatusBadge tone={scheduleData?.published !== false ? "success" : "neutral"}>
+            {scheduleData?.published !== false ? "Đã công bố" : "Chưa công bố"}
+          </StatusBadge>
+        </div>
       </div>
 
-      <div className="mt-1 flex flex-wrap gap-1">
-        {props.hasExchangePending && (
-          <span className="rounded bg-amber-500/90 px-1.5 py-0.5 text-[10.5px] font-semibold text-white">
-            Đang chờ đổi ca
-          </span>
-        )}
-        {props.hasLeavePending && (
-          <span className="rounded bg-rose-500/90 px-1.5 py-0.5 text-[10.5px] font-semibold text-white">
-            Đang chờ duyệt nghỉ
-          </span>
+      {/* ========================================================= */}
+      {/* THẺ 2: KHUNG LỊCH VÀ ĐIỀU KHIỂN CHÍNH                     */}
+      {/* ========================================================= */}
+      <div className={`${STAFF_LAYOUT.pageCard} ${STAFF_LAYOUT.pageCardInnerGap}`}>
+        {/* HÀNG ĐIỀU KHIỂN LỊCH (Chữ 15px, Cao 40px, Khoảng cách rộng rãi) */}
+        <CalendarToolbar
+          periodLabel={periodLabel}
+          onPrev={handlePrev}
+          onNext={handleNext}
+          onToday={handleToday}
+          viewMode={viewMode}
+          onViewChange={handleViewChange}
+          onOpenExchange={() => navigate("/employees/shift-exchange")}
+          onOpenAvailability={() => navigate("/employees/availability")}
+          isMobile={isMobile}
+        />
+
+        {/* HIỂN THỊ NỘI DUNG LỊCH */}
+        {loading && !scheduleData ? (
+          <div className="flex flex-col items-center justify-center py-16 text-slate-400 space-y-3">
+            <RotateCw className="w-7 h-7 animate-spin text-slate-400" />
+            <span className="text-[14px]">Đang tải dữ liệu lịch làm việc...</span>
+          </div>
+        ) : scheduleData && scheduleData.published === false ? (
+          <div className="rounded-xl border border-dashed border-amber-200 bg-amber-50/50 p-8 text-center text-[15px] text-amber-800">
+            <AlertCircle className="w-8 h-8 text-amber-600 mx-auto mb-2" />
+            <p className="font-semibold text-amber-900">Lịch tuần này chưa được công bố</p>
+            <p className="text-sm text-amber-700 mt-1">
+              Quản lý đang xếp lịch và chưa công bố chính thức. Ca làm việc sẽ tự động hiển thị sau khi được phê duyệt ban hành.
+            </p>
+          </div>
+        ) : !isMobile ? (
+          viewMode === "week" ? (
+            /* ========================================================= */
+            /* MÁY TÍNH - TUẦN: BỐ CỤC HÀNG THEO CA (WeekShiftGrid)       */
+            /* ========================================================= */
+            <WeekShiftGrid
+              days={scheduleData?.days || []}
+              shifts={scheduleData?.shiftsConfig || []}
+              myShifts={scheduleData?.myShifts || []}
+              approvedLeaves={scheduleData?.approvedLeaves || []}
+              onShiftClick={handleShiftCardClick}
+            />
+          ) : (
+            /* ========================================================= */
+            /* MÁY TÍNH - NGÀY / THÁNG: FULLCALENDAR                     */
+            /* ========================================================= */
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-3 shadow-2xs">
+              <div className="staff-calendar">
+                <FullCalendar
+                  ref={calendarRef}
+                  plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
+                  initialView={viewMode === "day" ? "timeGridDay" : "dayGridMonth"}
+                  headerToolbar={false}
+                  locales={[VI_LOCALE]}
+                  locale="vi"
+                  firstDay={1}
+                  nowIndicator={true}
+                  allDaySlot={false}
+                  slotMinTime="06:00:00"
+                  slotMaxTime="23:00:00"
+                  slotDuration="01:00:00"
+                  scrollTime={computedScrollTime}
+                  scrollTimeReset={false}
+                  expandRows={true}
+                  stickyHeaderDates={true}
+                  dayHeaderContent={renderDayHeader}
+                  events={scheduleData?.calendarEvents || []}
+                  eventClick={handleEventClick}
+                  eventContent={renderEventContent}
+                  height="70vh"
+                />
+              </div>
+            </div>
+          )
+        ) : (
+          /* ========================================================= */
+          /* ĐIỆN THOẠI: DANH SÁCH THEO TỪNG NGÀY TRONG TUẦN (US13)     */
+          /* ========================================================= */
+          <div className="space-y-4">
+            {mobileDaysList.map((day) => (
+              <div
+                key={day.iso}
+                className={`rounded-2xl border p-4 transition-all ${
+                  day.isToday ? "border-[#0F172A] bg-[#D9E8F5]/40 shadow-2xs" : "border-slate-200/90 bg-white"
+                }`}
+              >
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className={`text-[16px] font-bold ${day.isToday ? "text-[#0F172A]" : "text-slate-900"}`}>
+                      {day.dayName}
+                    </span>
+                    <span className="text-[14px] font-medium text-slate-500">
+                      {day.dateVn}
+                    </span>
+                  </div>
+                  {day.isToday && (
+                    <span className="rounded-full bg-[#0F172A] px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-2xs">
+                      Hôm nay
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-3 space-y-2.5">
+                  {day.leaves.map((leave) => (
+                    <div
+                      key={leave.id}
+                      className="flex items-center justify-between rounded-lg border border-purple-200 bg-purple-50 p-3"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-[16px]">🏖️</span>
+                        <div>
+                          <div className="text-[14px] font-semibold text-purple-900">
+                            Nghỉ phép ({leave.shiftName || "Cả ngày"})
+                          </div>
+                          <div className="text-[12px] text-purple-700">
+                            Lý do: {leave.reason || "Việc cá nhân"}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="rounded bg-purple-100 px-2 py-0.5 text-[11px] font-bold text-purple-800">
+                        Đã duyệt
+                      </span>
+                    </div>
+                  ))}
+
+                  {day.shifts.map((shift) => {
+                    const col = getShiftColors(shift);
+                    return (
+                      <button
+                        key={shift.id}
+                        type="button"
+                        onClick={() => handleShiftCardClick(shift)}
+                        className="w-full text-left rounded-xl p-3 border cursor-pointer transition-all hover:shadow-xs active:scale-[0.99]"
+                        style={{
+                          borderLeftWidth: "4px",
+                          borderLeftColor: col.border,
+                          backgroundColor: col.bg,
+                          borderColor: `${col.border}50`,
+                        }}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-[15px] font-semibold" style={{ color: col.text }}>
+                            Ca {shift.shiftName}
+                          </span>
+                          {shift.status === "ongoing" && (
+                            <span className="rounded px-2 py-0.5 text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                              Đang làm
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mt-1 flex items-center gap-1.5 text-[14px] text-slate-700 tabular-nums">
+                          <Clock className="w-3.5 h-3.5 text-slate-500" />
+                          <span>{shift.startTime} – {shift.endTime}</span>
+                        </div>
+
+                        {shift.roleTag && (
+                          <div className="mt-2">
+                            <span
+                              className="inline-block rounded-md px-2 py-0.5 text-[12px] font-medium"
+                              style={{ backgroundColor: col.badgeBg, color: col.badgeText }}
+                            >
+                              {shift.roleTag}
+                            </span>
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+
+                  {day.leaves.length === 0 && day.shifts.length === 0 && (
+                    <p className="py-2 text-center text-[13px] text-slate-400">
+                      Không có ca làm việc
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </div>
+
+      {/* ========================================================= */}
+      {/* MODAL CHI TIẾT CA LÀM VIỆC DÙNG CHUNG                    */}
+      {/* ========================================================= */}
+      {selectedEvent && (
+        <ShiftModal
+          shift={selectedEvent}
+          isOpen={Boolean(selectedEvent)}
+          onClose={() => setSelectedEvent(null)}
+          onExchange={(shift) => {
+            setSelectedEvent(null);
+            navigate(`/employees/shift-exchange?shiftId=${shift.id}`);
+          }}
+        />
+      )}
     </div>
   );
 }

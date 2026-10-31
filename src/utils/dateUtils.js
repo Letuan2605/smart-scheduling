@@ -63,3 +63,58 @@ export function formatDateVN(isoString) {
   if (parts.length !== 3) return isoString;
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
+
+export const toVN = formatDateVN;
+
+const STORAGE_KEY_DEMO_NOW = "smart_scheduling_demo_now";
+let inMemoryDemoNow = null;
+
+/**
+ * Lấy mốc thời gian hiện tại của hệ thống.
+ * Trả về thời gian thực của máy tính (hoặc thời gian ghi đè phục vụ thuyết trình/test).
+ * @returns {Date}
+ */
+export function getNow() {
+  if (inMemoryDemoNow) {
+    return new Date(inMemoryDemoNow);
+  }
+  if (typeof localStorage !== "undefined") {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_DEMO_NOW);
+      if (saved) return new Date(saved);
+    } catch {
+      /* ignore */
+    }
+  }
+  return new Date();
+}
+
+/**
+ * Ghi đè mốc thời gian phục vụ demo / test.
+ * @param {string|Date} isoOrDate
+ */
+export function setDemoNow(isoOrDate) {
+  const d = new Date(isoOrDate);
+  inMemoryDemoNow = d;
+  if (typeof localStorage !== "undefined") {
+    try {
+      localStorage.setItem(STORAGE_KEY_DEMO_NOW, d.toISOString());
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+/**
+ * Xóa mốc thời gian demo, đưa hệ thống về thời gian thực máy tính.
+ */
+export function clearDemoNow() {
+  inMemoryDemoNow = null;
+  if (typeof localStorage !== "undefined") {
+    try {
+      localStorage.removeItem(STORAGE_KEY_DEMO_NOW);
+    } catch {
+      /* ignore */
+    }
+  }
+}

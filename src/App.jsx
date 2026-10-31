@@ -1,8 +1,11 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { useAuth } from "./context/AuthContext";
 import { ROLES } from "./constants";
+import { useAuth } from "./context/AuthContext";
+import { Protected, PublicOnly } from "./pages/login/ProtectedRoute";
+import { homeOf } from "./pages/login/routeGuards";
 
-import LoginPage from "./pages/LoginPage";
+import LandingPage from "./pages/login/LandingPage";
+import LoginPage from "./pages/login/LoginPage";
 import ManagerLayout from "./layouts/ManagerLayout";
 import EmployeeLayout from "./layouts/EmployeeLayout";
 
@@ -29,22 +32,27 @@ import EmployeeOpenShiftPage from "./pages/employees/OpenShiftPage";
 import EmployeeLeavePage from "./pages/employees/LeavePage";
 import EmployeeAttendancePage from "./pages/employees/AttendancePage";
 
-function Protected({ role, children }) {
-  const { user } = useAuth();
-  if (!user) return <Navigate to="/login" replace />;
-  const userRole = user.role === "employee" ? ROLES.STAFF : user.role;
-  const targetRole = role === "employee" ? ROLES.STAFF : role;
-  if (userRole !== targetRole) return <Navigate to={homeOf(user.role)} replace />;
-  return children;
-}
-
-const homeOf = (role) => (role === ROLES.MANAGER ? "/manager/schedule" : "/employees/schedule");
-
 export default function App() {
   const { user } = useAuth();
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/"
+        element={
+          <PublicOnly>
+            <LandingPage />
+          </PublicOnly>
+        }
+      />
+
+      <Route
+        path="/login"
+        element={
+          <PublicOnly>
+            <LoginPage />
+          </PublicOnly>
+        }
+      />
 
       <Route path="/manager" element={<Protected role={ROLES.MANAGER}><ManagerLayout /></Protected>}>
         <Route index element={<Navigate to="schedule" replace />} />

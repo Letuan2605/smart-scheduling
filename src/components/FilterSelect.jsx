@@ -7,7 +7,7 @@ export default function FilterSelect({ label, value, onChange, options = [], cla
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={`h-9 rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] text-slate-800 outline-none focus:border-[#3F62C4] focus:outline-none focus:ring-2 focus:ring-[#3F62C4]/15 ${className}`}
+      className={`h-10 rounded-xl border border-slate-200 bg-white px-3 text-[14px] text-slate-800 outline-none focus:border-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/15 ${className}`}
     >
       {!hasAll && <option value="all">Tất cả {label ? label.toLowerCase() : ""}</option>}
       {options.map((opt) => {

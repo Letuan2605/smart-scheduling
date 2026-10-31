@@ -18,11 +18,11 @@ export default function ScheduleConstraintsCard({
   const renderIcon = (type) => {
     switch (type) {
       case "users":
-        return <Users size={17} className="text-[#3F62C4]" />;
+        return <Users size={17} className="text-[#0F172A]" />;
       case "calendar":
         return <Calendar size={17} className="text-amber-500" />;
       case "clock":
-        return <Clock size={17} className="text-indigo-600" />;
+        return <Clock size={17} className="text-[#0F172A]" />;
       case "coffee":
         return <Coffee size={17} className="text-orange-500" />;
       case "alert":
@@ -32,18 +32,18 @@ export default function ScheduleConstraintsCard({
       case "shield":
         return <ShieldCheck size={17} className="text-amber-600" />;
       default:
-        return <CheckCircle2 size={17} className="text-[#3F62C4]" />;
+        return <CheckCircle2 size={17} className="text-[#0F172A]" />;
     }
   };
 
   const getBgColor = (color) => {
     switch (color) {
       case "blue":
-        return "bg-[#E8EEFB]";
+        return "bg-[#CBE3F0]";
       case "orange":
         return "bg-amber-50";
       case "indigo":
-        return "bg-indigo-50";
+        return "bg-[#CBE3F0]";
       case "red":
         return "bg-rose-50";
       case "green":
@@ -58,7 +58,7 @@ export default function ScheduleConstraintsCard({
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="mb-5 flex items-start gap-3">
-        <div className="mt-0.5 rounded-lg bg-[#E8EEFB] p-2 text-[#3F62C4]">
+        <div className="mt-0.5 rounded-xl bg-[#CBE3F0] p-2 text-[#0F172A]">
           <Settings size={20} />
         </div>
         <div>
@@ -96,7 +96,7 @@ export default function ScheduleConstraintsCard({
                   aria-label={`Bật tắt ràng buộc ${c.title}`}
                   onClick={() => onToggle(c.id)}
                   className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                    c.enabled ? "bg-[#3F62C4]" : "bg-slate-200"
+                    c.enabled ? "bg-[#0F172A]" : "bg-slate-200"
                   }`}
                 >
                   <span
@@ -116,7 +116,7 @@ export default function ScheduleConstraintsCard({
                     type="number"
                     value={c.value}
                     onChange={(e) => onUpdateValue(c.id, Number(e.target.value) || 0)}
-                    className="h-7 w-16 rounded border border-slate-200 bg-white text-center text-xs font-semibold text-slate-700 outline-none focus:border-[#3F62C4] focus:ring-1 focus:ring-[#3F62C4]"
+                    className="h-7 w-16 rounded border border-slate-200 bg-white text-center text-xs font-semibold text-slate-700 outline-none focus:border-[#0F172A] focus:ring-1 focus:ring-[#0F172A]"
                   />
                   <span className="text-xs text-slate-400">{c.unit}</span>
                 </div>

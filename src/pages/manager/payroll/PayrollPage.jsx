@@ -22,6 +22,7 @@ import {
   ExportButton,
   Toolbar,
   Alert,
+  NoticeBar,
   Pagination,
   contractLabel,
   inputClass,
@@ -114,11 +115,80 @@ export default function PayrollPage() {
   const statItems =
     hasData && !rangeError
       ? [
-          { key: "total", icon: <Icon d={I.wallet} />, color: "#0f172a", label: "Tổng chi phí lương", value: formatMoney(totals.total), note: `${totals.employeeCount} nhân viên` },
-          { key: "base", icon: <Icon d={I.coins} />, color: PAY_COLORS.base, label: "Lương cơ bản", value: formatMoney(totals.basePay), note: `${share(totals.basePay)}% tổng lương` },
-          { key: "sur", icon: <Icon d={I.trend} />, color: PAY_COLORS.surcharge, label: "Tăng theo hệ số", value: formatMoney(totals.surcharge), note: `${share(totals.surcharge)}% tổng lương` },
-          { key: "bonus", icon: <Icon d={I.gift} />, color: PAY_COLORS.bonus, label: "Thưởng Open Shift", value: formatMoney(totals.openShiftBonus), note: `${share(totals.openShiftBonus)}% tổng lương` },
-          { key: "hours", icon: <Icon d={I.clock} />, color: "#64748b", label: "Giờ thực tế", value: `${fmtHours(totals.actualHours)} giờ`, note: `${totals.shiftCount} ca` },
+          {
+            key: "total",
+            icon: <Icon d={I.wallet} />,
+            dot: "#0F172A",
+            label: "Tổng chi phí lương",
+            value: formatMoney(totals.total),
+            note: `${totals.employeeCount} nhân viên`,
+            footer: (
+              <>
+                <span>Trung bình:</span>
+                <span className="font-semibold text-[#0F172A] tabular-nums">
+                  {totals.employeeCount > 0 ? formatMoney(Math.round(totals.total / totals.employeeCount)) : 0}/người
+                </span>
+              </>
+            ),
+          },
+          {
+            key: "base",
+            icon: <Icon d={I.coins} />,
+            dot: PAY_COLORS.base,
+            label: "Lương cơ bản",
+            value: formatMoney(totals.basePay),
+            note: `${share(totals.basePay)}% tổng quỹ`,
+            footer: (
+              <>
+                <span>Tỷ trọng:</span>
+                <span className="font-semibold text-emerald-700 tabular-nums">{share(totals.basePay)}% tổng quỹ</span>
+              </>
+            ),
+          },
+          {
+            key: "sur",
+            icon: <Icon d={I.trend} />,
+            dot: PAY_COLORS.surcharge,
+            label: "Tăng theo hệ số",
+            value: formatMoney(totals.surcharge),
+            note: `${share(totals.surcharge)}% tổng quỹ`,
+            footer: (
+              <>
+                <span>Tỷ trọng:</span>
+                <span className="font-semibold text-[#0F172A] tabular-nums">{share(totals.surcharge)}% tổng quỹ</span>
+              </>
+            ),
+          },
+          {
+            key: "bonus",
+            icon: <Icon d={I.gift} />,
+            dot: PAY_COLORS.bonus,
+            label: "Thưởng Open Shift",
+            value: formatMoney(totals.openShiftBonus),
+            note: `${share(totals.openShiftBonus)}% tổng quỹ`,
+            footer: (
+              <>
+                <span>Tỷ trọng:</span>
+                <span className="font-semibold text-purple-700 tabular-nums">{share(totals.openShiftBonus)}% tổng quỹ</span>
+              </>
+            ),
+          },
+          {
+            key: "hours",
+            icon: <Icon d={I.clock} />,
+            dot: "#64748B",
+            label: "Giờ thực tế",
+            value: `${fmtHours(totals.actualHours)} giờ`,
+            note: `${totals.shiftCount} ca đối soát`,
+            footer: (
+              <>
+                <span>Đơn giá TB:</span>
+                <span className="font-semibold text-[#0F172A] tabular-nums">
+                  {totals.actualHours > 0 ? formatMoney(Math.round(totals.total / totals.actualHours)) : 0}/giờ
+                </span>
+              </>
+            ),
+          },
         ]
       : null;
 
@@ -184,6 +254,8 @@ export default function PayrollPage() {
 
   return (
     <PageCard
+      icon="dollarSign"
+      breadcrumb={["Chấm công & Giờ làm", "Tính lương"]}
       title="Tính lương"
       subtitle="Tính lương theo giờ thực tế đã đối soát và hệ số ca"
       actions={
@@ -215,9 +287,23 @@ export default function PayrollPage() {
           )}
         </PeriodControl>
       }
-      stats={statItems && <StatStrip items={statItems} compact />}
+      stats={statItems && <StatStrip items={statItems} />}
+      notices={
+        missing > 0 && !rangeError && (
+          <NoticeBar
+            label="Cảnh báo"
+            message={`Có ${missing} ca thiếu giờ ra nên đang được tính 0 giờ. Vào trang Chấm công, chọn “Điều chỉnh” để nhập giờ ra, bảng lương sẽ tự tính lại.`}
+            badgeTone="warning"
+            action={
+              <Link to="/manager/attendance" className="font-semibold text-[#0F172A] underline underline-offset-2 hover:text-slate-600">
+                Đến trang Chấm công
+              </Link>
+            }
+          />
+        )
+      }
     >
-      {notice && <Alert tone="success" className="mt-4">{notice}</Alert>}
+      {notice && <Alert tone="success" className="mb-4">{notice}</Alert>}
 
       {/* THANH CÔNG CỤ (Toolbar chuẩn) */}
       <Toolbar
@@ -279,20 +365,6 @@ export default function PayrollPage() {
       />
 
       {(rangeError || exportError) && <Alert tone="error">{rangeError || exportError}</Alert>}
-
-      {/* Cảnh báo ca thiếu giờ ra */}
-      {missing > 0 && !rangeError && (
-        <Alert
-          dot="#8b5cf6"
-          action={
-            <Link to="/manager/attendance" className="font-semibold text-slate-900 underline underline-offset-2 hover:text-slate-600">
-              Đến trang Chấm công
-            </Link>
-          }
-        >
-          Có {missing} ca thiếu giờ ra nên đang được tính 0 giờ. Vào trang Chấm công, chọn “Điều chỉnh” để nhập giờ ra, bảng lương sẽ tự tính lại.
-        </Alert>
-      )}
 
       {/* BẢNG */}
       <div>

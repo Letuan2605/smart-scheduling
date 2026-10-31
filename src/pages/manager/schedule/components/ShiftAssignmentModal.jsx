@@ -67,7 +67,7 @@ export default function ShiftAssignmentModal({
         <div className="grid grid-cols-3 gap-3">
           <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-center">
             <div className="text-xs text-slate-500">Phục vụ</div>
-            <div className="mt-1 text-sm font-bold text-[#3F62C4]">
+            <div className="mt-1 text-sm font-bold text-[#0F172A]">
               {pvCount} / {modalData.demand.phucVu}
             </div>
           </div>
@@ -119,7 +119,7 @@ export default function ShiftAssignmentModal({
                 <button
                   type="button"
                   onClick={() => setShowAddDropdown((v) => !v)}
-                  className="flex items-center gap-1 text-xs font-semibold text-[#3F62C4] hover:text-[#3452A8]"
+                  className="flex items-center gap-1 text-xs font-semibold text-[#0F172A] hover:underline cursor-pointer"
                 >
                   <Plus size={14} />
                   <span>Thêm nhân viên</span>

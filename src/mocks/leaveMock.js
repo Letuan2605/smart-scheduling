@@ -1,3 +1,4 @@
+﻿// MOCK-ONLY: xóa khi có backend.
 // =============================================================================
 // QUẢN LÝ DỮ LIỆU ĐƠN XIN NGHỈ (LEAVE & TIME-OFF MOCK STORE - US 2.16 - US 2.19)
 // Đã chuyển sang lưu trữ tập trung qua db.js (SMART_SCHEDULING_DB_V1)

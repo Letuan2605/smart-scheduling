@@ -1,12 +1,47 @@
-import httpClient from "./httpClient.js";
-import { getMockNotifications } from "../mocks/notifications.js";
+// =============================================================================
+// File: src/services/notificationService.js
+// Tầng: Dịch Vụ Thông Báo (Notifications Service - 3-Tier Architecture)
+// Nghiệp vụ: Đọc thông báo cá nhân, đánh dấu đã đọc (US / In-app notifications)
+// Kiến trúc: Đi qua activeAdapter, hoàn toàn không phụ thuộc trực tiếp vào src/mocks/
+// =============================================================================
 
-const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
+import activeAdapter from "./adapters/index.js";
 
-// Thông báo in-app
-// TODO: kiểm tra lại đường dẫn API với Backend (Laravel)
+/**
+ * Lấy danh sách thông báo của người dùng hiện tại (Staff hoặc Manager)
+ * @param {Object} params - { limit, unreadOnly }
+ * @returns {Promise<Array>}
+ */
+export async function getNotifications(params = {}) {
+  if (activeAdapter.notificationsList) {
+    return activeAdapter.notificationsList(params);
+  }
+  return [];
+}
 
-export const getNotifications = (params, user) =>
-  USE_MOCK
-    ? Promise.resolve(getMockNotifications(user))
-    : httpClient.get("/notifications", { params }).then((r) => r.data);
+/**
+ * Đánh dấu thông báo là đã đọc: PATCH /api/notifications/:id/read
+ * @param {string} id
+ */
+export async function markAsRead(id) {
+  if (activeAdapter.notificationMarkRead) {
+    return activeAdapter.notificationMarkRead(id);
+  }
+  return null;
+}
+
+/**
+ * Đánh dấu toàn bộ thông báo là đã đọc: POST /api/notifications/read-all
+ */
+export async function markAllAsRead() {
+  if (activeAdapter.notificationMarkAllRead) {
+    return activeAdapter.notificationMarkAllRead();
+  }
+  return [];
+}
+
+export default {
+  getNotifications,
+  markAsRead,
+  markAllAsRead,
+};

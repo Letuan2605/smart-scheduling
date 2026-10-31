@@ -5,7 +5,7 @@
 //        lọc nhân viên, tính toán thống kê và kiểm tra ca thiếu định biên.
 // =============================================================================
 
-import { createElement, useState, useMemo, useEffect } from "react";
+import { createElement, Fragment, useState, useMemo, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Building, Users, Clock, CheckCircle2, AlertTriangle } from "lucide-react";
 import { subscribeSchedule } from "../../../../services/scheduleService";
@@ -19,7 +19,7 @@ import {
   saveSchedules,
   isScheduleConfirmed,
 } from "../scheduleShared";
-import { getNow, addDays } from "../../../../mocks/dateUtils";
+import { getNow, addDays } from "../../../../utils/dateUtils";
 
 /**
  * Hook quản lý trạng thái, bộ lọc và tính toán thống kê của trang Lịch đã tạo
@@ -252,43 +252,89 @@ export function useCreatedScheduleData({ showToast }) {
     () => [
       {
         key: "shifts",
-        icon: createElement(Building, { size: 18 }),
-        color: "#3F62C4",
+        icon: createElement(Building, { size: 16, strokeWidth: 1.8, className: "text-[#0F172A]" }),
+        dot: "#0F172A",
         label: "Tổng số ca tuần",
-        value: "21",
+        value: "21 ca",
         note: "3 ca × 7 ngày",
+        footer: createElement(
+          Fragment,
+          null,
+          createElement("span", null, "Toàn tuần:"),
+          createElement("span", { className: "font-semibold text-[#0F172A] tabular-nums" }, "7 ngày")
+        ),
       },
       {
         key: "employees",
-        icon: createElement(Users, { size: 18 }),
-        color: "#9333ea",
+        icon: createElement(Users, { size: 16, strokeWidth: 1.8, className: "text-[#0F172A]" }),
+        dot: "#8B5CF6",
         label: "Nhân sự tham gia",
         value: `${stats.uniqueEmployees.size} / ${employeeRoster.length}`,
-        note: "Nhân viên",
+        note: "Nhân viên phân công",
+        footer: createElement(
+          Fragment,
+          null,
+          createElement("span", null, "Tỷ lệ huy động:"),
+          createElement(
+            "span",
+            { className: "font-semibold text-[#0F172A] tabular-nums" },
+            `${Math.round((stats.uniqueEmployees.size / (employeeRoster.length || 1)) * 100)}%`
+          )
+        ),
       },
       {
         key: "hours",
-        icon: createElement(Clock, { size: 18 }),
-        color: "#0284c7",
+        icon: createElement(Clock, { size: 16, strokeWidth: 1.8, className: "text-[#0F172A]" }),
+        dot: "#2B9FCF",
         label: "Tổng giờ phân công",
         value: `${stats.totalAssignedHours}g`,
         note: "Toàn tuần",
+        footer: createElement(
+          Fragment,
+          null,
+          createElement("span", null, "Trung bình:"),
+          createElement(
+            "span",
+            { className: "font-semibold text-[#0F172A] tabular-nums" },
+            `${(stats.totalAssignedHours / (stats.uniqueEmployees.size || 1)).toFixed(1)}g/người`
+          )
+        ),
       },
       {
         key: "fillRate",
-        icon: createElement(CheckCircle2, { size: 18 }),
-        color: "#16a34a",
+        icon: createElement(CheckCircle2, { size: 16, strokeWidth: 1.8, className: "text-[#0F172A]" }),
+        dot: "#2A9D8F",
         label: "Tỷ lệ lấp đầy ca",
         value: `${stats.fillRate}%`,
         note: `${stats.totalAssignedPositions}/${stats.totalRequiredPositions} vị trí`,
+        footer: createElement(
+          Fragment,
+          null,
+          createElement("span", null, "Vị trí còn thiếu:"),
+          createElement(
+            "span",
+            { className: "font-semibold text-emerald-700 tabular-nums" },
+            `${Math.max(0, stats.totalRequiredPositions - stats.totalAssignedPositions)} vị trí`
+          )
+        ),
       },
       {
         key: "deficient",
-        icon: createElement(AlertTriangle, { size: 18 }),
-        color: stats.deficientShiftsCount > 0 ? "#e11d48" : "#059669",
+        icon: createElement(AlertTriangle, { size: 16, strokeWidth: 1.8, className: "text-[#0F172A]" }),
+        dot: stats.deficientShiftsCount > 0 ? "#E76F51" : "#2A9D8F",
         label: "Ca cần bổ sung",
-        value: stats.deficientShiftsCount,
+        value: `${stats.deficientShiftsCount} ca`,
         note: stats.deficientShiftsCount > 0 ? "Cần phân công thêm" : "Đã đủ định biên",
+        footer: createElement(
+          Fragment,
+          null,
+          createElement("span", null, "Tình trạng:"),
+          createElement(
+            "span",
+            { className: `font-semibold tabular-nums ${stats.deficientShiftsCount > 0 ? "text-rose-700" : "text-emerald-700"}` },
+            stats.deficientShiftsCount > 0 ? "Chưa đạt" : "Đạt định biên"
+          )
+        ),
       },
     ],
     [stats]

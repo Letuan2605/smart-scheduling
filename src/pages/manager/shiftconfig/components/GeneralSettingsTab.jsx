@@ -36,7 +36,7 @@ export default function GeneralSettingsTab({ saved, onSave }) {
       {/* 1. Hạn chót đăng ký lịch rảnh */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 flex items-center gap-2.5 border-b border-slate-100 pb-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#E8EEFB] text-[#3F62C4]">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#CBE3F0] text-[#0F172A]">
             <Calendar size={18} />
           </div>
           <div>

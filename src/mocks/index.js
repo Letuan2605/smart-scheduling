@@ -1,3 +1,4 @@
+﻿// MOCK-ONLY: xóa khi có backend.
 // Dữ liệu giả để code giao diện khi Backend chưa xong.
 // Khi Backend sẵn sàng thì đặt VITE_USE_MOCK=false.
 

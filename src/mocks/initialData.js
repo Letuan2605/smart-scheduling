@@ -1,3 +1,4 @@
+﻿// MOCK-ONLY: xóa khi có backend.
 // =============================================================================
 // File: src/mocks/initialData.js
 // Tầng: Kho dữ liệu giả (Mocks) - Dữ liệu hạt giống ban đầu (Seed Data)
@@ -542,7 +543,79 @@ export function buildInitialOpenShifts(baseDate = getNow()) {
 
 
 // =============================================================================
-// 5. DANH SÁCH NHÂN VIÊN MẪU (INITIAL EMPLOYEES) - Ghi chú rõ mục đích demo
+// 4B. DANH SÁCH TÀI KHOẢN NGƯỜI DÙNG (INITIAL USERS - TÁCH BIỆT KHỎI HỒ SƠ NHÂN SỰ)
+// =============================================================================
+export const initialUsers = [
+  // 1. Tài khoản Quản lý (Manager) - CHỈ CÓ BẢN GHI USERS, KHÔNG CÓ TRONG EMPLOYEES
+  {
+    id: "USR-MGR-001",
+    email: "quanly@smartscheduling.vn",
+    password: "12345678", // CHỈ CHO MOCK, backend thật lưu password_hash
+    role: "manager",
+    status: "active",
+  },
+
+  // 2. Các tài khoản Nhân sự (Staff)
+  {
+    id: "USR-STF-001",
+    email: "nguyenvanan@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "active",
+  },
+  {
+    id: "USR-STF-002",
+    email: "tranthibich@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "active",
+  },
+  {
+    id: "USR-STF-003",
+    email: "leminhcuong@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "active",
+  },
+  {
+    id: "USR-STF-004",
+    email: "phamthidung@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "active", // Nhân viên đang nghỉ phép, tài khoản vẫn active để đăng nhập
+  },
+  {
+    id: "USR-STF-005",
+    email: "hoangvannam@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "active",
+  },
+  {
+    id: "USR-STF-006",
+    email: "dokimngan@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "inactive", // Đã nghỉ việc -> tài khoản bị khóa không đăng nhập được
+  },
+  {
+    id: "USR-STF-007",
+    email: "vuminhthao@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "active",
+  },
+  {
+    id: "USR-STF-008",
+    email: "danghoangyen@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "active",
+  },
+];
+
+// =============================================================================
+// 5. DANH SÁCH HỒ SƠ NHÂN SỰ MẪU (INITIAL EMPLOYEES - CHỈ CHỨA NHÂN SỰ TRỰC CA)
 // =============================================================================
 export const initialEmployees = [
   // ---------------------------------------------------------------------------
@@ -557,6 +630,7 @@ export const initialEmployees = [
   // ---------------------------------------------------------------------------
   {
     id: "NV001",
+    userId: "USR-STF-001",
     name: "Nguyễn Văn An",
     phone: "0905123456",
     birthDate: "2002-05-12",
@@ -567,7 +641,6 @@ export const initialEmployees = [
     status: "Đang làm việc",
     email: "nguyenvanan@gmail.com",
     avatar: "",
-    account: { email: "nguyenvanan@gmail.com", password: "123456", status: "active" },
   },
 
   // ---------------------------------------------------------------------------
@@ -582,6 +655,7 @@ export const initialEmployees = [
   // ---------------------------------------------------------------------------
   {
     id: "NV002",
+    userId: "USR-STF-002",
     name: "Trần Thị Bích",
     phone: "0905123457",
     birthDate: "2001-08-20",
@@ -592,7 +666,6 @@ export const initialEmployees = [
     status: "Đang làm việc",
     email: "tranthibich@gmail.com",
     avatar: "",
-    account: { email: "tranthibich@gmail.com", password: "123456", status: "active" },
   },
 
   // ---------------------------------------------------------------------------
@@ -606,6 +679,7 @@ export const initialEmployees = [
   // ---------------------------------------------------------------------------
   {
     id: "NV003",
+    userId: "USR-STF-003",
     name: "Lê Minh Cường",
     phone: "0905123458",
     birthDate: "2003-01-15",
@@ -616,7 +690,6 @@ export const initialEmployees = [
     status: "Đang làm việc",
     email: "leminhcuong@gmail.com",
     avatar: "",
-    account: { email: "leminhcuong@gmail.com", password: "123456", status: "active" },
   },
 
   // ---------------------------------------------------------------------------
@@ -630,6 +703,7 @@ export const initialEmployees = [
   // ---------------------------------------------------------------------------
   {
     id: "NV004",
+    userId: "USR-STF-004",
     name: "Phạm Thị Dung",
     phone: "0905123459",
     birthDate: "2002-11-03",
@@ -640,7 +714,6 @@ export const initialEmployees = [
     status: "Nghỉ phép",
     email: "phamthidung@gmail.com",
     avatar: "",
-    account: { email: "phamthidung@gmail.com", password: "123456", status: "active" },
   },
 
   // ---------------------------------------------------------------------------
@@ -653,6 +726,7 @@ export const initialEmployees = [
   // ---------------------------------------------------------------------------
   {
     id: "NV005",
+    userId: "USR-STF-005",
     name: "Hoàng Văn Nam",
     phone: "0905123460",
     birthDate: "2001-06-25",
@@ -663,7 +737,6 @@ export const initialEmployees = [
     status: "Đang làm việc",
     email: "hoangvannam@gmail.com",
     avatar: "",
-    account: { email: "hoangvannam@gmail.com", password: "123456", status: "active" },
   },
 
   // ---------------------------------------------------------------------------
@@ -676,6 +749,7 @@ export const initialEmployees = [
   // ---------------------------------------------------------------------------
   {
     id: "NV006",
+    userId: "USR-STF-006",
     name: "Đỗ Kim Ngân",
     phone: "0905123461",
     birthDate: "2000-03-10",
@@ -686,7 +760,6 @@ export const initialEmployees = [
     status: "Nghỉ việc",
     email: "dokimngan@gmail.com",
     avatar: "",
-    account: null,
   },
 
   // ---------------------------------------------------------------------------
@@ -700,6 +773,7 @@ export const initialEmployees = [
   // ---------------------------------------------------------------------------
   {
     id: "NV007",
+    userId: "USR-STF-007",
     name: "Vũ Minh Thảo",
     phone: "0905123462",
     birthDate: "2003-04-18",
@@ -710,7 +784,6 @@ export const initialEmployees = [
     status: "Đang làm việc",
     email: "vuminhthao@gmail.com",
     avatar: "",
-    account: { email: "vuminhthao@gmail.com", password: "123456", status: "active" },
   },
 
   // ---------------------------------------------------------------------------
@@ -725,6 +798,7 @@ export const initialEmployees = [
   // ---------------------------------------------------------------------------
   {
     id: "NV008",
+    userId: "USR-STF-008",
     name: "Đặng Hoàng Yến",
     phone: "0905123463",
     birthDate: "2002-09-22",
@@ -735,6 +809,5 @@ export const initialEmployees = [
     status: "Đang làm việc",
     email: "danghoangyen@gmail.com",
     avatar: "",
-    account: { email: "danghoangyen@gmail.com", password: "123456", status: "active" },
   },
 ];

@@ -22,7 +22,7 @@ export default function AutoGenerateModal({
       <div className="space-y-5">
         {isGenerating ? (
           <div className="flex flex-col items-center justify-center py-8 text-center">
-            <Loader2 size={40} className="animate-spin text-[#3F62C4]" />
+            <Loader2 size={40} className="animate-spin text-[#0F172A]" />
             <div className="mt-4 text-base font-bold text-slate-800">
               Đang giải thuật toán xếp lịch tự động...
             </div>
@@ -43,7 +43,7 @@ export default function AutoGenerateModal({
         ) : (
           <div>
             <p className="text-sm font-medium text-slate-700">
-              Bạn có chắc muốn chạy thuật toán tạo lịch tự động cho <span className="font-bold text-[#3F62C4]">{weekLabel}</span>?
+              Bạn có chắc muốn chạy thuật toán tạo lịch tự động cho <span className="font-bold text-[#0F172A]">{weekLabel}</span>?
             </p>
 
             <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-4 text-xs">

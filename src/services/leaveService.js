@@ -1,23 +1,27 @@
 import httpClient from "./httpClient.js";
-import {
-  getSavedLeaveRequests,
-  saveLeaveRequests,
-  getAIReplacementCandidates,
-  initialLeaveRequests,
-} from "../mocks/leaveMock.js";
-import { buildInitialLeaveRequests } from "../mocks/initialData.js";
-import {
-  loadDb,
-  getSavedSchedules,
-  saveSchedules,
-  syncAttendanceLeave,
-  syncAttendanceExchange,
-  isPeriodLocked,
-  hasShiftStarted,
-  getNow,
-  subscribe as dbSubscribe,
-} from "../mocks/db.js";
-import { getOpenShifts, saveOpenShifts } from "../mocks/openShiftMock.js";
+import { leaveMock, initialData, db, openShiftMock } from "./adapters/index.js";
+import { getNow } from "../utils/dateUtils.js";
+import { getCurrentUser } from "./authService.js";
+
+const getSavedLeaveRequests = (...args) => (leaveMock?.getSavedLeaveRequests ? leaveMock.getSavedLeaveRequests(...args) : []);
+const saveLeaveRequests = (...args) => (leaveMock?.saveLeaveRequests ? leaveMock.saveLeaveRequests(...args) : undefined);
+const getAIReplacementCandidates = (...args) => (leaveMock?.getAIReplacementCandidates ? leaveMock.getAIReplacementCandidates(...args) : []);
+const initialLeaveRequests = leaveMock?.initialLeaveRequests || [];
+
+const buildInitialLeaveRequests = (...args) => (initialData?.buildInitialLeaveRequests ? initialData.buildInitialLeaveRequests(...args) : []);
+
+const loadDb = (...args) => (db?.loadDb ? db.loadDb(...args) : {});
+const getSavedSchedules = (...args) => (db?.getSavedSchedules ? db.getSavedSchedules(...args) : {});
+const saveSchedules = (...args) => (db?.saveSchedules ? db.saveSchedules(...args) : undefined);
+const syncAttendanceLeave = (...args) => (db?.syncAttendanceLeave ? db.syncAttendanceLeave(...args) : undefined);
+const syncAttendanceExchange = (...args) => (db?.syncAttendanceExchange ? db.syncAttendanceExchange(...args) : undefined);
+const isPeriodLocked = (...args) => (db?.isPeriodLocked ? db.isPeriodLocked(...args) : false);
+const hasShiftStarted = (...args) => (db?.hasShiftStarted ? db.hasShiftStarted(...args) : false);
+const dbSubscribe = (listener) => (db?.subscribe ? db.subscribe(listener) : () => {});
+const addNotification = (...args) => (db?.addNotification ? db.addNotification(...args) : undefined);
+
+const getOpenShifts = (...args) => (openShiftMock?.getOpenShifts ? openShiftMock.getOpenShifts(...args) : []);
+const saveOpenShifts = (...args) => (openShiftMock?.saveOpenShifts ? openShiftMock.saveOpenShifts(...args) : undefined);
 
 const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
 
@@ -105,11 +109,27 @@ export async function submitLeave(data) {
       ...data,
     };
     saveLeaveRequests([newReq, ...list]);
+
+    // Gửi thông báo đến Quản lý
+    const dbInst = loadDb();
+    const emp = (dbInst?.employees || []).find((e) => e.id === data.employeeId);
+    if (emp) {
+      addNotification({
+        recipientUserId: "manager",
+        title: "Đơn xin nghỉ phép mới",
+        message: `Nhân viên ${emp.name} đã nộp đơn xin nghỉ phép ngày ${data.date || data.isoDate}.`,
+        type: "leave_submitted",
+        link: "/manager/leave",
+      });
+    }
+
     return newReq;
   }
   const res = await httpClient.post("/leave", data);
   return res.data;
 }
+
+export const createLeaveRequest = submitLeave;
 
 export async function getReplacementSuggestions(id) {
   if (USE_MOCK) {
@@ -123,6 +143,10 @@ export async function getReplacementSuggestions(id) {
 
 // Quản lý duyệt đơn: pending -> approved
 export async function approveLeave(id, managerNote = "") {
+  const u = getCurrentUser();
+  if (u && u.role !== "manager") {
+    throw businessError("Chỉ Quản lý mới có quyền phê duyệt đơn nghỉ phép.");
+  }
   if (USE_MOCK) {
     const list = getSavedLeaveRequests();
     const target = list.find((r) => r.id === id);
@@ -189,6 +213,20 @@ export async function approveLeave(id, managerNote = "") {
       isApproved: true,
     });
 
+    // Gửi thông báo đến Nhân viên xin nghỉ
+    const dbInst = loadDb();
+    const emp = (dbInst?.employees || []).find((e) => e.id === next.employeeId);
+    const user = (dbInst?.users || []).find((u) => u.id === emp?.userId || u.employeeId === next.employeeId);
+    if (user) {
+      addNotification({
+        recipientUserId: user.id,
+        title: "Đơn nghỉ phép đã được duyệt",
+        message: `Đơn xin nghỉ phép ngày ${next.date || next.isoDate} của bạn đã được Quản lý phê duyệt.`,
+        type: "leave_approved",
+        link: "/employees/leave",
+      });
+    }
+
     return next;
   }
   const res = await httpClient.post(`/leave/${id}/approve`, { managerNote });
@@ -197,8 +235,27 @@ export async function approveLeave(id, managerNote = "") {
 
 // Quản lý từ chối đơn: pending -> rejected. Bắt buộc có lý do để báo cho nhân viên.
 export async function rejectLeave(id, managerNote = "") {
+  const u = getCurrentUser();
+  if (u && u.role !== "manager") {
+    throw businessError("Chỉ Quản lý mới có quyền từ chối đơn nghỉ phép.");
+  }
   if (!managerNote.trim()) throw businessError("Vui lòng nhập lý do từ chối.");
-  if (USE_MOCK) return transition(id, "reject", () => ({ status: "rejected", managerNote: managerNote.trim() }));
+  if (USE_MOCK) {
+    const next = transition(id, "reject", () => ({ status: "rejected", managerNote: managerNote.trim() }));
+    const dbInst = loadDb();
+    const emp = (dbInst?.employees || []).find((e) => e.id === next.employeeId);
+    const user = (dbInst?.users || []).find((u) => u.id === emp?.userId || u.employeeId === next.employeeId);
+    if (user) {
+      addNotification({
+        recipientUserId: user.id,
+        title: "Đơn nghỉ phép bị từ chối",
+        message: `Đơn xin nghỉ phép ngày ${next.date || next.isoDate} của bạn đã bị từ chối: ${managerNote.trim()}.`,
+        type: "leave_rejected",
+        link: "/employees/leave",
+      });
+    }
+    return next;
+  }
   const res = await httpClient.post(`/leave/${id}/reject`, { managerNote });
   return res.data;
 }

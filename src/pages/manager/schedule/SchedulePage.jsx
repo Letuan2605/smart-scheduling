@@ -33,13 +33,15 @@ export default function SchedulePage() {
 
   return (
     <PageCard
+      icon="calendar"
+      breadcrumb={["Lịch làm việc", "Tạo lịch tự động"]}
       title="Tạo lịch tự động"
       subtitle="Cấu hình nhu cầu nhân sự và các ràng buộc để hệ thống sử dụng OR-Tools tạo lịch làm việc tự động (bản mô phỏng)."
       tabs={SCHEDULE_TABS}
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {/* Bộ chọn tuần chuẩn */}
-          <div className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white shadow-sm">
+          <div className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white shadow-sm">
             <span className="flex items-center gap-2 pl-3 pr-2 text-[13.5px] font-medium text-slate-800">
               <Calendar size={15} className="text-slate-500" />
               <span className="tabular-nums">{WEEK_LABEL}</span>
@@ -107,10 +109,8 @@ export default function SchedulePage() {
           </Button>
         </div>
       }
+      notices={<SchedulePreparationBar fallbackCount={uniqueEmployeesCount} />}
     >
-      {/* TÌNH TRẠNG CHUẨN BỊ (US11 / US09) */}
-      <SchedulePreparationBar fallbackCount={uniqueEmployeesCount} />
-
       {/* 3 Cột chức năng */}
       <div className="pt-5 grid grid-cols-1 gap-6 xl:grid-cols-12">
         <div className="xl:col-span-4">

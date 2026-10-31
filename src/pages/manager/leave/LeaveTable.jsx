@@ -22,7 +22,7 @@ function Replacement({ req, onOpen }) {
         e.stopPropagation();
         onOpen(req);
       }}
-      className="whitespace-nowrap font-medium text-[#3F62C4] hover:underline"
+      className="whitespace-nowrap font-medium text-[#0F172A] hover:underline cursor-pointer"
     >
       {status === "pending" ? "Xem gợi ý của AI" : "AI gợi ý người thay"}
     </button>

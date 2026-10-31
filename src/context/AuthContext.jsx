@@ -1,36 +1,76 @@
-import { createContext, useContext, useState } from "react";
+// =============================================================================
+// File: src/context/AuthContext.jsx
+// Tầng: Ngữ cảnh Xác thực React (Auth Context)
+// Nghiệm vụ: Quản lý trạng thái phiên đăng nhập theo tab, cung cấp user, login, logout
+// Tự động kiểm tra tính hợp lệ của tài khoản khi F5 nạp lại trang
+// =============================================================================
+import { createContext, useContext, useState, useEffect } from "react";
+import {
+  getSession,
+  saveSession,
+  clearSession,
+  login as serviceLogin,
+  logout as serviceLogout,
+} from "../services/authService";
 
 const AuthContext = createContext(null);
 
-export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem("user");
-    return saved ? JSON.parse(saved) : null;
-  });
+/**
+ * Xác thực phiên đăng nhập lưu trong sessionStorage / localStorage.
+ * Nếu tài khoản bị vô hiệu hóa hoặc không hợp lệ -> tự động xóa phiên.
+ */
+export function validateStoredUser() {
+  try {
+    const session = getSession();
+    if (!session || !session.user) return null;
+    const user = session.user;
 
-  // Gọi sau khi đăng nhập thành công
-  const saveLogin = ({ user: newUser, token }) => {
-    localStorage.setItem("user", JSON.stringify(newUser));
-    localStorage.setItem("token", token);
+    // Kiểm tra trạng thái hoạt động của tài khoản
+    if (user.status === "inactive" || user.status === "Nghỉ việc") {
+      console.warn("Tài khoản không còn hoạt động. Đang tự động đăng xuất.");
+      clearSession();
+      return null;
+    }
+
+    return user;
+  } catch (err) {
+    console.error("Lỗi khi đọc phiên đăng nhập:", err);
+    clearSession();
+    return null;
+  }
+}
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(() => validateStoredUser());
+
+  useEffect(() => {
+    const valid = validateStoredUser();
+    if (!valid && user) {
+      setUser(null);
+    }
+  }, [user]);
+
+  // Lưu phiên sau khi đăng nhập thành công
+  const saveLogin = ({ user: newUser, token }, rememberMe = false) => {
+    saveSession(newUser, token, rememberMe);
     setUser(newUser);
   };
 
-  // Chuyển vai trò thử nghiệm demo (đổi phiên ngay, không xóa db)
-  const switchUser = (targetUser) => {
-    const token = `mock-jwt-token-${targetUser.id || targetUser.employeeId || "switch"}`;
-    localStorage.setItem("user", JSON.stringify(targetUser));
-    localStorage.setItem("token", token);
-    setUser(targetUser);
+  // Đăng nhập trực tiếp thông qua authService và lưu phiên
+  const login = async (email, password, rememberMe = false) => {
+    const data = await serviceLogin(email, password, rememberMe);
+    saveLogin(data, rememberMe);
+    return data;
   };
 
+  // Đăng xuất: xóa toàn bộ phiên khỏi tab hiện tại
   const logout = () => {
-    localStorage.removeItem("user");
-    localStorage.removeItem("token");
+    serviceLogout();
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, saveLogin, switchUser, logout }}>
+    <AuthContext.Provider value={{ user, saveLogin, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

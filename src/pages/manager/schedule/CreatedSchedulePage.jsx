@@ -9,6 +9,7 @@ import {
   ExportButton,
   Toolbar,
   Alert,
+  NoticeBar,
   Pagination,
   SCHEDULE_TABS,
   inputClass,
@@ -98,6 +99,8 @@ export default function CreatedSchedulePage() {
   return (
     <>
       <PageCard
+        icon="calendar"
+        breadcrumb={["Lịch làm việc", "Lịch đã tạo"]}
         title="Lịch đã tạo"
         subtitle="Xem và quản lý chi tiết toàn bộ lịch phân công ca làm việc theo tuần đã được hệ thống tạo hoặc chỉnh sửa."
         tabs={SCHEDULE_TABS}
@@ -113,8 +116,29 @@ export default function CreatedSchedulePage() {
           </div>
         }
         stats={<StatStrip items={statItems} />}
+        notices={
+          stats.deficientShiftsCount > 0 && (
+            <NoticeBar
+              label="Cảnh báo"
+              message={`Có ${stats.deficientShiftsCount} ca chưa đủ định biên nhân sự theo quy định. Mở chi tiết ca để phân công thêm hoặc tạo ca mở.`}
+              badgeTone="danger"
+              action={
+                <button
+                  type="button"
+                  onClick={() => {
+                    const defKey = Object.keys(schedules).find((k) => (schedules[k]?.assigned?.length || 0) < 4);
+                    if (defKey) handleOpenShiftModal(defKey);
+                  }}
+                  className="font-semibold text-[#0F172A] underline underline-offset-2 hover:text-slate-600 cursor-pointer"
+                >
+                  Xem ca thiếu người
+                </button>
+              }
+            />
+          )
+        }
       >
-        {notice && <Alert tone="success" className="mt-4">{notice}</Alert>}
+        {notice && <Alert tone="success" className="mb-4">{notice}</Alert>}
 
         {/* THANH CÔNG CỤ (Toolbar chuẩn) */}
         <Toolbar
@@ -148,56 +172,33 @@ export default function CreatedSchedulePage() {
           }
           onClear={resetFilters}
           canClear={canClear}
-          actions={
-            <>
-              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[14px]">
-                {[["grid", "Bảng lịch tuần"], ["list", "Danh sách"]].map(([v, label]) => (
-                  <button
-                    key={v}
-                    type="button"
-                    aria-pressed={view === v}
-                    onClick={() => setView(v)}
-                    className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
-                      view === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <ExportButton onClick={handleExport} disabled={filteredAssignments.length === 0} />
-            </>
+          viewToggle={
+            <div className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[13.5px]">
+              {[["grid", "Bảng lịch tuần"], ["list", "Danh sách"]].map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                  className={`h-full flex items-center rounded-lg px-3 font-medium transition-colors cursor-pointer ${
+                    view === v ? "bg-white text-[#0F172A] shadow-xs font-semibold" : "text-slate-600 hover:text-[#0F172A]"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          }
+          actions={<ExportButton onClick={handleExport} disabled={filteredAssignments.length === 0} />}
+          legend={
+            <p className="text-[13px] text-slate-500 font-normal">
+              <span className="font-medium text-slate-800">{weekLabel}</span>
+              <span className="ml-2 hidden lg:inline">
+                • {view === "grid" ? "Bấm vào ô để điều chỉnh phân công ca • " : "Bấm vào dòng để xem chi tiết ca • "}Lịch làm việc chính thức đã được kích hoạt
+              </span>
+            </p>
           }
         />
-
-        {/* CẢNH BÁO CA THIẾU NHÂN SỰ */}
-        {stats.deficientShiftsCount > 0 && (
-          <Alert
-            tone="error"
-            dot="#e11d48"
-            action={
-              <button
-                type="button"
-                onClick={() => {
-                  const defKey = Object.keys(schedules).find((k) => (schedules[k]?.assigned?.length || 0) < 4);
-                  if (defKey) handleOpenShiftModal(defKey);
-                }}
-                className="font-semibold text-rose-800 underline underline-offset-2 hover:text-rose-950"
-              >
-                Xem ca thiếu người
-              </button>
-            }
-          >
-            Có {stats.deficientShiftsCount} ca chưa đủ định biên nhân sự theo quy định. Mở chi tiết ca để phân công thêm hoặc tạo ca mở.
-          </Alert>
-        )}
-
-        <p className="mb-2 text-[13px] text-slate-500">
-          <span className="font-medium text-slate-800">{weekLabel}</span>
-          <span className="ml-2 hidden lg:inline">
-            • {view === "grid" ? "Bấm vào ô để điều chỉnh phân công ca • " : "Bấm vào dòng để xem chi tiết ca • "}Lịch làm việc chính thức đã được kích hoạt
-          </span>
-        </p>
 
         {/* NỘI DUNG CHÍNH */}
         <div>

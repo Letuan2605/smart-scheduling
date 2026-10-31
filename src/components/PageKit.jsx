@@ -1,5 +1,7 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import StatusTabs from "./StatusTabs";
 import Button from "./Button";
+import MenuIcon from "./MenuIcon";
 import { getPageTitle } from "../constants/menuConfig";
 
 // Các phần dùng chung của trang quản lý (Chấm công, Giờ làm, Bảng lương, ...).
@@ -27,120 +29,244 @@ export const SCHEDULE_TABS = [
 ];
 
 function SubNav({ tabs }) {
-  return (
-    <nav aria-label="Chuyển trang" className="mt-3 flex flex-wrap items-center gap-8 text-[15px] font-medium">
-      {tabs.map((t) => (
-        <NavLink
-          key={t.to}
-          to={t.to}
-          end
-          className={({ isActive }) =>
-            `pb-3 transition-colors outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4A6FD0] ${
-              isActive ? "border-b-2 border-[#3F62C4] text-[#3F62C4] font-semibold" : "text-slate-600 hover:text-slate-900"
-            }`
-          }
-        >
-          {t.label}
-        </NavLink>
-      ))}
-    </nav>
-  );
+  if (!tabs) return null;
+  return <StatusTabs tabs={tabs} />;
 }
 
+
 // ---------- đầu trang: Tiêu đề h1 + subtitle + actions + tabs ----------
-// Quy tắc (VIỆC 1): KHÔNG có "Home /", KHÔNG có breadcrumb.
-// Hàng 1: Bên trái là TÊN TRANG (h1 đậm, text-[18px] font-semibold text-slate-900), bên phải là bộ chọn kỳ / nút hành động.
-// Hàng 2: Dòng mô tả nhỏ màu xám (text-[14px] text-slate-500).
-// Hàng 3 (chỉ trang có tab gạch chân: Chấm công | Giờ làm, Tạo lịch tự động | Lịch đã tạo): dải tab.
-export function PageHeader({ title, subtitle, actions, tabs, breadcrumbs }) {
+// Chuẩn thiết kế 2026: Nằm trong 1 CARD RIÊNG (trắng, bo góc rounded-2xl, viền mảnh border-slate-200/90 shadow-2xs p-5)
+// - Breadcrumb nhỏ phía trên tiêu đề: "Nhóm menu / Tên trang"
+// - Icon của trang nằm bên TRÁI tiêu đề, trong ô bo góc nền #CBE3F0
+// - Tiêu đề ~22px weight 600-700, bên dưới là câu chú thích xám
+// - Nút hành động của trang (nếu có) nằm bên phải card
+export function PageHeader({
+  title,
+  subtitle,
+  description,
+  breadcrumb,
+  breadcrumbs,
+  icon,
+  badge,
+  actions,
+  tabs,
+  className = "",
+}) {
   const { pathname } = useLocation();
-  const displayTitle = title ?? (breadcrumbs && breadcrumbs[breadcrumbs.length - 1]?.label) ?? getPageTitle(pathname);
-  const hasHeader = displayTitle || subtitle || actions || tabs;
+  const displayTitle =
+    title ??
+    (breadcrumbs && breadcrumbs[breadcrumbs.length - 1]?.label) ??
+    (Array.isArray(breadcrumb) && breadcrumb[breadcrumb.length - 1]) ??
+    getPageTitle(pathname);
+  const displayDesc = description || subtitle;
+  const crumbs = breadcrumb || breadcrumbs;
+
+  const hasHeader = displayTitle || displayDesc || actions || tabs || icon || badge;
   if (!hasHeader) return null;
 
   return (
-    <div data-title={typeof displayTitle === "string" ? displayTitle : undefined} className={`border-b border-slate-200 px-6 pt-5 ${tabs ? "pb-0" : "pb-5"}`}>
-      {/* HÀNG 1: Tên trang bên trái (h1) + Nút hành động / Bộ chọn kỳ bên phải */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-[18px] font-semibold leading-tight text-slate-900">
-          {displayTitle}
-        </h1>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-      </div>
-
-      {/* HÀNG 2: Dòng mô tả nhỏ màu xám */}
-      {subtitle && (
-        <p className="mt-1 text-[14px] leading-normal text-slate-500">
-          {subtitle}
-        </p>
+    <div
+      data-title={typeof displayTitle === "string" ? displayTitle : undefined}
+      className={`rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs transition-all ${className}`}
+    >
+      {/* HÀNG 0: Breadcrumb nhỏ phía trên tiêu đề */}
+      {Array.isArray(crumbs) && crumbs.length > 0 && (
+        <nav aria-label="Đường dẫn trang" className="mb-2 flex items-center gap-1.5 text-[12px] text-slate-400">
+          {crumbs.map((c, idx) => {
+            const isLast = idx === crumbs.length - 1;
+            const label = typeof c === "string" ? c : c?.label;
+            return (
+              <span key={idx} className="inline-flex items-center gap-1.5">
+                {idx > 0 && <span className="text-slate-300">/</span>}
+                <span className={isLast ? "font-semibold text-slate-700" : "font-normal hover:text-slate-600"}>
+                  {label}
+                </span>
+              </span>
+            );
+          })}
+        </nav>
       )}
 
-      {/* HÀNG 3: Dải tab gạch chân (nếu có) */}
-      {tabs && <SubNav tabs={tabs} />}
+      {/* HÀNG 1: Icon bên trái + Tiêu đề & Mô tả + Nút hành động bên phải */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          {icon && (
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#CBE3F0] text-[#0F172A] shadow-2xs">
+              {typeof icon === "string" ? <MenuIcon name={icon} size={22} /> : icon}
+            </div>
+          )}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-[22px] font-bold tracking-tight text-[#0F172A] leading-tight">
+                {displayTitle}
+              </h1>
+              {badge && <div className="shrink-0">{badge}</div>}
+            </div>
+            {displayDesc && (
+              <p className="mt-1 text-[13.5px] font-normal leading-normal text-slate-500">
+                {displayDesc}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
+      </div>
+
+      {/* HÀNG 2: Tab chức năng nằm BÊN TRONG card PageHeader ngay dưới mô tả */}
+      {tabs && (
+        <div className="mt-4">
+          <SubNav tabs={tabs} />
+        </div>
+      )}
     </div>
   );
 }
 
 // ---------- khung trắng bo góc + đầu trang ----------
-// title      : tên trang (nếu bỏ trống sẽ tự lấy theo URL)
-// subtitle   : dòng mô tả nhỏ bên dưới tên trang (hàng 2)
-// actions    : các nút hành động hoặc bộ chọn kỳ bên phải (hàng 1)
-// tabs       : mảng tab gạch chân (SCHEDULE_TABS hoặc ATTENDANCE_TABS)
-// stats      : <StatStrip> hiện sát mép khung
-// children   : phần nội dung còn lại
-export function PageCard({ title, subtitle, actions, tabs, stats, children, breadcrumbs }) {
+// Chuẩn thiết kế 2026: Tách thành các Card riêng rẽ (PageHeader riêng, Stats riêng, Content riêng)
+// cách nhau bằng khoảng trống đều gap-5
+export function PageCard({
+  title,
+  subtitle,
+  description,
+  breadcrumb,
+  breadcrumbs,
+  icon,
+  actions,
+  tabs,
+  stats,
+  notices,
+  children,
+  className = "",
+  contentClassName = "",
+}) {
+  const hasHeader = title || subtitle || description || breadcrumb || breadcrumbs || icon || actions || tabs;
+
+  if (!hasHeader && !stats && !notices) {
+    return (
+      <div className={`rounded-2xl border border-slate-200/90 bg-white shadow-2xs p-6 ${className}`}>
+        {children}
+      </div>
+    );
+  }
+
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <PageHeader title={title} subtitle={subtitle} actions={actions} tabs={tabs} breadcrumbs={breadcrumbs} />
+    <div className={`flex flex-col gap-5 ${className}`}>
+      {hasHeader && (
+        <PageHeader
+          title={title}
+          subtitle={subtitle}
+          description={description}
+          breadcrumb={breadcrumb}
+          breadcrumbs={breadcrumbs}
+          icon={icon}
+          actions={actions}
+          tabs={tabs}
+        />
+      )}
       {stats}
-      <div className="px-6 pb-4">{children}</div>
+      {notices}
+      {children && (
+        <div className={`rounded-2xl border border-slate-200/90 bg-white shadow-2xs p-6 ${contentClassName}`}>
+          {children}
+        </div>
+      )}
     </div>
   );
 }
 
-// ---------- hàng ô số liệu tóm tắt ----------
+// ---------- hàng ô số liệu tóm tắt (KPI Cards) ----------
+// Chuẩn thiết kế 2026: Lưới các card nhỏ trắng riêng rẽ bo góc lớn rounded-2xl:
+// - Nhãn nhỏ viết hoa (uppercase text-slate-500)
+// - Số lớn tabular-nums text-[#0F172A]
+// - Chú thích nhỏ
+// - Icon trong ô nền #CBE3F0 ở góc phải
 // items: [{ key, icon (node), label, value, note?, color?, dot? (mã màu), active?, onClick? }]
-// Có onClick thì ô bấm được (dùng để lọc nhanh). compact: thu gọn padding để tiết kiệm diện tích màn hình.
-const COLS = { 2: "xl:grid-cols-2", 3: "xl:grid-cols-3", 4: "xl:grid-cols-4", 5: "xl:grid-cols-5", 6: "xl:grid-cols-6", 7: "xl:grid-cols-7", 8: "xl:grid-cols-4 lg:grid-cols-4" };
+const GRID_COLS = {
+  1: "grid-cols-1",
+  2: "grid-cols-1 sm:grid-cols-2",
+  3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
+  4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+  5: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5",
+  6: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6",
+};
 
-export function StatStrip({ items, compact = false }) {
+export function StatStrip({ items = [], compact = false, className = "" }) {
+  if (!items || items.length === 0) return null;
+
+  const colClass = GRID_COLS[items.length] || "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4";
+
   return (
-    <div className={`grid border-b border-slate-200 sm:grid-cols-2 xl:divide-x xl:divide-slate-200 ${COLS[items.length] ?? "xl:grid-cols-5"}`}>
+    <div className={`grid gap-4 ${colClass} ${className}`}>
       {items.map((it) => {
-        const body = (
+        const dotColor = it.dot || it.color;
+        const hasFooter = Boolean(it.footer);
+        const content = (
           <>
-            <span
-              className={`grid ${compact ? "h-8 w-8 text-[15px]" : "h-10 w-10"} shrink-0 place-items-center rounded-lg border border-slate-200 bg-white shadow-sm`}
-              style={{ color: it.color ?? "#475569" }}
-            >
-              {it.icon}
-            </span>
-            <span className="min-w-0">
-              <span className={`flex items-center gap-2 font-medium text-slate-600 ${compact ? "text-[13px]" : "text-[14px]"}`}>
-                {it.dot && <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: it.dot }} />}
-                {it.label}
-              </span>
-              <span className="flex flex-wrap items-baseline gap-x-2">
-                <b className={`font-semibold leading-tight tabular-nums text-slate-900 ${compact ? "text-[18px]" : "text-[24px]"}`}>{it.value}</b>
-                {it.note && <span className="text-[12px] text-slate-500">{it.note}</span>}
-              </span>
-            </span>
+            <div className="flex items-center justify-between w-full mb-1">
+              <p className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">
+                {dotColor && (
+                  <span
+                    className="inline-block h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: dotColor }}
+                  />
+                )}
+                <span className="truncate" title={typeof it.label === "string" ? it.label : undefined}>
+                  {it.label}
+                </span>
+              </p>
+              {it.icon && (
+                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#CBE3F0] text-[#0F172A] shadow-2xs">
+                  {it.icon}
+                </div>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1 my-0.5">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <span className={`font-bold leading-tight tabular-nums text-[#0F172A] ${compact ? "text-[20px]" : "text-[24px]"}`}>
+                  {it.value}
+                </span>
+                {it.badge && (
+                  <span className="text-[12px] font-medium text-slate-600">
+                    {it.badge}
+                  </span>
+                )}
+              </div>
+              {it.note && (
+                <p className="text-[12px] font-normal text-slate-500 truncate max-w-full mt-0.5" title={typeof it.note === "string" ? it.note : undefined}>
+                  {it.note}
+                </p>
+              )}
+            </div>
+
+            {hasFooter && (
+              <div className="mt-3 pt-2 bg-slate-50/70 -mx-4 -mb-4 sm:-mx-5 sm:-mb-5 px-4 sm:px-5 pb-2.5 rounded-b-2xl border-t border-slate-100/80 flex items-center justify-between text-[11.5px] text-slate-500">
+                {it.footer}
+              </div>
+            )}
           </>
         );
-        const base = `flex items-center gap-3 text-left ${compact ? "px-4 py-2.5" : "px-5 py-5"}`;
+
+        const cardBase = `h-full rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-2xs flex flex-col justify-between overflow-hidden text-left transition-all`;
+
         return it.onClick ? (
           <button
-            key={it.key}
+            key={it.key || it.label}
             type="button"
+            data-stat-card="true"
             aria-pressed={!!it.active}
             onClick={it.onClick}
-            className={`${base} transition-colors hover:bg-slate-50 ${it.active ? "bg-slate-100" : ""}`}
+            className={`${cardBase} hover:bg-slate-50/80 hover:border-slate-300 active:scale-[0.99] cursor-pointer ${
+              it.active ? "ring-2 ring-[#0F172A] border-[#0F172A] bg-slate-50" : ""
+            }`}
           >
-            {body}
+            {content}
           </button>
         ) : (
-          <div key={it.key} className={base}>
-            {body}
+          <div key={it.key || it.label} data-stat-card="true" className={cardBase}>
+            {content}
           </div>
         );
       })}
@@ -159,19 +285,23 @@ export function PeriodControl({
   onChange,
   onPrev,
   onNext,
+  prevDisabled = false,
+  nextDisabled = false,
+  prevTitle = "Kỳ trước",
+  nextTitle = "Kỳ sau",
   onToday,
   todayLabel,
   children,
 }) {
   return (
-    <div className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white shadow-sm text-[13.5px]">
+    <div className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white shadow-2xs text-[13.5px]">
       {Array.isArray(options) && options.length > 0 && (
         <>
           <select
             aria-label={label}
             value={value}
             onChange={(e) => onChange?.(e.target.value)}
-            className="h-full cursor-pointer rounded-l-lg bg-transparent pl-3 pr-2 text-slate-800 outline-none hover:bg-slate-50"
+            className="h-full cursor-pointer rounded-l-xl bg-transparent pl-3 pr-2 text-slate-800 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#0F172A]"
           >
             {options.map((o) => (
               <option key={o.value} value={o.value}>
@@ -188,7 +318,7 @@ export function PeriodControl({
           <button
             type="button"
             onClick={onToday}
-            className="px-2.5 h-full hover:bg-slate-50 text-slate-700 font-medium transition cursor-pointer"
+            className="px-2.5 h-full hover:bg-slate-50 text-slate-700 font-medium transition cursor-pointer active:bg-slate-100 focus-visible:ring-2 focus-visible:ring-[#0F172A]"
           >
             {todayLabel || "Hôm nay"}
           </button>
@@ -211,8 +341,15 @@ export function PeriodControl({
             <button
               type="button"
               onClick={onPrev}
-              title="Kỳ trước"
-              className="flex h-full w-8 items-center justify-center text-slate-500 hover:bg-slate-50 hover:text-slate-800 cursor-pointer"
+              disabled={prevDisabled}
+              title={prevTitle}
+              aria-label={prevTitle}
+              aria-disabled={prevDisabled}
+              className={`flex h-full w-8 items-center justify-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A] ${
+                prevDisabled
+                  ? "text-slate-300 opacity-60 cursor-not-allowed"
+                  : "text-slate-500 hover:bg-slate-50 hover:text-slate-800 active:bg-slate-100 cursor-pointer"
+              }`}
             >
               ‹
             </button>
@@ -222,8 +359,15 @@ export function PeriodControl({
             <button
               type="button"
               onClick={onNext}
-              title="Kỳ sau"
-              className="flex h-full w-8 items-center justify-center text-slate-500 hover:bg-slate-50 hover:text-slate-800 cursor-pointer"
+              disabled={nextDisabled}
+              title={nextTitle}
+              aria-label={nextTitle}
+              aria-disabled={nextDisabled}
+              className={`flex h-full w-8 items-center justify-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A] ${
+                nextDisabled
+                  ? "text-slate-300 opacity-60 cursor-not-allowed"
+                  : "text-slate-500 hover:bg-slate-50 hover:text-slate-800 active:bg-slate-100 cursor-pointer"
+              }`}
             >
               ›
             </button>
@@ -246,39 +390,88 @@ export function DateRangeInputs({ from, to, onFrom, onTo }) {
 }
 
 export const inputClass =
-  "h-9 rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] text-slate-800 focus:border-[#3F62C4] focus:outline-none focus:ring-2 focus:ring-[#3F62C4]/15";
+  "h-10 rounded-xl border border-slate-200 bg-white px-3 text-[14px] text-slate-800 focus:border-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/15";
 
 export const selectClass =
-  "h-9 w-44 rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] text-slate-800 focus:border-[#3F62C4] focus:outline-none focus:ring-2 focus:ring-[#3F62C4]/15";
+  "h-10 w-44 rounded-xl border border-slate-200 bg-white px-3 text-[14px] text-slate-800 focus:border-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/15";
 
-// ---------- ô tìm kiếm (chuẩn rộng cố định ~w-72, cao h-9) ----------
-export function SearchInput({ value, onChange, placeholder = "Tìm tên hoặc mã nhân viên...", size = "md", className = "w-full sm:w-72" }) {
-  const hCls = size === "sm" ? "h-8 text-[13px]" : size === "lg" ? "h-10 text-[14px]" : "h-9 text-[13.5px]";
+// ---------- ô tìm kiếm (chuẩn bo góc rounded-xl, h-10, có nút xóa ×) ----------
+export function SearchInput({
+  value = "",
+  onChange,
+  onClear,
+  placeholder = "Tìm kiếm...",
+  size = "md",
+  className = "w-full min-w-0",
+}) {
+  const hCls = size === "sm" ? "h-8 text-[13px]" : size === "lg" ? "h-11 text-[14.5px]" : "h-10 text-[14px]";
+
+  const handleChange = (e) => {
+    if (typeof onChange === "function") {
+      onChange(e.target.value);
+    }
+  };
+
+  const handleClear = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (typeof onClear === "function") {
+      onClear();
+    } else if (typeof onChange === "function") {
+      onChange("");
+    }
+  };
+
+  const stringValue = typeof value === "object" && value !== null ? String(value) : (value ?? "");
+
   return (
     <label className={`relative block ${className}`}>
-      <span className="sr-only">Tìm nhân viên</span>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true">
+      <span className="sr-only">Tìm kiếm</span>
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+        aria-hidden="true"
+      >
         <circle cx="11" cy="11" r="7" />
         <path d="m20 20-3.5-3.5" />
       </svg>
       <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        type="text"
+        value={stringValue}
+        onChange={handleChange}
         placeholder={placeholder}
-        className={`${hCls} w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-slate-900 outline-none placeholder:text-slate-400 focus:border-[#3F62C4] focus:ring-2 focus:ring-[#3F62C4]/15`}
+        className={`${hCls} w-full rounded-xl border border-slate-200 bg-white pl-9.5 pr-8 text-slate-900 outline-none placeholder:text-slate-400 focus:border-[#0F172A] focus:ring-2 focus:ring-[#0F172A]/15`}
       />
+      {Boolean(stringValue) && (
+        <button
+          type="button"
+          onClick={handleClear}
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+          aria-label="Xóa nội dung tìm kiếm"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      )}
     </label>
   );
 }
 
 // ---------- nút "Xuất Excel" ----------
-export function ExportButton({ onClick, disabled, loading, size = "md" }) {
+export function ExportButton({ onClick, disabled, loading, size = "md", className = "" }) {
   return (
     <Button
       type="button"
       variant="outline"
       size={size}
-      className="whitespace-nowrap"
+      className={`h-10 whitespace-nowrap ${className}`}
       onClick={onClick}
       disabled={disabled}
       loading={loading}
@@ -296,14 +489,16 @@ export function ExportButton({ onClick, disabled, loading, size = "md" }) {
 }
 
 // ---------- thanh công cụ chuẩn duy nhất (Toolbar) ----------
-// Chuẩn layout:
-// - Trang CÓ tab: Trái = StatusTabs; Phải = SearchInput (~w-72) + filters (~w-44) + Xóa bộ lọc + actions.
-// - Trang KHÔNG có tab: Trái = SearchInput (~w-72) + filters (~w-44) + Xóa bộ lọc; Phải = actions.
-// - legend: dòng chú giải riêng ngay dưới hàng công cụ.
+// Quy chuẩn thiết kế đồng nhất:
+// - Chiều cao: 40px (h-10) cho mọi thành phần (SearchInput, selects, buttons).
+// - Tại >= 1280px: Toàn bộ nằm trên 1 dòng duy nhất, không rớt dòng hay tràn ngoài khung.
+// - Dưới 1024px: Ô tìm kiếm chiếm 1 dòng trên, các ô lọc và nút hành động nằm dòng dưới (flex-wrap).
+// - Điện thoại (< 640px): Tự động dàn dòng gọn gàng, không cuộn ngang.
 export function Toolbar({
   tabs,
   search,
   filters,
+  viewToggle,
   onClear,
   clearText = "Xóa bộ lọc",
   canClear = true,
@@ -314,50 +509,63 @@ export function Toolbar({
   children,
   className = "",
 }) {
-  const hasTabs = Boolean(tabs);
   const clearBtn = onClear && canClear ? (
-    <Button type="button" variant="ghost" size="md" onClick={onClear}>
+    <Button type="button" variant="ghost" size="md" onClick={onClear} className="h-10 text-[13.5px] whitespace-nowrap shrink-0">
       {clearText}
     </Button>
   ) : null;
 
-  const autoLeft = hasTabs ? (
-    tabs
-  ) : (
-    <>
-      {search}
-      {filters}
-      {clearBtn}
-    </>
-  );
+  if (left !== undefined || right !== undefined) {
+    return (
+      <div data-testid="toolbar" className={`w-full mb-4 ${className}`}>
+        {tabs && <div className="w-full mb-3 pb-3 border-b border-slate-100">{tabs}</div>}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 w-full min-w-0">
+          {left && <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 flex-1 min-w-0">{left}</div>}
+          {children}
+          {right && <div className="flex items-center gap-3 shrink-0 self-start sm:self-auto ml-auto lg:ml-0">{right}</div>}
+        </div>
+        {legend && <div className="mt-2 text-[13px] text-slate-500 font-normal line-clamp-2">{legend}</div>}
+      </div>
+    );
+  }
 
-  const autoRight = hasTabs ? (
-    <>
-      {search}
-      {filters}
-      {clearBtn}
+  const rightActions = (viewToggle || actions) ? (
+    <div className="flex items-center gap-3 shrink-0 self-start sm:self-auto ml-auto lg:ml-0">
+      {viewToggle}
       {actions}
-    </>
-  ) : (
-    actions
-  );
-
-  const finalLeft = left !== undefined ? left : autoLeft;
-  const finalRight = right !== undefined ? right : autoRight;
+    </div>
+  ) : null;
 
   return (
-    <>
-      <div className={`flex flex-wrap items-center justify-between gap-3 py-4 ${className}`}>
-        {finalLeft && <div className="flex flex-wrap items-center gap-2">{finalLeft}</div>}
-        {children}
-        {finalRight && <div className="flex flex-wrap items-center gap-2">{finalRight}</div>}
+    <div data-testid="toolbar" className={`w-full mb-4 ${className}`}>
+      {tabs && (
+        <div className="w-full mb-3 pb-3 border-b border-slate-100">
+          {tabs}
+        </div>
+      )}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 w-full min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
+          {search && (
+            <div className="w-full sm:w-auto sm:flex-1 sm:max-w-xs md:max-w-sm min-w-0 shrink-0 sm:shrink">
+              {search}
+            </div>
+          )}
+          {filters && (
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
+              {filters}
+            </div>
+          )}
+          {clearBtn}
+          {children}
+        </div>
+        {rightActions}
       </div>
       {legend && (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pb-3 text-xs text-slate-600">
+        <div className="mt-2 text-[13px] text-slate-500 font-normal line-clamp-2">
           {legend}
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -472,4 +680,5 @@ export function Pagination({
 
 export { StatusPill, StatusBadge, Avatar, initialsOf } from "./TableKit";
 export { default as StatusTabs } from "./StatusTabs";
+export { default as NoticeBar } from "../shared/NoticeBar";
 export { default as WeekGrid } from "./WeekGrid";
