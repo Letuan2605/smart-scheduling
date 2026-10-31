@@ -1,54 +1,150 @@
-﻿// MOCK-ONLY: xóa khi có backend.
-import {
-  liveEmployeeRoster,
-  pad,
-  toISO,
-  toVN,
-  toMin,
-  fmtMin,
-  SHIFT_DEFS,
-  SHIFT_NAMES,
-  getLiveSettings,
-  WEEKLY_PATTERN,
-  startOfDay,
-  mondayOf,
-  addDays,
-  getCalculatedShifts,
-  getShiftById,
-  getShiftHistory,
-  adjustAttendance,
-  resolvePeriod,
-  buildWorkHoursSummary,
-  buildWorkHoursDetail,
-  listShifts,
-} from "./db.js";
+/**
+ * File: src/mocks/workHoursMock.js
+ * Dữ liệu tổng hợp giờ làm việc mẫu (Static Mock Data)
+ */
 
-// US14 (Tổng hợp giờ làm) / US22 (Đối soát chấm công) / US25 (Dashboard) - Đồng bộ 100% dữ liệu qua db.js (SSOT)
-export const mockEmployees = liveEmployeeRoster;
+import { mockEmployees } from "./employeeMock.js";
+import { pad, toISO, toVN, startOfDay, mondayOf, addDays } from "../lib/dateUtils.js";
+
+export { mockEmployees };
 export const mockRoleTags = ["Shift_Leader", "Barista", "Cashier", "Waiter"];
+
+
+
+export function resolvePeriod({ from = "", to = "" } = {}) {
+  const mon = mondayOf(new Date());
+  return {
+    label: "Tuần này",
+    from: from || toISO(mon),
+    to: to || toISO(addDays(mon, 6)),
+  };
+}
+
+
+
+export const SHIFT_DEFS = {
+  "Sáng": { start: "06:00", end: "12:00", night: false, multiplier: 1.0 },
+  "Chiều": { start: "12:00", end: "17:00", night: false, multiplier: 1.0 },
+  "Tối": { start: "17:00", end: "22:00", night: true, multiplier: 1.2 },
+};
+export const SHIFT_NAMES = Object.keys(SHIFT_DEFS);
+
+export const WEEKLY_PATTERN = {
+  NV001: { 0: "Sáng", 1: "Tối", 3: "Sáng", 5: "Tối", 6: "Sáng" },
+  NV002: { 0: "Chiều", 2: "Tối", 4: "Chiều", 5: "Sáng", 6: "Chiều" },
+  NV003: { 1: "Sáng", 2: "Sáng", 4: "Chiều", 6: "Tối" },
+  NV004: { 0: "Tối", 3: "Tối", 4: "Sáng", 5: "Chiều" },
+  NV005: { 2: "Chiều", 3: "Chiều", 5: "Sáng", 6: "Sáng" },
+  NV007: { 0: "Sáng", 1: "Sáng", 2: "Chiều", 4: "Sáng", 5: "Chiều" },
+  NV008: { 0: "Tối", 1: "Chiều", 2: "Tối", 3: "Tối", 4: "Tối", 6: "Tối" },
+};
+
+export const toMin = (hhmm) => {
+  if (!hhmm || !String(hhmm).includes(":")) return null;
+  const [h, m] = String(hhmm).split(":").map(Number);
+  return h * 60 + m;
+};
+
+export const fmtMin = (min) => {
+  if (min == null) return "—";
+  return `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
+};
+
+export function buildWorkHoursSummary() {
+  const activeEmployees = mockEmployees.filter((e) => e.status !== "Nghỉ việc");
+  const rows = activeEmployees.map((emp) => {
+    return {
+      id: emp.id,
+      name: emp.name,
+      roleTag: emp.roleTag,
+      contract: emp.contract,
+      scheduledHours: 35,
+      actualHours: 34.5,
+      otHours: 2.5,
+      shiftCount: 6,
+      lateMinutes: 15,
+      earlyMinutes: 0,
+      diffHours: -0.5,
+    };
+  });
+
+  return {
+    rows,
+    totals: {
+      scheduledHours: rows.reduce((s, r) => s + r.scheduledHours, 0),
+      actualHours: rows.reduce((s, r) => s + r.actualHours, 0),
+      otHours: rows.reduce((s, r) => s + r.otHours, 0),
+      shiftCount: rows.reduce((s, r) => s + r.shiftCount, 0),
+      diffHours: rows.reduce((s, r) => s + r.diffHours, 0),
+    },
+  };
+}
+
+export function buildWorkHoursDetail(employeeId) {
+  const emp = mockEmployees.find((e) => e.id === employeeId) || mockEmployees[0];
+  return {
+    employee: emp,
+    shifts: [
+      {
+        id: "SH-001",
+        date: "2026-10-26",
+        shiftName: "Ca Sáng",
+        scheduled: "06:00 - 12:00",
+        scheduledHours: 6,
+        actualIn: "06:05",
+        actualOut: "12:00",
+        actualHours: 5.9,
+        lateMinutes: 5,
+        earlyMinutes: 0,
+        otHours: 0,
+        status: "Late",
+      },
+      {
+        id: "SH-002",
+        date: "2026-10-28",
+        shiftName: "Ca Chiều",
+        scheduled: "12:00 - 17:00",
+        scheduledHours: 5,
+        actualIn: "11:58",
+        actualOut: "17:00",
+        actualHours: 5.0,
+        lateMinutes: 0,
+        earlyMinutes: 0,
+        otHours: 0,
+        status: "On-Time",
+      },
+    ],
+    totals: {
+      scheduledHours: 11,
+      actualHours: 10.9,
+      otHours: 0,
+      lateMinutes: 5,
+    },
+  };
+}
+
+export const buildSummary = buildWorkHoursSummary;
+export const buildDetail = buildWorkHoursDetail;
+export const adjustShift = (id, payload) => ({ success: true, id, payload });
+export const listShifts = () => [];
 
 export {
   pad,
   toISO,
   toVN,
-  toMin,
-  fmtMin,
-  SHIFT_DEFS,
-  SHIFT_NAMES,
-  getLiveSettings,
-  WEEKLY_PATTERN,
   startOfDay,
   mondayOf,
   addDays,
-  getCalculatedShifts,
-  getShiftById,
-  getShiftHistory,
-  resolvePeriod,
-  listShifts,
 };
 
-export const GRACE_MIN = 5;
-
-export const adjustShift = (id, payload) => adjustAttendance(id, payload);
-export const buildSummary = (params) => buildWorkHoursSummary(params);
-export const buildDetail = (employeeId, params) => buildWorkHoursDetail(employeeId, params);
+export default {
+  mockRoleTags,
+  SHIFT_DEFS,
+  SHIFT_NAMES,
+  WEEKLY_PATTERN,
+  buildWorkHoursSummary,
+  buildWorkHoursDetail,
+  buildSummary,
+  buildDetail,
+  adjustShift,
+};

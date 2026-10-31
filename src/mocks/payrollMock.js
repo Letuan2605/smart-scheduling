@@ -1,72 +1,9 @@
-﻿// MOCK-ONLY: xóa khi có backend.
-// Dữ liệu cho lương (US27) - dùng chung cho Bảng lương, Báo cáo (US29) và Dashboard (US28)
-// Đọc và tính toán TRỰC TIẾP từ src/mocks/db.js (Single Source of Truth)
-import {
-  getEmployees,
-  updateEmployee,
-  computePayroll as dbComputePayroll,
-  computeTotals as dbComputeTotals,
-  computeEmployeeDetail as dbComputeEmployeeDetail,
-  payrollTotal as dbPayrollTotal,
-} from "./db.js";
+/**
+ * File: src/mocks/payrollMock.js
+ * Dữ liệu tính lương mẫu (Static Mock Data)
+ */
 
-// Proxy đọc mức lương giờ trực tiếp từ danh sách nhân viên trong DB
-export const HOURLY_WAGE = new Proxy({}, {
-  get(target, prop) {
-    if (typeof prop !== "string") return undefined;
-    const emps = getEmployees();
-    const emp = emps.find((e) => e.id === prop);
-    return emp?.hourlyWage ?? 28000;
-  },
-});
-
-// Proxy đọc loại hợp đồng trực tiếp từ danh sách nhân viên trong DB
-export const CONTRACT = new Proxy({}, {
-  get(target, prop) {
-    if (typeof prop !== "string") return undefined;
-    const emps = getEmployees();
-    const emp = emps.find((e) => e.id === prop);
-    return emp?.contract ?? "Part-time";
-  },
-});
-
-export function getSavedWageRates() {
-  const emps = getEmployees();
-  const rates = {};
-  emps.forEach((e) => {
-    rates[e.id] = e.hourlyWage || 28000;
-  });
-  return rates;
-}
-
-export function saveWageRates(rates) {
-  if (!rates || typeof rates !== "object") return;
-  Object.entries(rates).forEach(([id, wage]) => {
-    try {
-      updateEmployee(id, { hourlyWage: Number(wage) });
-    } catch {
-      // Bỏ qua nếu id không tồn tại
-    }
-  });
-}
-
-export function computePayroll(shifts, periodKey, bypassSnapshot) {
-  return dbComputePayroll(shifts, periodKey, bypassSnapshot);
-}
-
-export function computeTotals(rows) {
-  return dbComputeTotals(rows);
-}
-
-export function countMissingCheckout(shifts) {
-  return shifts.filter((s) => s.status === "Missing-Checkout").length;
-}
-
-export function computeEmployeeDetail(shifts, employeeId) {
-  return dbComputeEmployeeDetail(shifts, employeeId);
-}
-
-export const payrollTotal = (shifts) => dbPayrollTotal(shifts);
+import { mockEmployees } from "./employeeMock.js";
 
 export const PAYROLL_COLUMNS = [
   { key: "name", label: "Nhân viên", width: 26 },
@@ -80,3 +17,122 @@ export const PAYROLL_COLUMNS = [
   { key: "openShiftBonus", label: "Thưởng Open Shift", align: "right", format: "money", width: 20 },
   { key: "total", label: "Tổng lương", align: "right", format: "money", width: 18 },
 ];
+
+export function computePayroll() {
+  const activeEmployees = mockEmployees.filter((e) => e.status !== "Nghỉ việc");
+  const rows = activeEmployees.map((e) => {
+    const hours = e.contract === "Toàn thời gian" ? 35 : 20;
+    const base = hours * e.hourlyWage;
+    const night = 4 * (e.hourlyWage * 0.2);
+    const bonus = e.id === "NV001" ? 50000 : 0;
+    const total = base + night + bonus;
+
+    return {
+      id: e.id,
+      employeeId: e.id,
+      name: e.name,
+      contract: e.contract,
+      hourlyWage: e.hourlyWage,
+      actualHours: hours,
+      nightHours: 4,
+      holidayHours: 0,
+      basePay: base,
+      surcharge: night,
+      openShiftBonus: bonus,
+      total,
+      netSalary: total,
+    };
+  });
+
+  return {
+    rows,
+    isLocked: false,
+    totals: computeTotals(rows),
+  };
+}
+
+export function computeTotals(rows = []) {
+  return {
+    actualHours: rows.reduce((s, r) => s + (r.actualHours || 0), 0),
+    nightHours: rows.reduce((s, r) => s + (r.nightHours || 0), 0),
+    holidayHours: rows.reduce((s, r) => s + (r.holidayHours || 0), 0),
+    basePay: rows.reduce((s, r) => s + (r.basePay || 0), 0),
+    surcharge: rows.reduce((s, r) => s + (r.surcharge || 0), 0),
+    openShiftBonus: rows.reduce((s, r) => s + (r.openShiftBonus || 0), 0),
+    total: rows.reduce((s, r) => s + (r.total || 0), 0),
+  };
+}
+
+export function computeEmployeeDetail(shifts, employeeId) {
+  const emp = mockEmployees.find((e) => e.id === employeeId) || mockEmployees[0];
+  return {
+    employee: emp,
+    rows: [],
+    totals: { actualHours: 35, basePay: 1225000, total: 1275000 },
+  };
+}
+
+export function getSavedWageRates() {
+  const rates = {};
+  mockEmployees.forEach((e) => {
+    rates[e.id] = e.hourlyWage || 28000;
+  });
+  return rates;
+}
+
+export function saveWageRates(rates) {
+  // BACKEND: Lưu mức lương giờ nhân viên vào bảng employees
+  return { success: true, rates };
+}
+
+export const mockPayrollRows = computePayroll().rows;
+
+const mockPayrollLocks = ["2026-09"];
+
+export function getPayrollLocks() {
+  return [...mockPayrollLocks];
+}
+
+export function isPeriodLocked(periodKey) {
+  return mockPayrollLocks.includes(periodKey);
+}
+
+export function lockPayrollPeriod(periodKey) {
+  if (periodKey && !mockPayrollLocks.includes(periodKey)) {
+    mockPayrollLocks.push(periodKey);
+  }
+  return { success: true, periodKey, locked: true };
+}
+
+export function unlockPayrollPeriod(periodKey) {
+  const idx = mockPayrollLocks.indexOf(periodKey);
+  if (idx !== -1) {
+    mockPayrollLocks.splice(idx, 1);
+  }
+  return { success: true, periodKey, locked: false };
+}
+
+export const lockPayrollMock = lockPayrollPeriod;
+export const unlockPayrollMock = unlockPayrollPeriod;
+
+export const payrollTotal = () => 7850000;
+export const countMissingCheckout = () => 0;
+
+
+export default {
+  PAYROLL_COLUMNS,
+  computePayroll,
+  computeTotals,
+  computeEmployeeDetail,
+  getSavedWageRates,
+  saveWageRates,
+  lockPayrollMock,
+  unlockPayrollMock,
+  getPayrollLocks,
+  isPeriodLocked,
+  lockPayrollPeriod,
+  unlockPayrollPeriod,
+  mockPayrollRows,
+  payrollTotal,
+  countMissingCheckout,
+};

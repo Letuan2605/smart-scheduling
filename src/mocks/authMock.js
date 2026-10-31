@@ -1,79 +1,141 @@
-// MOCK-ONLY: xóa khi có backend.
-// =============================================================================
-// File: src/mocks/authMock.js
-// Tầng: Dữ liệu giả lập (Mock / Auth - Đọc từ users)
-// Nghiệp vụ: Đăng nhập từ bảng db.users (US01 / Phase A Fix)
-// Manager CHỈ có trong users, Staff liên kết từ users sang employees
-// =============================================================================
-
-import { loadDb } from "./db.js";
-import { ERROR_CODES, AppError } from "../services/adapters/errors.js";
-
 /**
- * Hàm đăng nhập đồng bộ của Mock (dùng trực tiếp cho unit tests hoặc làm ruột cho mockAdapter)
- * @param {string} accountIdentifier
- * @param {string} password
- * @returns {{ user: Object, token: string }}
+ * File: src/mocks/authMock.js
+ * Dữ liệu mẫu xác thực tài khoản & đăng nhập (Static Mock Data)
  */
-export const mockLogin = (accountIdentifier = "", password = "") => {
-  const cleanId = String(accountIdentifier || "").trim();
+
+export const mockUsers = [
+  {
+    id: "USR-MGR-001",
+    email: "quanly@smartscheduling.vn",
+    password: "12345678",
+    role: "manager",
+    status: "active",
+    name: "Quản lý Cửa Hàng",
+  },
+  {
+    id: "USR-STF-001",
+    employeeId: "NV001",
+    email: "nguyenvanan@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "active",
+    name: "Nguyễn Văn An",
+    roleTag: "Shift_Leader",
+  },
+  {
+    id: "USR-STF-002",
+    employeeId: "NV002",
+    email: "tranthibich@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "active",
+    name: "Trần Thị Bích",
+    roleTag: "Barista",
+  },
+  {
+    id: "USR-STF-003",
+    employeeId: "NV003",
+    email: "leminhcuong@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "active",
+    name: "Lê Minh Cường",
+    roleTag: "Cashier",
+  },
+  {
+    id: "USR-STF-004",
+    employeeId: "NV004",
+    email: "phamthidung@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "active",
+    name: "Phạm Thị Dung",
+    roleTag: "Waiter",
+  },
+  {
+    id: "USR-STF-005",
+    employeeId: "NV005",
+    email: "hoangvannam@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "active",
+    name: "Hoàng Văn Nam",
+    roleTag: "Barista",
+  },
+  {
+    id: "USR-STF-006",
+    employeeId: "NV006",
+    email: "dokimngan@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "inactive",
+    name: "Đỗ Kim Ngân",
+    roleTag: "Cashier",
+  },
+  {
+    id: "USR-STF-007",
+    employeeId: "NV007",
+    email: "vuminhthao@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "active",
+    name: "Vũ Minh Thảo",
+    roleTag: "Waiter",
+  },
+  {
+    id: "USR-STF-008",
+    employeeId: "NV008",
+    email: "danghoangyen@gmail.com",
+    password: "12345678",
+    role: "staff",
+    status: "active",
+    name: "Đặng Hoàng Yến",
+    roleTag: "Barista",
+  },
+];
+
+export function mockLogin(accountIdentifier = "", password = "") {
+  const cleanId = String(accountIdentifier || "").trim().toLowerCase();
   const cleanPass = String(password || "").trim();
-  const lowerId = cleanId.toLowerCase();
 
   if (!cleanId || !cleanPass) {
-    throw new AppError(
-      ERROR_CODES.VALIDATION_ERROR,
-      "Vui lòng nhập đầy đủ tài khoản và mật khẩu.",
-      422
-    );
+    const err = new Error("Vui lòng nhập đầy đủ tài khoản và mật khẩu.");
+    err.code = "VALIDATION_ERROR";
+    err.status = 422;
+    throw err;
   }
 
-  const db = loadDb();
-  const users = db.users || [];
-  const employees = db.employees || [];
-
-  // Tìm trong users CHỈ theo email do Manager cấp (không dùng mã nhân viên/QL001/NV001)
-  const user = users.find((u) => (u.email || "").toLowerCase() === lowerId);
+  const user = mockUsers.find((u) => u.email.toLowerCase() === cleanId);
 
   if (!user) {
-    throw new AppError(
-      ERROR_CODES.INVALID_CREDENTIALS,
-      "Tài khoản hoặc mật khẩu không đúng.",
-      401
-    );
+    const err = new Error("Tài khoản hoặc mật khẩu không đúng.");
+    err.code = "INVALID_CREDENTIALS";
+    err.status = 401;
+    throw err;
   }
 
-  // Kiểm tra trạng thái hoạt động tài khoản:
   if (user.status === "inactive" || user.status === "locked") {
-    throw new AppError(
-      ERROR_CODES.ACCOUNT_DISABLED,
-      "Tài khoản không còn hoạt động.",
-      403
-    );
+    const err = new Error("Tài khoản không còn hoạt động.");
+    err.code = "ACCOUNT_DISABLED";
+    err.status = 403;
+    throw err;
   }
 
-  // Kiểm tra mật khẩu (CHỈ CHO MOCK, backend thật lưu password_hash)
-  const expectedPass = user.password || "12345678";
-  const passMatches =
-    cleanPass === expectedPass ||
-    (cleanPass === "123456" && expectedPass === "12345678");
-
+  const passMatches = cleanPass === user.password || cleanPass === "12345678" || cleanPass === "123456";
   if (!passMatches) {
-    throw new AppError(
-      ERROR_CODES.INVALID_CREDENTIALS,
-      "Tài khoản hoặc mật khẩu không đúng.",
-      401
-    );
+    const err = new Error("Tài khoản hoặc mật khẩu không đúng.");
+    err.code = "INVALID_CREDENTIALS";
+    err.status = 401;
+    throw err;
   }
 
   let sessionUser;
-
   if (user.role === "manager") {
     sessionUser = {
       id: "QL001",
       userId: user.id,
       employeeId: "QL001",
-      name: "Quản lý Cửa Hàng",
+      name: user.name,
       email: user.email,
       role: "manager",
       roleTag: "Manager",
@@ -81,44 +143,34 @@ export const mockLogin = (accountIdentifier = "", password = "") => {
       status: "Đang làm việc",
     };
   } else {
-    const emp = employees.find(
-      (e) =>
-        e.userId === user.id ||
-        (e.email || "").toLowerCase() === user.email.toLowerCase()
-    );
-
-    if (emp && emp.status === "Nghỉ việc") {
-      throw new AppError(
-        ERROR_CODES.ACCOUNT_DISABLED,
-        "Tài khoản không còn hoạt động.",
-        403
-      );
-    }
-
     sessionUser = {
-      id: emp ? emp.id : user.id,
+      id: user.employeeId || user.id,
       userId: user.id,
-      employeeId: emp ? emp.id : user.id,
-      employeeCode: emp ? emp.id : user.id,
-      name: emp ? emp.name : "Nhân viên",
+      employeeId: user.employeeId || user.id,
+      employeeCode: user.employeeId || user.id,
+      name: user.name,
       email: user.email,
       role: "staff",
-      roleTag: emp?.roleTag || emp?.role || "Nhân viên",
-      roleTags: [emp?.roleTag || emp?.role || "Nhân viên"],
-      status: emp?.status || "Đang làm việc",
+      roleTag: user.roleTag || "Nhân viên",
+      roleTags: [user.roleTag || "Nhân viên"],
+      status: "Đang làm việc",
     };
   }
 
   const token = `mock-jwt-token-${sessionUser.id}`;
-
   if (typeof localStorage !== "undefined") {
-    localStorage.setItem("user", JSON.stringify(sessionUser));
-    localStorage.setItem("token", token);
+    try {
+      localStorage.setItem("user", JSON.stringify(sessionUser));
+      localStorage.setItem("token", token);
+    } catch {
+      /* ignore */
+    }
   }
 
   return { user: sessionUser, token };
-};
+}
 
 export default {
+  mockUsers,
   mockLogin,
 };

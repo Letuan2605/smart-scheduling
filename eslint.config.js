@@ -27,10 +27,10 @@ export default defineConfig([
       'react-hooks/purity': 'off',
     },
   },
-  // Cô lập tầng Mock: Chặn mọi file ngoài src/mocks/ và src/services/adapters/index.js import từ src/mocks/
+  // Cô lập tầng Mock: Chỉ src/services/ và nội bộ src/mocks/ được phép import từ src/mocks/
   {
     files: ['src/**/*.{js,jsx}'],
-    ignores: ['src/mocks/**', 'src/services/adapters/index.js'],
+    ignores: ['src/mocks/**', 'src/services/**'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -39,11 +39,12 @@ export default defineConfig([
             {
               group: ['**/mocks/**', '**/mocks', '../*mocks*'],
               message:
-                'Không được import trực tiếp từ src/mocks/. Chỉ src/services/adapters/index.js được import mockAdapter.',
+                'Không được import trực tiếp từ src/mocks/. Chỉ src/services/ được import mocks/.',
             },
           ],
         },
       ],
     },
   },
+
 ])

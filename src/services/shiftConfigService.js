@@ -1,18 +1,25 @@
-import httpClient from "./httpClient";
-import { shiftConfigMock } from "./adapters/index.js";
+// =============================================================================
+// File: src/services/shiftConfigService.js
+// Tầng: Dịch Vụ Cấu Hình Ca (Shift Config Service)
+// =============================================================================
 
-const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
+import {
+  getSavedShiftConfig as mockGetSavedShiftConfig,
+  saveShiftConfigData as mockSaveShiftConfigData,
+} from "../mocks/shiftConfigMock.js";
 
 // Ca mẫu + ràng buộc lập lịch
-export const getShiftConfig = (params) =>
-  USE_MOCK
-    ? Promise.resolve(shiftConfigMock?.getSavedShiftConfig ? shiftConfigMock.getSavedShiftConfig() : null)
-    : httpClient.get("/shift-config", { params }).then((r) => r.data);
+export const getShiftConfig = async () => {
+  return mockGetSavedShiftConfig();
+};
 
-export const saveShiftConfig = (data) => {
-  if (!USE_MOCK) return httpClient.put("/shift-config", data).then((r) => r.data);
-  if (shiftConfigMock?.saveShiftConfigData) {
-    shiftConfigMock.saveShiftConfigData(data);
-  }
-  return Promise.resolve(data);
+export const saveShiftConfig = async (data) => {
+  // BACKEND: Lưu cấu hình ca làm việc mẫu và các ràng buộc xếp lịch vào bảng shift_configs
+  mockSaveShiftConfigData(data);
+  return data;
+};
+
+export default {
+  getShiftConfig,
+  saveShiftConfig,
 };

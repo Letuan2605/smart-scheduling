@@ -1,38 +1,34 @@
 // =============================================================================
 // File: src/services/scheduleService.js
 // Tầng: Dịch vụ dữ liệu (Service / Schedule)
-// Nghiệp vụ: Tạo lịch tự động, công bố lịch (Manager - US11, US12) & Xem lịch cá nhân (Staff - US13)
+// Nghiệp vụ: Lịch làm việc tuần (Manager - US11, US12) & Xem lịch cá nhân (Staff - US13)
 // =============================================================================
 
-import httpClient from "./httpClient.js";
-import { scheduleMock, workHoursMock, db } from "./adapters/index.js";
-import { mondayOf, addDays, toISO, toVN, startOfDay, getNow } from "../utils/dateUtils.js";
-import { calculateScheduleStats } from "../shared/shiftColors.js";
+import {
+  employeeRoster,
+  getEmployeeById,
+  getWeekDays,
+  getCurrentWeekLabel,
+  initialDays,
+  initialShiftDemands,
+  initialConstraints,
+  DAILY_SHIFT_REQUIREMENTS,
+  generateInitialSchedules,
+  getSavedSchedules,
+  saveSchedules,
+  confirmSchedule,
+  isScheduleConfirmed,
+  getShiftInfo,
+  roleBadgeClass,
+  mergeConfigConstraints,
+  mergeConfigShifts,
+  WEEK_LABEL,
+  mockMySchedule,
+} from "../mocks/scheduleMock.js";
+import { WEEKLY_PATTERN } from "../mocks/workHoursMock.js";
+import { mondayOf, addDays, toISO, toVN, startOfDay, getNow } from "../lib/dateUtils.js";
+import { calculateScheduleStats } from "../lib/shiftColors.js";
 import { getCurrentUser } from "./authService.js";
-
-const employeeRoster = scheduleMock?.employeeRoster || [];
-const getEmployeeById = (...args) => (scheduleMock?.getEmployeeById ? scheduleMock.getEmployeeById(...args) : null);
-const getWeekDays = (...args) => (scheduleMock?.getWeekDays ? scheduleMock.getWeekDays(...args) : []);
-const getCurrentWeekLabel = (...args) => (scheduleMock?.getCurrentWeekLabel ? scheduleMock.getCurrentWeekLabel(...args) : "");
-const initialDays = scheduleMock?.initialDays || [];
-const initialShiftDemands = scheduleMock?.initialShiftDemands || [];
-const initialConstraints = scheduleMock?.initialConstraints || [];
-const DAILY_SHIFT_REQUIREMENTS = scheduleMock?.DAILY_SHIFT_REQUIREMENTS || {};
-const generateInitialSchedules = (...args) => (scheduleMock?.generateInitialSchedules ? scheduleMock.generateInitialSchedules(...args) : {});
-const getSavedSchedules = (...args) => (scheduleMock?.getSavedSchedules ? scheduleMock.getSavedSchedules(...args) : {});
-const saveSchedules = (...args) => (scheduleMock?.saveSchedules ? scheduleMock.saveSchedules(...args) : undefined);
-const confirmSchedule = (...args) => (scheduleMock?.confirmSchedule ? scheduleMock.confirmSchedule(...args) : undefined);
-const isScheduleConfirmed = (...args) => (scheduleMock?.isScheduleConfirmed ? scheduleMock.isScheduleConfirmed(...args) : false);
-const getShiftInfo = (...args) => (scheduleMock?.getShiftInfo ? scheduleMock.getShiftInfo(...args) : {});
-const roleBadgeClass = (...args) => (scheduleMock?.roleBadgeClass ? scheduleMock.roleBadgeClass(...args) : "");
-const mergeConfigConstraints = (...args) => (scheduleMock?.mergeConfigConstraints ? scheduleMock.mergeConfigConstraints(...args) : []);
-const mergeConfigShifts = (...args) => (scheduleMock?.mergeConfigShifts ? scheduleMock.mergeConfigShifts(...args) : []);
-const WEEK_LABEL = scheduleMock?.WEEK_LABEL || "";
-
-const WEEKLY_PATTERN = workHoursMock?.WEEKLY_PATTERN || {};
-const getShiftConfig = (...args) => (db?.getShiftConfig ? db.getShiftConfig(...args) : {});
-const loadDb = (...args) => (db?.loadDb ? db.loadDb(...args) : {});
-const dbSubscribe = (listener) => (db?.subscribe ? db.subscribe(listener) : () => {});
 
 export {
   calculateScheduleStats,
@@ -62,12 +58,11 @@ export {
   getNow,
 };
 
-const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
-const delay = (ms = 150) => new Promise((resolve) => setTimeout(resolve, ms));
+const delay = (ms = 100) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Lấy toàn bộ dữ liệu bảng lịch làm việc tuần (Manager) */
 export async function getScheduleBoard(weekKey) {
-  await delay(150);
+  await delay(100);
   const schedules = getSavedSchedules();
   return {
     weekKey: weekKey || WEEK_LABEL,
@@ -81,55 +76,53 @@ export async function getScheduleBoard(weekKey) {
 
 /** Lưu bản nháp lịch làm việc tuần */
 export async function saveScheduleDraft(schedules, weekMonday = null) {
+  // BACKEND: Lưu bản nháp lịch phân ca tuần vào bảng schedules với status = DRAFT
   const u = getCurrentUser();
   if (u && u.role !== "manager") {
     throw new Error("Chỉ Quản lý mới có quyền lưu bản nháp lịch làm việc.");
   }
-  await delay(150);
+  await delay(100);
   saveSchedules(schedules, weekMonday);
   return { ok: true, schedules };
 }
 
 /** Công bố lịch làm việc chính thức (Official) */
 export async function publishSchedule(schedules, weekMonday = null) {
+  // BACKEND: Chuyển trạng thái lịch tuần thành OFFICIAL/PUBLISHED, gửi thông báo push/email tới toàn bộ nhân viên có ca làm
   const u = getCurrentUser();
   if (u && u.role !== "manager") {
     throw new Error("Chỉ Quản lý mới có quyền công bố lịch làm việc.");
   }
-  await delay(200);
+  await delay(100);
   confirmSchedule(schedules, weekMonday);
   return { ok: true, status: "OFFICIAL", schedules };
 }
 
-/** Lắng nghe thay đổi dữ liệu lịch làm việc để tự động cập nhật UI */
-export const subscribeSchedule = (listener) => dbSubscribe(listener);
+/** Lắng nghe thay đổi dữ liệu lịch làm việc (No-op sau khi gỡ db.js) */
+export const subscribeSchedule = () => () => {};
 
-// ---------- API cho nhân viên / hệ thống chung ----------
-export const generateSchedule = (data) =>
-  httpClient.post("/schedule/generate", data).then((r) => r.data);
-export const getSchedule = (params) =>
-  httpClient.get("/schedule", { params }).then((r) => r.data);
-export const updateShift = (id, data) =>
-  httpClient.put(`/schedule/shifts/${id}`, data).then((r) => r.data);
-export const applySchedule = (data) =>
-  httpClient.post("/schedule/apply", data).then((r) => r.data);
+// ---------- API giả lập tương thích ----------
+export const generateSchedule = async () => {
+  // BACKEND: Chạy thuật toán lập lịch tối ưu (Constraint Programming / OR-Tools) trên máy chủ
+  await delay(200);
+  return { ok: true, schedules: getSavedSchedules() };
+};
 
-function calcHours(start, end) {
-  const [sh, sm] = (start || "00:00").split(":").map(Number);
-  const [eh, em] = (end || "00:00").split(":").map(Number);
-  return Math.round((((eh * 60 + em) - (sh * 60 + sm)) / 60) * 10) / 10;
-}
 
-function getShiftTimingStatus(shiftDateIso, start, end, now) {
-  const [y, m, d] = shiftDateIso.split("-").map(Number);
-  const [sh, sm] = (start || "00:00").split(":").map(Number);
-  const [eh, em] = (end || "00:00").split(":").map(Number);
-  const startDt = new Date(y, m - 1, d, sh, sm);
-  const endDt = new Date(y, m - 1, d, eh, em);
-  if (now > endDt) return "completed";
-  if (now >= startDt && now <= endDt) return "ongoing";
-  return "upcoming";
-}
+
+export const getSchedule = async (params) => {
+  return getScheduleBoard(params?.weekMonday);
+};
+
+export const updateShift = async (id, data) => {
+  // BACKEND: Cập nhật phân công ca trong bảng schedules
+  return { id, ...data };
+};
+
+export const applySchedule = async (data) => {
+  // BACKEND: Áp dụng lịch tự động vào lịch tuần
+  return { ok: true, ...data };
+};
 
 /**
  * Chuyển đổi một ca làm việc thành định dạng Event chuẩn của FullCalendar
@@ -155,9 +148,7 @@ export function shiftToCalendarEvent(shift) {
 }
 
 /**
- * Chuyển đổi một đơn nghỉ phép đã duyệt thành Event của FullCalendar:
- * 1) Background event tô nhạt cả cột ngày (màu tím nhạt #F5F3FF giống nhãn Nghỉ phép của Chấm công)
- * 2) Event dòng để hiển thị trong chế độ Tháng và chế độ Danh sách trên điện thoại
+ * Chuyển đổi một đơn nghỉ phép đã duyệt thành Event của FullCalendar
  */
 export function leaveToCalendarEvent(leave) {
   return [
@@ -192,11 +183,8 @@ export function leaveToCalendarEvent(leave) {
 
 /**
  * Lấy lịch làm việc của nhân viên đăng nhập (US13 - Staff)
- * Quy tắc US13 & US03: Staff CHỈ xem ca của chính mình, chỉ lịch Official.
- * Không trả cả quán rồi lọc ở giao diện. Gọi dữ liệu nhân viên khác thì bị từ chối ("Không đủ quyền").
  */
 export async function getMySchedule({ week_start, employeeId, currentUserId } = {}) {
-  // Kiểm tra quyền truy cập bảo mật
   if (
     currentUserId &&
     currentUserId !== employeeId &&
@@ -206,247 +194,56 @@ export async function getMySchedule({ week_start, employeeId, currentUserId } = 
     throw new Error("Không đủ quyền truy cập lịch của nhân viên khác.");
   }
 
-  if (!USE_MOCK) {
-    return httpClient
-      .get("/me/schedule", { params: { week_start, employeeId } })
-      .then((r) => r.data);
-  }
-
-  const db = loadDb();
+  await delay(100);
   const now = getNow();
-  const todayIso = toISO(startOfDay(now));
   const currentMonday = mondayOf(startOfDay(now));
   const currentMondayIso = toISO(currentMonday);
+  const targetMondayIso = week_start || currentMondayIso;
 
-  let targetMondayIso = week_start;
-  if (!targetMondayIso) {
-    targetMondayIso = currentMondayIso;
-  }
-
-  const [y, m, d] = targetMondayIso.split("-").map(Number);
-  const targetMonday = new Date(y, m - 1, d);
-
-  // Quy tắc công bố theo docs/BUSINESS_RULES.md & US12/US13:
-  // Staff chỉ xem ca của mình khi lịch tuần đó ĐÃ CÔNG BỐ (published).
-  // Lịch nháp (draft) service tự lọc và ẩn khỏi Staff (Manager vẫn xem được bình thường).
-  const sessionUser = getCurrentUser();
-  const isManager = sessionUser?.role === "manager";
   const published = isScheduleConfirmed(targetMondayIso);
 
-  const schedules = getSavedSchedules();
-  const shiftConfig = getShiftConfig();
-  const configShifts = shiftConfig?.shifts || [
-    { id: "shift_1", name: "Sáng", start: "06:00", end: "12:00" },
-    { id: "shift_2", name: "Chiều", start: "12:00", end: "17:00" },
-    { id: "shift_3", name: "Tối", start: "17:00", end: "22:00" },
-  ];
-
-  const DAY_IDS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-  const DAY_NAMES = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
-
-  const days = DAY_IDS.map((id, index) => {
-    const curDate = addDays(targetMonday, index);
-    const dateIso = toISO(curDate);
-    return {
-      id,
-      dayIndex: index,
-      dayName: DAY_NAMES[index],
-      iso: dateIso,
-      dateIso,
-      dateVn: toVN(dateIso).slice(0, 5), // DD/MM
-      label: id,
-    };
-  });
-
-  const sunday = addDays(targetMonday, 6);
-  const weekLabel = `Tuần ${toVN(targetMondayIso)} – ${toVN(toISO(sunday))}`;
-  const weekStartIso = days[0].dateIso;
-  const weekEndIso = days[6].dateIso;
-
-  const empMap = new Map((db.employees || []).map((e) => [e.id, e]));
-
-  // Đơn nghỉ phép đã duyệt của chính nhân viên trong tuần
-  const approvedLeaves = (db.leaveRequests || []).filter(
-    (lr) =>
-      lr.status === "approved" &&
-      lr.employeeId === employeeId &&
-      lr.isoDate >= weekStartIso &&
-      lr.isoDate <= weekEndIso
-  );
-
-  if (!isManager && !published) {
-    return {
-      weekStart: targetMondayIso,
-      weekLabel,
-      published: false,
-      days: days.map((d) => ({ ...d, isToday: d.dateIso === todayIso })),
-      shifts: [],
-      myShifts: [],
-      allCoworkerShifts: [],
-      openShifts: [],
-      approvedLeaves,
-      approvedLeaveDates: approvedLeaves.map((l) => l.isoDate),
-      calendarEvents: approvedLeaves.flatMap((l) => leaveToCalendarEvent(l)),
-      stats: {
-        totalHours: 0,
-        contractHours: 40,
-        shiftCount: 0,
-        openShiftCount: 0,
-        nextShift: null,
-        published: false,
-      },
-      todayShift: null,
-      todaySummary: {
-        todayDateIso: todayIso,
-        todayShift: null,
-        todayCoworkers: [],
-        onDutyCount: 0,
-        totalTodayCount: 0,
-      },
-    };
-  }
-
-  const myShifts = [];
-
-  // Chỉ lấy ca của chính nhân viên đăng nhập
-  days.forEach((day) => {
-    configShifts.forEach((sDef) => {
-      const shiftCode =
-        sDef.id === "shift_1" || sDef.name === "Sáng"
-          ? "morning"
-          : sDef.id === "shift_2" || sDef.name === "Chiều"
-            ? "afternoon"
-            : "evening";
-      const key = `${shiftCode}_${day.id}`;
-      const slot = schedules[key];
-
-      if (slot && Array.isArray(slot.assigned)) {
-        const found = slot.assigned.find((emp) => {
-          const empId = typeof emp === "string" ? emp : emp.id;
-          return empId === employeeId;
-        });
-
-        if (found) {
-          const myEmpRecord = empMap.get(employeeId) || (typeof found === "object" ? found : {});
-          const myTimingStatus = getShiftTimingStatus(
-            day.dateIso,
-            sDef.start || "06:00",
-            sDef.end || "12:00",
-            now
-          );
-
-          myShifts.push({
-            id: key,
-            key,
-            shiftCode,
-            shiftName: sDef.name,
-            startTime: sDef.start || sDef.startTime || "06:00",
-            endTime: sDef.end || sDef.endTime || "12:00",
-            duration: calcHours(sDef.start || "06:00", sDef.end || "12:00"),
-            dayId: day.id,
-            dayName: day.dayName,
-            date: day.dateIso,
-            dateVn: day.dateVn,
-            role: myEmpRecord.role || "Nhân viên",
-            roleTag:
-              typeof found === "object"
-                ? found.roleTag || found.role
-                : myEmpRecord.roleTag || "Nhân viên",
-            status: myTimingStatus,
-            coworkers: [],
-            published: true,
-          });
-        }
-      }
-    });
-  });
-
-  const enrichedDays = days.map((day) => {
-    const dayMyShifts = myShifts.filter((s) => s.date === day.dateIso);
-    const dayLeaves = approvedLeaves.filter((l) => l.isoDate === day.dateIso);
-    return {
-      ...day,
-      isToday: day.dateIso === todayIso,
-      shiftCount: dayMyShifts.length,
-      hasMyShift: dayMyShifts.length > 0,
-      hasLeave: dayLeaves.length > 0,
-    };
-  });
-
-  // Số liệu tổng quan (Stats) tính bằng hàm dùng chung calculateScheduleStats
-  const computedStats = calculateScheduleStats(myShifts);
-  const myEmp = empMap.get(employeeId);
-  const contractHours = myEmp?.contract === "Part-time" ? 24 : 40;
-
-  const remainingShifts = myShifts
-    .filter((s) => s.status !== "completed")
-    .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
-
-  let nextShift = null;
-  if (remainingShifts.length > 0) {
-    const next = remainingShifts[0];
-    const isTodayShift = next.date === todayIso;
-    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    const tomorrowIso = toISO(tomorrow);
-    const isTomorrowShift = next.date === tomorrowIso;
-
-    const timeLabel = isTodayShift
-      ? `Hôm nay ${next.startTime}`
-      : isTomorrowShift
-        ? `Ngày mai ${next.startTime}`
-        : `${next.dayName} ${next.startTime}`;
-
-    nextShift = {
-      label: timeLabel,
-      shiftName: `Ca ${next.shiftName}`,
-      timeRange: `${next.startTime} - ${next.endTime}`,
-      sub: `Ca ${next.shiftName} • ${next.startTime} - ${next.endTime}`,
-      dateVn: next.dateVn,
-    };
-  }
-
-  const stats = {
-    totalHours: computedStats.totalHours,
-    contractHours,
-    shiftCount: computedStats.shiftCount,
-    totalShifts: computedStats.totalShifts,
-    openShiftCount: 0,
-    nextShift,
-    published,
-  };
-
-  const todayShift = myShifts.find((s) => s.date === todayIso) || null;
-
-  // Chuyển toàn bộ ca và đơn nghỉ sang Event FullCalendar
-  const leaveEvents = approvedLeaves.flatMap((l) => {
-    const ev = leaveToCalendarEvent(l);
-    return Array.isArray(ev) ? ev : [ev];
-  });
-
-  const calendarEvents = [
-    ...myShifts.map(shiftToCalendarEvent),
-    ...leaveEvents,
-  ];
-
   return {
+    ...mockMySchedule,
     weekStart: targetMondayIso,
-    weekLabel,
     published,
-    days: enrichedDays,
-    shifts: myShifts,
-    myShifts,
-    shiftsConfig: configShifts,
-    calendarEvents,
-    approvedLeaves,
-    approvedLeaveDates: approvedLeaves.map((l) => l.isoDate),
-    stats,
-    todayShift,
-    todaySummary: {
-      todayDateIso: todayIso,
-      todayShift,
-      todayCoworkers: [],
-      onDutyCount: 0,
-      totalTodayCount: 0,
-    },
   };
 }
+
+export default {
+  getScheduleBoard,
+  saveScheduleDraft,
+  publishSchedule,
+  subscribeSchedule,
+  generateSchedule,
+  getSchedule,
+  updateShift,
+  applySchedule,
+  shiftToCalendarEvent,
+  leaveToCalendarEvent,
+  getMySchedule,
+  calculateScheduleStats,
+  employeeRoster,
+  getEmployeeById,
+  getWeekDays,
+  getCurrentWeekLabel,
+  initialDays,
+  initialShiftDemands,
+  initialConstraints,
+  DAILY_SHIFT_REQUIREMENTS,
+  generateInitialSchedules,
+  getSavedSchedules,
+  saveSchedules,
+  confirmSchedule,
+  isScheduleConfirmed,
+  getShiftInfo,
+  roleBadgeClass,
+  mergeConfigConstraints,
+  mergeConfigShifts,
+  WEEK_LABEL,
+  WEEKLY_PATTERN,
+  mondayOf,
+  addDays,
+  toISO,
+  toVN,
+  getNow,
+};

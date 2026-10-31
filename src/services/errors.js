@@ -1,7 +1,6 @@
 // =============================================================================
-// File: src/services/adapters/errors.js
-// Tầng: Bộ Điều Hợp Dữ Liệu (Adapters - Error Definitions)
-// Nhiệm vụ: Định nghĩa các mã lỗi chuẩn và lớp AppError dùng chung giữa các adapter
+// File: src/services/errors.js
+// Định nghĩa các mã lỗi chuẩn và lớp AppError dùng chung
 // =============================================================================
 
 export const ERROR_CODES = {
@@ -27,3 +26,8 @@ export class AppError extends Error {
     this.details = details;
   }
 }
+
+export default {
+  ERROR_CODES,
+  AppError,
+};

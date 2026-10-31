@@ -1,43 +1,35 @@
 // =============================================================================
 // File: src/services/notificationService.js
-// Tầng: Dịch Vụ Thông Báo (Notifications Service - 3-Tier Architecture)
-// Nghiệp vụ: Đọc thông báo cá nhân, đánh dấu đã đọc (US / In-app notifications)
-// Kiến trúc: Đi qua activeAdapter, hoàn toàn không phụ thuộc trực tiếp vào src/mocks/
+// Tầng: Dịch Vụ Thông Báo (Notifications Service)
 // =============================================================================
 
-import activeAdapter from "./adapters/index.js";
+import {
+  getMockNotifications,
+  markMockNotificationAsRead,
+  markAllMockNotificationsAsRead,
+} from "../mocks/notificationMock.js";
 
 /**
- * Lấy danh sách thông báo của người dùng hiện tại (Staff hoặc Manager)
- * @param {Object} params - { limit, unreadOnly }
- * @returns {Promise<Array>}
+ * Lấy danh sách thông báo của người dùng hiện tại
  */
 export async function getNotifications(params = {}) {
-  if (activeAdapter.notificationsList) {
-    return activeAdapter.notificationsList(params);
-  }
-  return [];
+  return getMockNotifications(params);
 }
 
 /**
- * Đánh dấu thông báo là đã đọc: PATCH /api/notifications/:id/read
- * @param {string} id
+ * Đánh dấu thông báo là đã đọc
  */
 export async function markAsRead(id) {
-  if (activeAdapter.notificationMarkRead) {
-    return activeAdapter.notificationMarkRead(id);
-  }
-  return null;
+  // BACKEND: Đánh dấu thông báo đã đọc trong bảng notifications
+  return markMockNotificationAsRead(id);
 }
 
 /**
- * Đánh dấu toàn bộ thông báo là đã đọc: POST /api/notifications/read-all
+ * Đánh dấu toàn bộ thông báo là đã đọc
  */
 export async function markAllAsRead() {
-  if (activeAdapter.notificationMarkAllRead) {
-    return activeAdapter.notificationMarkAllRead();
-  }
-  return [];
+  // BACKEND: Đánh dấu toàn bộ thông báo đã đọc của user trong bảng notifications
+  return markAllMockNotificationsAsRead();
 }
 
 export default {

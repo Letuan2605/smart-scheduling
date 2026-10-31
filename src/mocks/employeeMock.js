@@ -1,0 +1,152 @@
+/**
+ * File: src/mocks/employeeMock.js
+ * Dữ liệu nhân viên mẫu (Static Mock Data)
+ */
+
+export const mockEmployees = [
+  {
+    id: "NV001",
+    userId: "USR-STF-001",
+    name: "Nguyễn Văn An",
+    phone: "0905123456",
+    birthDate: "2002-05-12",
+    role: "Phục vụ",
+    roleTag: "Shift_Leader",
+    contract: "Toàn thời gian",
+    hourlyWage: 35000,
+    status: "Đang làm việc",
+    email: "nguyenvanan@gmail.com",
+    avatar: "",
+  },
+  {
+    id: "NV002",
+    userId: "USR-STF-002",
+    name: "Trần Thị Bích",
+    phone: "0912345678",
+    birthDate: "2003-08-20",
+    role: "Pha chế",
+    roleTag: "Barista",
+    contract: "Toàn thời gian",
+    hourlyWage: 30000,
+    status: "Đang làm việc",
+    email: "tranthibich@gmail.com",
+    avatar: "",
+  },
+  {
+    id: "NV003",
+    userId: "USR-STF-003",
+    name: "Lê Minh Cường",
+    phone: "0987654321",
+    birthDate: "2001-11-03",
+    role: "Thu ngân",
+    roleTag: "Cashier",
+    contract: "Bán thời gian",
+    hourlyWage: 28000,
+    status: "Đang làm việc",
+    email: "leminhcuong@gmail.com",
+    avatar: "",
+  },
+  {
+    id: "NV004",
+    userId: "USR-STF-004",
+    name: "Phạm Thị Dung",
+    phone: "0934567890",
+    birthDate: "2004-02-14",
+    role: "Phục vụ",
+    roleTag: "Waiter",
+    contract: "Bán thời gian",
+    hourlyWage: 25000,
+    status: "Nghỉ phép",
+    email: "phamthidung@gmail.com",
+    avatar: "",
+  },
+  {
+    id: "NV005",
+    userId: "USR-STF-005",
+    name: "Hoàng Văn Nam",
+    phone: "0978901234",
+    birthDate: "2000-09-30",
+    role: "Pha chế",
+    roleTag: "Barista",
+    contract: "Toàn thời gian",
+    hourlyWage: 32000,
+    status: "Đang làm việc",
+    email: "hoangvannam@gmail.com",
+    avatar: "",
+  },
+  {
+    id: "NV006",
+    userId: "USR-STF-006",
+    name: "Đỗ Kim Ngân",
+    phone: "0965432109",
+    birthDate: "2002-12-25",
+    role: "Thu ngân",
+    roleTag: "Cashier",
+    contract: "Bán thời gian",
+    hourlyWage: 28000,
+    status: "Nghỉ việc",
+    email: "dokimngan@gmail.com",
+    avatar: "",
+  },
+  {
+    id: "NV007",
+    userId: "USR-STF-007",
+    name: "Vũ Minh Thảo",
+    phone: "0943210987",
+    birthDate: "2003-04-18",
+    role: "Phục vụ",
+    roleTag: "Waiter",
+    contract: "Toàn thời gian",
+    hourlyWage: 26000,
+    status: "Đang làm việc",
+    email: "vuminhthao@gmail.com",
+    avatar: "",
+  },
+  {
+    id: "NV008",
+    userId: "USR-STF-008",
+    name: "Đặng Hoàng Yến",
+    phone: "0921098765",
+    birthDate: "2001-07-09",
+    role: "Pha chế",
+    roleTag: "Barista",
+    contract: "Bán thời gian",
+    hourlyWage: 29000,
+    status: "Đang làm việc",
+    email: "danghoangyen@gmail.com",
+    avatar: "",
+  },
+];
+
+export function getMockEmployees() {
+  return JSON.parse(JSON.stringify(mockEmployees));
+}
+
+export function getMockEmployeeById(id) {
+  return mockEmployees.find((e) => e.id === id) || null;
+}
+
+export const getEmployeeById = getMockEmployeeById;
+
+export function getEmployeeCounts() {
+  const total = mockEmployees.length;
+  const active = mockEmployees.filter((e) => e.status === "Đang làm việc").length;
+  const onLeave = mockEmployees.filter((e) => e.status === "Nghỉ phép").length;
+  const resigned = mockEmployees.filter((e) => e.status === "Nghỉ việc").length;
+  return { total, active, onLeave, resigned };
+}
+
+export function getMockMyProfile(userOrParams) {
+  const id = userOrParams?.employeeId || userOrParams?.id || "NV001";
+  return getMockEmployeeById(id) || mockEmployees[0];
+}
+
+export default {
+  mockEmployees,
+  getMockEmployees,
+  getMockEmployeeById,
+  getEmployeeById,
+  getEmployeeCounts,
+  getMockMyProfile,
+};
+

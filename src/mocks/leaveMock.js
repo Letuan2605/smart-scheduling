@@ -1,69 +1,145 @@
-﻿// MOCK-ONLY: xóa khi có backend.
-// =============================================================================
-// QUẢN LÝ DỮ LIỆU ĐƠN XIN NGHỈ (LEAVE & TIME-OFF MOCK STORE - US 2.16 - US 2.19)
-// Đã chuyển sang lưu trữ tập trung qua db.js (SMART_SCHEDULING_DB_V1)
-// =============================================================================
+/**
+ * File: src/mocks/leaveMock.js
+ * Dữ liệu đơn xin nghỉ phép mẫu (Static Mock Data)
+ */
 
-import { employeeRoster } from "./scheduleMock.js";
-import { getLeaveRequests, saveLeaveRequests as dbSaveLeaveRequests } from "./db.js";
-import { initialLeaveRequests } from "./initialData.js";
+import { mockEmployees } from "./employeeMock.js";
 
-export { initialLeaveRequests };
+let mockLeaveRequests = [
+  {
+    id: "LV-2026-001",
+    employeeId: "NV002",
+    employeeName: "Trần Thị Bích",
+    shiftDate: "Thứ 7, 31/10/2026",
+    isoDate: "2026-10-31",
+    shiftId: "morning",
+    shiftName: "Ca sáng",
+    shiftTime: "06:00 - 12:00",
+    leaveType: "emergency",
+    leaveTypeName: "Nghỉ ốm đột xuất",
+    reason: "Bị cảm sốt cần nghỉ ngơi và đi khám tại bệnh viện vào sáng Thứ 7.",
+    status: "pending",
+    createdAt: "26/10/2026 08:30",
+    replacementId: null,
+    replacementAssignedAt: null,
+    managerNote: "",
+    openShiftCreated: false,
+  },
+  {
+    id: "LV-2026-002",
+    employeeId: "NV003",
+    employeeName: "Lê Minh Cường",
+    shiftDate: "Chủ nhật, 01/11/2026",
+    isoDate: "2026-11-01",
+    shiftId: "evening",
+    shiftName: "Ca tối",
+    shiftTime: "17:00 - 22:00",
+    leaveType: "study",
+    leaveTypeName: "Việc học tập / Thi cử",
+    reason: "Lịch thi học kỳ trùng với ca trực tối Chủ nhật.",
+    status: "pending",
+    createdAt: "26/10/2026 10:00",
+    replacementId: null,
+    replacementAssignedAt: null,
+    managerNote: "",
+    openShiftCreated: false,
+  },
+  {
+    id: "LV-2026-003",
+    employeeId: "NV001",
+    employeeName: "Nguyễn Văn An",
+    shiftDate: "Thứ 4, 28/10/2026",
+    isoDate: "2026-10-28",
+    shiftId: "morning",
+    shiftName: "Ca sáng",
+    shiftTime: "06:00 - 12:00",
+    leaveType: "personal",
+    leaveTypeName: "Nghỉ phép cá nhân",
+    reason: "Khám sức khỏe định kỳ.",
+    status: "approved",
+    createdAt: "24/10/2026 09:00",
+    replacementId: "NV005",
+    replacementAssignedAt: "25/10/2026 14:00",
+    managerNote: "Đã duyệt, Hoàng Văn Nam nhận trực thay.",
+    openShiftCreated: false,
+  },
+  {
+    id: "LV-2026-004",
+    employeeId: "NV005",
+    employeeName: "Hoàng Văn Nam",
+    shiftDate: "Thứ 6, 30/10/2026",
+    isoDate: "2026-10-30",
+    shiftId: "afternoon",
+    shiftName: "Ca chiều",
+    shiftTime: "12:00 - 17:00",
+    leaveType: "personal",
+    leaveTypeName: "Nghỉ phép cá nhân",
+    reason: "Việc gia đình.",
+    status: "rejected",
+    createdAt: "25/10/2026 11:00",
+    replacementId: null,
+    replacementAssignedAt: null,
+    managerNote: "Ca chiều thiếu nhân sự pha chế, không thể phê duyệt.",
+    openShiftCreated: false,
+  },
+];
 
-// Lấy danh sách đơn từ db.js
+export const initialLeaveRequests = mockLeaveRequests;
+
+export function getLeaveRequests() {
+  return JSON.parse(JSON.stringify(mockLeaveRequests));
+}
+
 export function getSavedLeaveRequests() {
   return getLeaveRequests();
 }
 
-// Lưu danh sách đơn vào db.js
 export function saveLeaveRequests(requests) {
-  return dbSaveLeaveRequests(requests);
+  // BACKEND: Lưu đơn nghỉ phép vào bảng leave_requests
+  mockLeaveRequests = requests;
+  return { success: true };
 }
 
-// Lấy danh sách ứng viên AI gợi ý thay thế (US 2.18)
+export function createLeaveRequestMock(payload) {
+  // BACKEND: Tạo đơn xin nghỉ phép trong bảng leave_requests
+  const item = {
+    ...payload,
+    id: `LV-2026-${String(mockLeaveRequests.length + 1).padStart(3, "0")}`,
+    status: "pending",
+    createdAt: new Date().toISOString(),
+  };
+  mockLeaveRequests.push(item);
+  return { success: true, item };
+}
+
+export function updateLeaveStatus(id, newStatus, managerNote = "") {
+  // BACKEND: Cập nhật trạng thái đơn nghỉ và đồng bộ ca On-Leave vào schedules
+  const item = mockLeaveRequests.find((l) => l.id === id);
+  if (item) {
+    item.status = newStatus;
+    item.managerNote = managerNote;
+  }
+  return { success: true, item };
+}
+
 export function getAIReplacementCandidates(leaveRequest) {
   if (!leaveRequest) return [];
+  const activeEmployees = mockEmployees.filter((e) => e.status !== "Nghỉ việc" && e.id !== leaveRequest.employeeId);
 
-  // Lấy các nhân viên khác (không phải người xin nghỉ)
-  // Bỏ người xin nghỉ và những người đã từ chối nhận ca thay cho đơn này
-  const declined = leaveRequest.declinedIds ?? [];
-  const candidates = employeeRoster.filter((e) => e.id !== leaveRequest.employeeId && !declined.includes(e.id));
-
-  // Tính điểm phù hợp dựa trên Role_Tag, lịch rảnh và định mức giờ
-  return candidates.map((cand) => {
+  return activeEmployees.map((cand) => {
     const sameRole = cand.roleTag === leaveRequest.roleTag;
-    const isLeader = cand.roleTag === "Shift_Leader";
-    
-    // Giả lập điểm phù hợp dựa theo tiêu chí nghiệp vụ
     let matchScore = 75;
     const reasons = [];
 
     if (sameRole) {
       matchScore += 18;
       reasons.push(`Cùng vị trí chuyên môn: ${cand.role} (${cand.roleTag})`);
-    } else if (isLeader) {
-      matchScore += 12;
-      reasons.push(`Quản lý ca có thể bao quát đa nhiệm vị trí ${leaveRequest.roleTag}`);
     } else {
       reasons.push(`Có kỹ năng hỗ trợ vị trí ${leaveRequest.roleTag}`);
     }
 
-    const dateStr = leaveRequest.shiftDate?.includes(", ") ? leaveRequest.shiftDate.split(", ")[1] : (leaveRequest.shiftDate || leaveRequest.isoDate || "này");
-    reasons.push(`Đang rảnh khung giờ ${leaveRequest.shiftTime} ngày ${dateStr}`);
-    
-    // Giờ làm tuần mẫu
-    const currentHours = cand.id === "NV001" ? 32 : cand.id === "NV002" ? 30 : cand.id === "NV003" ? 22 : cand.id === "NV004" ? 24 : 20;
-    const maxHours = 40;
-    const remaining = maxHours - currentHours;
-
-    if (remaining >= 5) {
-      matchScore += 5;
-      reasons.push(`Giờ làm tuần: ${currentHours}h/${maxHours}h (còn ${remaining}h định mức, không vượt trần)`);
-    } else {
-      reasons.push(`Giờ làm tuần: ${currentHours}h/${maxHours}h`);
-    }
-
-    reasons.push(`Đạt tiêu chuẩn thời gian nghỉ giữa 2 ca liên tiếp (> 14 giờ)`);
+    reasons.push("Đang rảnh khung giờ này");
+    reasons.push("Đạt tiêu chuẩn thời gian nghỉ giữa 2 ca");
 
     return {
       id: cand.id,
@@ -78,3 +154,14 @@ export function getAIReplacementCandidates(leaveRequest) {
     };
   }).sort((a, b) => b.matchScore - a.matchScore);
 }
+
+export default {
+  mockLeaveRequests,
+  initialLeaveRequests,
+  getLeaveRequests,
+  getSavedLeaveRequests,
+  saveLeaveRequests,
+  createLeaveRequestMock,
+  updateLeaveStatus,
+  getAIReplacementCandidates,
+};
