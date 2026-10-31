@@ -1,9 +1,8 @@
-/* eslint-disable no-restricted-imports */
-/**
- * File: src/pages/employees/AttendancePage.jsx
- * Tầng: Giao diện Staff (Employee Presentation)
- * Nghiệp vụ: Chấm công Check-in / Check-out (US24), Lịch sử đối soát (US25/US26), Gửi giải trình chấm công
- */
+// =============================================================================
+// FILE NÀY LÀM GÌ: Màn hình Chấm công Check-in / Check-out & Lịch sử (Staff)
+// Loại: Page
+// US: US24 (Check-in/Check-out), US25/US26 (Lịch sử & Giải trình)
+// =============================================================================
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -13,7 +12,6 @@ import {
   CheckCircle2,
   Clock,
   FileText,
-  Info,
   LoaderCircle,
   LogIn,
   LogOut,
@@ -24,98 +22,43 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { useAuth } from "../../context/AuthContext";
-import { getMySchedule } from "../../services/scheduleService";
+import { useAuth } from "../../../context/AuthContext";
+import { getMySchedule } from "../../../services/scheduleService";
 import {
   checkIn,
   checkOut,
   getAttendance,
   getAttendanceConfig,
   subscribeAttendance,
-} from "../../services/attendanceService";
-import {
   submitExplanation,
   listMyExplanations,
   cancelExplanation,
   getAttendanceRecordHistory,
-} from "../../mocks/attendance";
-import { checkLocationWithinRadius } from "../../utils/attendance";
-import { PageCard, PageHeader, StatStrip } from "../../components/PageKit";
-import Button from "../../components/Button";
-import Modal from "../../components/Modal";
-import StatusTabs from "../../components/StatusTabs";
-import Table from "../../components/Table";
-import { StatusBadge } from "../../components/TableKit";
-import { getShiftColors } from "../../shared/shiftColors.js";
-import STAFF_LAYOUT from "../../shared/layoutTokens.js";
-
-const TIME_TABS = [
-  { id: "all", label: "Tất cả" },
-  { id: "month", label: "Tháng này" },
-  { id: "week", label: "Tuần này" },
-];
-
-const STATUS_MAP = {
-  on_time: { label: "Đúng giờ", tone: "success" },
-  completed: { label: "Đúng giờ", tone: "success" },
-  checked_out: { label: "Đúng giờ", tone: "success" },
-  late: { label: "Đi trễ", tone: "warning" },
-  early_departure: { label: "Về sớm", tone: "warning" },
-  absent: { label: "Vắng mặt", tone: "danger" },
-  missing_checkout: { label: "Missing-Checkout", tone: "danger" },
-  missing_check_out: { label: "Missing-Checkout", tone: "danger" },
-  on_leave: { label: "Nghỉ phép", tone: "neutral" },
-  upcoming: { label: "Chưa diễn ra", tone: "neutral" },
-  in_progress: { label: "Đang diễn ra", tone: "info" },
-  checked_in: { label: "Đang diễn ra", tone: "info" },
-};
-
-function toIsoDate(date) {
-  const d = new Date(date);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function getMonday(date) {
-  const d = new Date(date);
-  const day = d.getDay();
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-  return new Date(d.setDate(diff));
-}
-
-function formatClock(val) {
-  if (!val) return "--:--";
-  const str = String(val);
-  const match = str.match(/(?:T|\s)?(\d{2}:\d{2}(?::\d{2})?)/);
-  if (match) return match[1].slice(0, 8);
-  const d = new Date(val);
-  return Number.isNaN(d.getTime()) ? str : d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-}
-
-function formatDate(val) {
-  const d = new Date(String(val).slice(0, 10) + "T00:00:00");
-  if (Number.isNaN(d.getTime())) return String(val || "—");
-  return d.toLocaleDateString("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
-}
-
-function formatDuration(minutes) {
-  const safe = Math.max(0, Number(minutes) || 0);
-  const h = Math.floor(safe / 60);
-  const m = safe % 60;
-  if (h === 0) return `${m} phút`;
-  if (m === 0) return `${h} giờ`;
-  return `${h} giờ ${m} phút`;
-}
-
-function stripAccents(str) {
-  if (!str) return "";
-  return String(str)
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase()
-    .trim();
-}
+} from "../../../services/attendanceService";
+import { checkLocationWithinRadius } from "../../../utils/attendance";
+import { PageCard, PageHeader, StatStrip } from "../../../components/PageKit";
+import Button from "../../../components/Button";
+import StatusTabs from "../../../components/StatusTabs";
+import Table from "../../../components/Table";
+import { StatusBadge } from "../../../components/TableKit";
+import { getShiftColors } from "../../../shared/shiftColors.js";
+import STAFF_LAYOUT from "../../../shared/layoutTokens.js";
+import {
+  TIME_TABS,
+  STATUS_MAP,
+  toIsoDate,
+  getMonday,
+  formatClock,
+  formatDate,
+  formatDuration,
+  stripAccents,
+} from "./attendanceHelpers";
+import {
+  CreateExplanationModal,
+  ExplanationDetailModal,
+  RecordDetailModal,
+  ConfirmAttendanceModal,
+} from "./AttendanceModals";
 
 export default function AttendancePage() {
   const { user } = useAuth();
@@ -918,7 +861,7 @@ export default function AttendancePage() {
 
   return (
     <div className={STAFF_LAYOUT.blockGap}>
-      {/* 1. PAGEHEADER CHUẨN STAFF KÈM NÚT "GỬI GIẢI TRÌNH" */}
+      {/* ===== VÙNG 1: TIÊU ĐỀ & NÚT THAO TÁC ===== */}
       <PageHeader
         breadcrumb={["Cá nhân", "Chấm công"]}
         icon="clipboardCheck"
@@ -983,10 +926,10 @@ export default function AttendancePage() {
         </div>
       )}
 
-      {/* 2. DẢI 4 THẺ THỐNG KÊ (STATSTRIP) DÙNG ĐÚNG COMPONENT CỦA "LỊCH CỦA TÔI" */}
+      {/* ===== VÙNG 2: THỐNG KÊ (STATSTRIP) ===== */}
       {statItems && <StatStrip items={statItems} />}
 
-      {/* 3. KHỐI CHẤM CÔNG HÔM NAY (US24) */}
+      {/* ===== VÙNG 3: BÀN CHẤM CÔNG HÔM NAY ===== */}
       <PageCard className="min-w-0">
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -1161,7 +1104,7 @@ export default function AttendancePage() {
         </div>
       </PageCard>
 
-      {/* 4. KHỐI LỊCH SỬ CHẤM CÔNG & GIẢI TRÌNH CỦA TÔI */}
+      {/* ===== VÙNG 4: LỊCH SỬ CHẤM CÔNG & GIẢI TRÌNH ===== */}
       <PageCard className="min-w-0 space-y-4">
         {/* TABS CHUYỂN ĐỔI: Lịch sử chấm công | Giải trình của tôi */}
         <div className="border-b border-slate-100 pb-3">
@@ -1273,394 +1216,34 @@ export default function AttendancePage() {
         )}
       </PageCard>
 
-      {/* 5. MODAL TẠO GIẢI TRÌNH CHẤM CÔNG (US24 Extension) */}
-      <Modal
+      {/* ===== VÙNG 5: HỘP THOẠI GIẢI TRÌNH & CHI TIẾT BẢN GHI ===== */}
+      <CreateExplanationModal
         open={createModalOpen}
-        title="Gửi giải trình chấm công"
-        onClose={() => !submittingExplanation && setCreateModalOpen(false)}
-        maxWidth="max-w-md"
-      >
-        <div className="space-y-4 text-left text-[14px]">
-          {eligibleShiftsForExplanation.length === 0 ? (
-            <div className="py-4 text-center text-slate-500">
-              <p className="font-medium text-slate-700">Không có ca nào đủ điều kiện gửi giải trình.</p>
-              <p className="text-[12.5px] text-slate-500 mt-1">
-                Chỉ những ca đã kết thúc có sự cố Quên check-in (Vắng mặt) hoặc Quên check-out mới được gửi giải trình.
-              </p>
-            </div>
-          ) : (
-            <>
-              {/* Chọn ca */}
-              <div>
-                <label className="block text-[13px] font-medium text-slate-700 mb-1">Ca cần giải trình:</label>
-                <select
-                  value={explanationForm.shiftId}
-                  onChange={(e) => {
-                    const sid = e.target.value;
-                    const s = eligibleShiftsForExplanation.find((x) => (x.id || x.shift_id) === sid);
-                    const rawSt = String(s?.status || "").toLowerCase();
-                    const isAbsent = rawSt === "absent" || (!s?.checkIn && !s?.check_in_at);
-                    const preIn = s?.check_in_at ? formatClock(s.check_in_at) : (s?.shift?.start_time || "08:00");
-                    const preOut = s?.shift?.end_time || "16:30";
-                    setExplanationForm({
-                      ...explanationForm,
-                      shiftId: sid,
-                      proposedIn: isAbsent ? "08:00" : preIn,
-                      proposedOut: preOut,
-                    });
-                  }}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[13.5px] font-medium text-slate-800 outline-none focus:border-[#0F172A]"
-                >
-                  {eligibleShiftsForExplanation.map((s) => (
-                    <option key={s.id || s.shift_id} value={s.id || s.shift_id}>
-                      {formatDate(s.shift?.date || s.check_in_at)} - Ca {s.shift?.shift_name || s.shiftName} (
-                      {s.shift?.start_time || s.startTime || "--:--"} – {s.shift?.end_time || s.endTime || "--:--"})
-                    </option>
-                  ))}
-                </select>
-              </div>
+        onClose={() => setCreateModalOpen(false)}
+        submitting={submittingExplanation}
+        form={explanationForm}
+        setForm={setExplanationForm}
+        eligibleShifts={eligibleShiftsForExplanation}
+        modalIssueType={modalIssueType}
+        error={explanationError}
+        onSubmit={handleSubmitExplanation}
+      />
 
-              {/* Loại sự cố (Tự động hiển thị) */}
-              <div>
-                <label className="block text-[13px] font-medium text-slate-700 mb-1">Loại sự cố:</label>
-                <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[13.5px] font-semibold text-slate-800">
-                  {modalIssueType}
-                </div>
-              </div>
-
-              {/* Giờ đề nghị */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[13px] font-medium text-slate-700 mb-1">Giờ vào đề nghị:</label>
-                  <input
-                    type="time"
-                    value={explanationForm.proposedIn}
-                    disabled={modalIssueType === "Quên check-out"}
-                    onChange={(e) => setExplanationForm({ ...explanationForm, proposedIn: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[13.5px] font-medium text-slate-800 outline-none focus:border-[#0F172A] disabled:bg-slate-100 disabled:text-slate-500"
-                  />
-                  {modalIssueType === "Quên check-out" && (
-                    <span className="text-[11px] text-slate-500 mt-0.5 block">Đã có giờ vào thực tế</span>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-[13px] font-medium text-slate-700 mb-1">Giờ ra đề nghị:</label>
-                  <input
-                    type="time"
-                    value={explanationForm.proposedOut}
-                    onChange={(e) => setExplanationForm({ ...explanationForm, proposedOut: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[13.5px] font-medium text-slate-800 outline-none focus:border-[#0F172A]"
-                  />
-                </div>
-              </div>
-
-              {/* Lý do giải trình */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[13px] font-medium text-slate-700">Lý do giải trình (bắt buộc):</label>
-                  <span className="text-[11.5px] text-slate-400">{explanationForm.reason.length}/300</span>
-                </div>
-                <textarea
-                  rows={3}
-                  maxLength={300}
-                  value={explanationForm.reason}
-                  onChange={(e) => setExplanationForm({ ...explanationForm, reason: e.target.value })}
-                  placeholder="Ví dụ: điện thoại hết pin lúc tan ca, đã xác nhận với Quản lý ca..."
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[13.5px] text-slate-800 outline-none focus:border-[#0F172A]"
-                />
-              </div>
-
-              {explanationError && <p className="text-[13px] text-rose-600">{explanationError}</p>}
-
-              <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-100">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="md"
-                  onClick={() => setCreateModalOpen(false)}
-                  disabled={submittingExplanation}
-                >
-                  Hủy
-                </Button>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  onClick={handleSubmitExplanation}
-                  loading={submittingExplanation}
-                >
-                  {submittingExplanation ? "Đang gửi…" : "Gửi giải trình"}
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-      </Modal>
-
-      {/* 6. MODAL CHI TIẾT GIẢI TRÌNH (KHI BẤM DÒNG BẢNG GIẢI TRÌNH) */}
-      <Modal
-        open={Boolean(selectedExplanationDetail)}
-        title="Chi tiết giải trình"
+      <ExplanationDetailModal
+        detail={selectedExplanationDetail}
         onClose={() => setSelectedExplanationDetail(null)}
-        maxWidth="max-w-md"
-      >
-        {selectedExplanationDetail && (
-          <div className="space-y-4 text-left text-[13.5px]">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E5ECF1]">
-              <div className="flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#CBE3F0] text-[#0F172A]">
-                  <FileText className="h-4 w-4" />
-                </span>
-                <span className="font-semibold text-[#0F172A]">Thông tin giải trình</span>
-              </div>
-              <StatusBadge
-                tone={
-                  selectedExplanationDetail.status === "approved"
-                    ? "success"
-                    : selectedExplanationDetail.status === "rejected"
-                    ? "error"
-                    : selectedExplanationDetail.status === "cancelled"
-                    ? "neutral"
-                    : "warning"
-                }
-              >
-                {selectedExplanationDetail.status === "approved"
-                  ? "Đã duyệt"
-                  : selectedExplanationDetail.status === "rejected"
-                  ? "Bị từ chối"
-                  : selectedExplanationDetail.status === "cancelled"
-                  ? "Đã hủy"
-                  : "Chờ duyệt"}
-              </StatusBadge>
-            </div>
+      />
 
-            <div className="space-y-2.5">
-              <div className="flex justify-between py-1 border-b border-[#E5ECF1]">
-                <span className="text-slate-500">Ca làm việc</span>
-                <span className="font-medium text-[#0F172A]">
-                  {formatDate(selectedExplanationDetail.date)} · Ca {selectedExplanationDetail.shiftName}
-                </span>
-              </div>
-
-              <div className="flex justify-between py-1 border-b border-[#E5ECF1]">
-                <span className="text-slate-500">Sự cố</span>
-                <span className="font-medium text-[#0F172A]">
-                  {selectedExplanationDetail.issueType === "missing_checkin" ? "Quên check-in" : "Quên check-out"}
-                </span>
-              </div>
-
-              <div className="flex justify-between py-1 border-b border-[#E5ECF1]">
-                <span className="text-slate-500">Giờ đề nghị</span>
-                <span className="font-bold text-[#0F172A] tabular-nums">
-                  {selectedExplanationDetail.proposedIn} – {selectedExplanationDetail.proposedOut}
-                </span>
-              </div>
-
-              <div className="py-1 border-b border-[#E5ECF1]">
-                <span className="text-slate-500 block mb-1">Lý do giải trình</span>
-                <p className="font-medium text-slate-800 bg-slate-50 rounded-lg p-2.5 text-[13px]">
-                  “{selectedExplanationDetail.reason}”
-                </p>
-              </div>
-
-              {/* Tiến trình xem xét */}
-              <div className="pt-2">
-                <span className="text-[12.5px] font-semibold text-slate-700 block mb-2">Tiến trình xử lý:</span>
-                <div className="space-y-2 text-[12.5px] pl-3 border-l-2 border-slate-200">
-                  <div>
-                    <span className="font-medium text-slate-800 block">Đã gửi giải trình</span>
-                    <span className="text-slate-500 tabular-nums">
-                      {new Date(selectedExplanationDetail.createdAt).toLocaleString("vi-VN")}
-                    </span>
-                  </div>
-
-                  {selectedExplanationDetail.status === "approved" && (
-                    <div className="text-emerald-800">
-                      <span className="font-semibold block">Quản lý đã phê duyệt</span>
-                      <span>Giờ áp dụng: {selectedExplanationDetail.appliedIn} – {selectedExplanationDetail.appliedOut}</span>
-                    </div>
-                  )}
-
-                  {selectedExplanationDetail.status === "rejected" && (
-                    <div className="text-rose-800">
-                      <span className="font-semibold block">Quản lý đã từ chối</span>
-                      <span>Lý do: {selectedExplanationDetail.rejectReason || "Không đạt yêu cầu."}</span>
-                    </div>
-                  )}
-
-                  {selectedExplanationDetail.status === "pending" && (
-                    <div className="text-amber-700">
-                      <span className="font-medium block">Đang chờ Quản lý xem xét và đối soát</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-2">
-              <Button variant="primary" size="md" onClick={() => setSelectedExplanationDetail(null)} className="w-full">
-                Đóng
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      {/* 7. MODAL CHI TIẾT BẢN GHI CHẤM CÔNG & KHU "ĐIỀU CHỈNH BỞI QUẢN LÝ" (US26) */}
-      <Modal
-        open={Boolean(selectedRecordDetail)}
-        title="Chi tiết chấm công"
+      <RecordDetailModal
+        record={selectedRecordDetail}
+        history={selectedRecordHistory}
         onClose={() => setSelectedRecordDetail(null)}
-        maxWidth="max-w-md"
-      >
-        {selectedRecordDetail && (
-          <div className="space-y-4 text-left">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E5ECF1]">
-              <div className="flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#CBE3F0] text-[#0F172A]">
-                  <Clock className="h-4 w-4" />
-                </span>
-                <span className="text-[14px] font-semibold text-[#0F172A]">Thông tin ca</span>
-              </div>
-              <StatusBadge tone={STATUS_MAP[selectedRecordDetail.status]?.tone || "neutral"}>
-                {STATUS_MAP[selectedRecordDetail.status]?.label || selectedRecordDetail.status}
-              </StatusBadge>
-            </div>
+      />
 
-            <div className="space-y-2.5 text-[13.5px]">
-              <div className="flex justify-between py-1 border-b border-[#E5ECF1]">
-                <span className="text-slate-500">Ngày làm</span>
-                <span className="font-medium text-[#0F172A]">
-                  {formatDate(selectedRecordDetail.shift?.date || selectedRecordDetail.check_in_at)}
-                </span>
-              </div>
-
-              <div className="flex justify-between py-1 border-b border-[#E5ECF1]">
-                <span className="text-slate-500">Ca làm việc</span>
-                <span className="font-medium text-[#0F172A]">
-                  Ca {selectedRecordDetail.shift?.shift_name || selectedRecordDetail.shiftName} (
-                  {selectedRecordDetail.shift?.start_time || "--:--"} – {selectedRecordDetail.shift?.end_time || "--:--"})
-                </span>
-              </div>
-
-              <div className="flex justify-between py-1 border-b border-[#E5ECF1]">
-                <span className="text-slate-500">Giờ vào thực tế</span>
-                <div className="text-right">
-                  <span className="font-medium text-[#0F172A] tabular-nums">
-                    {formatClock(selectedRecordDetail.check_in_at)}
-                  </span>
-                  {selectedRecordDetail.late_minutes > 0 && (
-                    <span className="block text-[11px] text-amber-600 font-medium">
-                      Trễ {selectedRecordDetail.late_minutes} phút
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex justify-between py-1 border-b border-[#E5ECF1]">
-                <span className="text-slate-500">Giờ ra thực tế</span>
-                <div className="text-right">
-                  <span className="font-medium text-[#0F172A] tabular-nums">
-                    {selectedRecordDetail.check_out_at ? formatClock(selectedRecordDetail.check_out_at) : "—"}
-                  </span>
-                  {selectedRecordDetail.early_minutes > 0 && (
-                    <span className="block text-[11px] text-amber-600 font-medium">
-                      Về sớm {selectedRecordDetail.early_minutes} phút
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex justify-between py-1 border-b border-[#E5ECF1]">
-                <span className="text-slate-500">Thời lượng làm việc</span>
-                <span className="font-medium text-[#0F172A] tabular-nums">
-                  {selectedRecordDetail.total_working_minutes
-                    ? formatDuration(selectedRecordDetail.total_working_minutes)
-                    : "—"}
-                </span>
-              </div>
-
-              {/* KHU "ĐIỀU CHỈNH BỞI QUẢN LÝ" (US26) */}
-              {selectedRecordDetail.adjusted && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-2.5">
-                  <div className="flex items-center gap-1.5 font-bold text-amber-900 text-[13px]">
-                    <Info className="h-4 w-4 text-amber-700" /> Điều chỉnh bởi Quản lý
-                  </div>
-
-                  {selectedRecordHistory.length > 0 ? (
-                    <div className="space-y-2 pl-3 border-l-2 border-amber-300">
-                      {selectedRecordHistory.map((item, idx) => (
-                        <div key={idx} className="text-[12.5px] space-y-0.5">
-                          <div className="flex justify-between text-amber-950 font-medium">
-                            <span>Quản lý</span>
-                            <span className="text-[11.5px] text-amber-700 tabular-nums">{item.at}</span>
-                          </div>
-                          <div className="text-amber-900">
-                            Giờ vào: {item.inBefore || "—"} → <strong>{item.inAfter || "—"}</strong> · Giờ ra:{" "}
-                            {item.outBefore || "—"} → <strong>{item.outAfter || "—"}</strong>
-                          </div>
-                          <p className="text-[12px] text-amber-800 italic">Lý do: {item.reason}</p>
-                          {(item.source === "explanation" || item.explanationId) && (
-                            <span className="inline-block rounded bg-amber-100 px-1.5 py-0.2 text-[10.5px] font-medium text-amber-800">
-                              Theo giải trình của nhân viên
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-[12.5px] text-amber-900">
-                      <p>
-                        Giờ gốc: {selectedRecordDetail.original_check_in || "--:--"} –{" "}
-                        {selectedRecordDetail.original_check_out || "--:--"} → Giờ mới:{" "}
-                        {formatClock(selectedRecordDetail.check_in_at)} – {formatClock(selectedRecordDetail.check_out_at)}
-                      </p>
-                      {selectedRecordDetail.adjust_reason && (
-                        <p className="mt-1 text-amber-800 italic">Lý do: {selectedRecordDetail.adjust_reason}</p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="pt-2">
-              <Button variant="primary" size="md" onClick={() => setSelectedRecordDetail(null)} className="w-full">
-                Đóng
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      {/* 8. MODAL XÁC NHẬN CHẤM CÔNG THÀNH CÔNG */}
-      <Modal
-        open={Boolean(confirmModal)}
-        title={confirmModal?.title || "Thông báo chấm công"}
+      <ConfirmAttendanceModal
+        data={confirmModal}
         onClose={() => setConfirmModal(null)}
-        maxWidth="max-w-md"
-      >
-        {confirmModal && (
-          <div className="text-center py-2 space-y-3">
-            <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200">
-              <CheckCircle2 className="h-7 w-7" />
-            </div>
-            <h3 className="text-[16px] font-bold text-slate-900">{confirmModal.title}</h3>
-            <p className="text-[14px] text-slate-600">{confirmModal.message}</p>
-            {confirmModal.duration && (
-              <p className="text-[13.5px] font-medium text-slate-700">
-                Tổng thời gian làm việc: <strong className="text-slate-900">{confirmModal.duration}</strong>
-              </p>
-            )}
-            <div className="pt-2">
-              <Button variant="primary" size="md" onClick={() => setConfirmModal(null)} className="w-full">
-                Đóng
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      />
     </div>
   );
 }

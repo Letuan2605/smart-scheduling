@@ -1,8 +1,13 @@
-// US09 - Modal hiển thị chi tiết thông tin và thời gian nộp đăng ký của nhân viên (Chuẩn theo UI_RULES)
-import Modal from "../../../../components/Modal";
-import Button from "../../../../components/Button";
-import { roleLabel, contractLabel, StatusBadge } from "../../../../components/PageKit";
-import { Avatar } from "../../../../components/TableKit";
+// =============================================================================
+// FILE NÀY LÀM GÌ: Hộp thoại chi tiết đăng ký khả năng làm việc của nhân viên (Manager)
+// Loại: Modals
+// US: US09 (Quản lý Khả năng làm việc của nhân viên)
+// =============================================================================
+
+import Modal from "../../../components/Modal";
+import Button from "../../../components/Button";
+import { roleLabel, contractLabel, StatusBadge } from "../../../components/PageKit";
+import { Avatar } from "../../../components/TableKit";
 
 function formatDateTime(isoString) {
   if (!isoString) return "Chưa gửi đăng ký";
@@ -21,7 +26,7 @@ function formatDateTime(isoString) {
   }
 }
 
-export default function EmployeeDetailModal({ employee, onClose }) {
+export function EmployeeDetailModal({ employee, onClose }) {
   if (!employee) return null;
 
   return (
@@ -70,3 +75,5 @@ export default function EmployeeDetailModal({ employee, onClose }) {
     </Modal>
   );
 }
+
+export default EmployeeDetailModal;

@@ -1,8 +1,7 @@
-/* eslint-disable no-restricted-imports */
 // =============================================================================
 // FILE NÀY LÀM GÌ: Màn hình Đối soát và Điều chỉnh Chấm công (Manager)
-// Tầng: Trang giao diện (Page)
-// Liên quan: US25 (Đối soát chấm công), US26 (Điều chỉnh chấm công)
+// Loại: Page
+// US: US25 (Đối soát chấm công), US26 (Điều chỉnh chấm công)
 // =============================================================================
 
 import { useState, useEffect, useMemo } from "react";
@@ -33,7 +32,11 @@ import {
 import { usePagination } from "../../../hooks/usePagination";
 import { getNow } from "../../../utils/dateUtils";
 import { getEmployeeOptions } from "../../../services/workHoursService";
-import { getAttendanceRecords, subscribeAttendance } from "../../../services/attendanceService";
+import {
+  getAttendanceRecords,
+  subscribeAttendance,
+  listExplanationsForManager,
+} from "../../../services/attendanceService";
 import AttendanceDetailModal from "./AttendanceModals";
 import {
   PERIOD_OPTIONS,
@@ -44,8 +47,6 @@ import {
   getAttendanceColumns,
 } from "./attendanceHelpers";
 import { exportAttendanceExcel } from "./exportAttendanceExcel";
-
-import { listExplanationsForManager } from "../../../mocks/attendance";
 
 const ATTENDANCE_ROLES = ["Shift_Leader", "Barista", "Cashier", "Waiter"];
 

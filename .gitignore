@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# Temp / Scratch / To Delete
+_to_delete
+_to_delete/
+scratch
+scratch/
+
 # Chrome profile temp
 tmp_chrome_profile
 tmp_chrome_profile/

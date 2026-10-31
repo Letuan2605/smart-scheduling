@@ -1,7 +1,7 @@
 // =============================================================================
-// FILE NÀY LÀM GÌ: Hằng số danh mục và hàm tiện ích đọc trạng thái ca cho US09
-// Tầng: Helper / UI Utilities
-// Liên quan: US09 (Quản lý Khả năng làm việc của nhân viên)
+// FILE NÀY LÀM GÌ: Tiện ích xử lý dữ liệu và logic đọc trạng thái ca cho US09
+// Loại: Helpers
+// US: US09 (Quản lý Khả năng làm việc của nhân viên)
 // =============================================================================
 
 export const ROLE_OPTIONS = [
@@ -45,7 +45,8 @@ export function getSlotLabel(status) {
 /**
  * Đếm số ca rảnh và ca bận từ dữ liệu slots (dùng chung cho cả Manager và Staff)
  * @param {object} slots - Đối tượng slots dạng { "0_Sáng": "available", ... }
- * @returns {{ available: number, busy: number }}
+ * @param {number} totalSlots - Tổng số ca trong tuần (mặc định 21)
+ * @returns {{ available: number, busy: number, unselected: number }}
  */
 export function countAvailabilitySlots(slots = {}, totalSlots = 21) {
   const values = Object.values(slots || {});

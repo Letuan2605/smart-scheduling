@@ -1,7 +1,7 @@
 // =============================================================================
 // FILE NÀY LÀM GÌ: Tiện ích xử lý dữ liệu, định dạng hiển thị và cấu hình cột bảng chấm công
-// Tầng: Helper / UI Utilities
-// Liên quan: US25 (Đối soát chấm công), US26 (Điều chỉnh chấm công)
+// Loại: Helpers
+// US: US25 (Đối soát chấm công), US26 (Điều chỉnh chấm công)
 // =============================================================================
 /* eslint-disable react-refresh/only-export-components */
 

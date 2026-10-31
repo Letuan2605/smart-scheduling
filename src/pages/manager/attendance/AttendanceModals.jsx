@@ -1,8 +1,7 @@
-/* eslint-disable no-restricted-imports */
 // =============================================================================
-// FILE NÀY LÀM GÌ: Toàn bộ hộp thoại chi tiết, điều chỉnh và lịch sử chấm công
-// Tầng: Thành phần hiển thị (Component / Modals)
-// Liên quan: US25 (Đối soát chấm công), US26 (Điều chỉnh chấm công)
+// FILE NÀY LÀM GÌ: Toàn bộ hộp thoại chi tiết, điều chỉnh và lịch sử chấm công (Manager)
+// Loại: Modals
+// US: US25 (Đối soát chấm công), US26 (Điều chỉnh chấm công)
 // =============================================================================
 
 import { useState, useEffect, useMemo } from "react";
@@ -15,7 +14,14 @@ import { Field, inputClass } from "../../../components/FilterBar";
 import { StatusPill } from "../../../components/TableKit";
 import { initialsOf } from "../../../utils/format";
 import { useAuth } from "../../../context/AuthContext";
-import { getAttendanceHistory } from "../../../services/attendanceService";
+import {
+  getAttendanceHistory,
+  listExplanationsForManager,
+  approveExplanation,
+  rejectExplanation,
+  adjustMockAttendance,
+  getAttendanceRecordHistory,
+} from "../../../services/attendanceService";
 import {
   STATUS_LIST,
   STATUS_VI,
@@ -200,14 +206,6 @@ function AttendanceDetailStats({ stats }) {
     </>
   );
 }
-
-import {
-  listExplanationsForManager,
-  approveExplanation,
-  rejectExplanation,
-  adjustMockAttendance,
-  getAttendanceRecordHistory,
-} from "../../../mocks/attendance";
 
 // -----------------------------------------------------------------------------
 // 4. HỘP THOẠI ĐIỀU CHỈNH CHẤM CÔNG (US26 & GIẢI TRÌNH)

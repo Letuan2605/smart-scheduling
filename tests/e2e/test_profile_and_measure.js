@@ -31,13 +31,11 @@ async function run() {
       return await page.evaluate(() => {
         // PageHeader card
         const headerCard = document.querySelector('.rounded-2xl.border.border-slate-200\\/90.bg-white.p-5, [class*="p-5"][class*="rounded-2xl"]');
-        const hRect = headerCard ? headerCard.getBoundingClientRect() : null;
         const hStyle = headerCard ? window.getComputedStyle(headerCard) : null;
 
         // PageCard
         const cards = Array.from(document.querySelectorAll('.rounded-2xl.border.border-slate-200\\/90.bg-white.shadow-2xs, .rounded-2xl.border.bg-white'));
         const contentCard = cards.find(c => c !== headerCard) || cards[0];
-        const cRect = contentCard ? contentCard.getBoundingClientRect() : null;
         const cStyle = contentCard ? window.getComputedStyle(contentCard) : null;
 
         // Button height

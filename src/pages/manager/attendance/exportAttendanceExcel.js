@@ -1,3 +1,9 @@
+// =============================================================================
+// FILE NÀY LÀM GÌ: Xuất file Excel Đối soát chấm công
+// Loại: Helpers
+// US: US29 (Xuất báo cáo chấm công)
+// =============================================================================
+
 import * as XLSX from "xlsx";
 import { STATUS_VI, pad, fmtDate } from "./attendanceHelpers";
 

@@ -25,12 +25,12 @@ import ReportPage from "./pages/manager/ReportPage";
 import AssistantPage from "./pages/manager/assistant/AssistantPage";
 
 import EmployeeProfilePage from "./pages/employees/ProfilePage";
-import EmployeeAvailabilityPage from "./pages/employees/AvailabilityPage";
+import EmployeeAvailabilityPage from "./pages/employees/availability/AvailabilityPage";
 import EmployeeMySchedulePage from "./pages/employees/MySchedulePage";
 import EmployeeShiftExchangePage from "./pages/employees/ShiftExchangePage";
 import EmployeeOpenShiftPage from "./pages/employees/OpenShiftPage";
 import EmployeeLeavePage from "./pages/employees/LeavePage";
-import EmployeeAttendancePage from "./pages/employees/AttendancePage";
+import EmployeeAttendancePage from "./pages/employees/attendance/AttendancePage";
 
 export default function App() {
   const { user } = useAuth();

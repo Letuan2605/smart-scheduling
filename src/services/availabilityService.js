@@ -1,13 +1,8 @@
-/**
- * File: src/services/availabilityService.js
- * Tầng: Dịch vụ dữ liệu (Service / Availability - 3-Tier Architecture)
- * Nghiệp vụ: Đăng ký lịch rảnh/bận hằng tuần (Staff - US08) & Tổng hợp khả năng làm việc (Manager - US09)
- * Ràng buộc:
- * - Staff chỉ đọc/ghi lịch của mình, suy ra employeeId từ phiên đăng nhập.
- * - Hạn chót: 23:59:59 Thứ Sáu trước tuần làm việc (INVALID_STATE nếu quá hạn).
- * - Phát hiện xung đột sửa đổi (Optimistic Locking CONFLICT qua version).
- * - Lưu vết lịch sử thay đổi và tự động phát thông báo cho Quản lý.
- */
+// =============================================================================
+// FILE NÀY LÀM GÌ: Dịch vụ đăng ký và tổng hợp khả năng làm việc (US08, US09)
+// Loại: Service
+// US: US08 (Đăng ký lịch rảnh), US09 (Tổng hợp khả năng làm việc)
+// =============================================================================
 import httpClient from "./httpClient.js";
 import { db } from "./adapters/index.js";
 import { mondayOf, addDays, toISO, toVN, startOfDay, getNow } from "../utils/dateUtils.js";
@@ -191,6 +186,24 @@ export function subscribeAvailability(listener) {
   return dbSubscribe(listener);
 }
 
+/**
+ * Đếm số ca rảnh, bận và chưa chọn từ dữ liệu slots (dùng chung cho Manager và Staff)
+ * @param {object} slots - Đối tượng slots dạng { "0_Sáng": "available", ... }
+ * @param {number} totalSlots - Tổng số ca trong tuần (mặc định 21)
+ * @returns {{ available: number, busy: number, unselected: number }}
+ */
+export function countAvailabilitySlots(slots = {}, totalSlots = 21) {
+  const values = Object.values(slots || {});
+  const available = values.filter((v) => v === "available").length;
+  const busy = values.filter((v) => v === "busy").length;
+  const unselected = Math.max(0, totalSlots - available - busy);
+  return {
+    available,
+    busy,
+    unselected,
+  };
+}
+
 export default {
   getMyAvailability,
   saveMyAvailability,
@@ -198,4 +211,5 @@ export default {
   subscribeAvailability,
   calculateDeadline,
   isEmployeeAvailable,
+  countAvailabilitySlots,
 };

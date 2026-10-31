@@ -1,3 +1,8 @@
+// =============================================================================
+// FILE NÀY LÀM GÌ: Dịch vụ chấm công dùng chung cho Manager và Staff (US24, US25, US26)
+// Loại: Service
+// =============================================================================
+
 import httpClient from "./httpClient.js";
 import { attendanceMock, db, attendanceMocks } from "./adapters/index.js";
 import { toISO, startOfDay, getNow } from "../utils/dateUtils.js";
@@ -19,7 +24,7 @@ const getMockAttendanceConfig = (...args) => (attendanceMocks?.getMockAttendance
 const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== "false";
 
 // FR11 - check-in/out và chỉnh chấm công
-// Toàn bộ đọc/ghi mock đều đi qua mockAdapter / db.js
+// Toàn bộ đọc/ghi mock đều đi qua mockAdapter / db.js / attendanceMock.js
 
 export const subscribeAttendance = (listener) => {
   if (db?.subscribe) return db.subscribe(listener);
@@ -244,3 +249,76 @@ export async function getAttendanceHistory(id) {
   const res = await httpClient.get(`/attendance/${id}/history`);
   return res.data;
 }
+
+// ---------- Giải trình chấm công (Staff & Manager) ----------
+
+/**
+ * Staff gửi giải trình chấm công
+ */
+export async function submitExplanation(payload) {
+  if (USE_MOCK) return attendanceMock?.submitExplanation ? attendanceMock.submitExplanation(payload) : undefined;
+  const res = await httpClient.post("/attendance/explanations", payload);
+  return res.data;
+}
+
+/**
+ * Staff lấy danh sách giải trình của bản thân
+ */
+export async function listMyExplanations(options) {
+  if (USE_MOCK) return attendanceMock?.listMyExplanations ? attendanceMock.listMyExplanations(options) : [];
+  const res = await httpClient.get("/attendance/explanations/my", { params: options });
+  return res.data;
+}
+
+/**
+ * Staff hủy giải trình đang chờ
+ */
+export async function cancelExplanation(id) {
+  if (USE_MOCK) return attendanceMock?.cancelExplanation ? attendanceMock.cancelExplanation(id) : undefined;
+  const res = await httpClient.delete(`/attendance/explanations/${id}`);
+  return res.data;
+}
+
+/**
+ * Manager lấy danh sách giải trình cần duyệt
+ */
+export async function listExplanationsForManager(options) {
+  if (USE_MOCK) return attendanceMock?.listExplanationsForManager ? attendanceMock.listExplanationsForManager(options) : [];
+  const res = await httpClient.get("/attendance/explanations/manage", { params: options });
+  return res.data;
+}
+
+/**
+ * Manager duyệt giải trình
+ */
+export async function approveExplanation(explanationId, options) {
+  if (USE_MOCK) return attendanceMock?.approveExplanation ? attendanceMock.approveExplanation(explanationId, options) : undefined;
+  const res = await httpClient.post(`/attendance/explanations/${explanationId}/approve`, options);
+  return res.data;
+}
+
+/**
+ * Manager từ chối giải trình
+ */
+export async function rejectExplanation(explanationId, options) {
+  if (USE_MOCK) return attendanceMock?.rejectExplanation ? attendanceMock.rejectExplanation(explanationId, options) : undefined;
+  const res = await httpClient.post(`/attendance/explanations/${explanationId}/reject`, options);
+  return res.data;
+}
+
+/**
+ * Lấy lịch sử điều chỉnh chi tiết của bản ghi
+ */
+export function getAttendanceRecordHistory(recordId) {
+  if (USE_MOCK) return attendanceMock?.getAttendanceRecordHistory ? attendanceMock.getAttendanceRecordHistory(recordId) : [];
+  return httpClient.get(`/attendance/records/${recordId}/history`).then((r) => r.data);
+}
+
+/**
+ * Điều chỉnh bản ghi chấm công trực tiếp trên mock (dùng trong reconciliation)
+ */
+export function adjustMockAttendance(recordId, patch) {
+  if (USE_MOCK) return attendanceMock?.adjustMockAttendance ? attendanceMock.adjustMockAttendance(recordId, patch) : undefined;
+  return httpClient.put(`/attendance/records/${recordId}`, patch).then((r) => r.data);
+}
+

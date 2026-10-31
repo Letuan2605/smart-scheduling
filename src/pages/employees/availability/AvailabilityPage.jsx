@@ -1,48 +1,34 @@
-/**
- * File: src/pages/employees/AvailabilityPage.jsx
- * Tầng: Giao diện Staff (Employee Presentation)
- * Nghiệp vụ: Đăng ký lịch rảnh/bận hằng tuần (US08)
- * Quy chuẩn: Màu theo CA (từ shiftColors.js), PageHeader độc lập, MỘT PageCard trắng duy nhất,
- *            Thanh NoticeBar chuẩn nằm ngoài card, Hàng nút 40px theo thứ tự chuẩn,
- *            Dùng chung khung lưới WeekShiftGrid với Lịch của tôi,
- *            Sao chép tuần trước an toàn qua modal, đồng bộ hàm đếm với Manager.
- */
+// =============================================================================
+// FILE NÀY LÀM GÌ: Màn hình Đăng ký lịch rảnh / bận theo tuần (Staff)
+// Loại: Page
+// US: US08 (Đăng ký lịch rảnh)
+// =============================================================================
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Check, X, Send, RefreshCw } from "lucide-react";
-import { useAuth } from "../../context/AuthContext.jsx";
+import { useAuth } from "../../../context/AuthContext.jsx";
 import {
   getMyAvailability,
   saveMyAvailability,
   subscribeAvailability,
   addDays,
   toISO,
-} from "../../services/availabilityService.js";
-import { toVN, getNow, mondayOf, startOfDay } from "../../utils/dateUtils.js";
-import { useLiveData } from "../../hooks/useLiveData.js";
+  countAvailabilitySlots,
+} from "../../../services/availabilityService.js";
+import { toVN, getNow, mondayOf, startOfDay } from "../../../utils/dateUtils.js";
+import { useLiveData } from "../../../hooks/useLiveData.js";
 import {
   PageCard,
   PageHeader,
   PeriodControl,
   Alert,
-} from "../../components/PageKit.jsx";
-import NoticeBar from "../../shared/NoticeBar.jsx";
-import Button from "../../components/Button.jsx";
-import Modal from "../../components/Modal.jsx";
-import WeekShiftGrid from "../../shared/WeekShiftGrid.jsx";
-import { countAvailabilitySlots } from "../manager/availability/availabilityHelpers.js";
-import STAFF_LAYOUT from "../../shared/layoutTokens.js";
-
-function formatSubmittedAt(iso) {
-  if (!iso) return "";
-  try {
-    const d = new Date(iso);
-    const pad = (n) => String(n).padStart(2, "0");
-    return `Đã gửi lúc ${pad(d.getHours())}:${pad(d.getMinutes())} · ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
-  } catch {
-    return "";
-  }
-}
+} from "../../../components/PageKit.jsx";
+import NoticeBar from "../../../shared/NoticeBar.jsx";
+import Button from "../../../components/Button.jsx";
+import WeekShiftGrid from "../../../shared/WeekShiftGrid.jsx";
+import STAFF_LAYOUT from "../../../shared/layoutTokens.js";
+import { formatSubmittedAt } from "./availabilityHelpers.js";
+import { CopyConfirmModal } from "./AvailabilityModals.jsx";
 
 export default function AvailabilityPage() {
   const { user } = useAuth();
@@ -308,7 +294,7 @@ export default function AvailabilityPage() {
 
   return (
     <div className={STAFF_LAYOUT.blockGap}>
-      {/* 1. PageHeader: Breadcrumb, icon trong ô #CBE3F0, tiêu đề ~22px, mô tả */}
+      {/* ===== VÙNG 1: PAGE HEADER & THAO TÁC ===== */}
       <PageHeader
         icon="calendarClock"
         breadcrumb={["Lịch và ca", "Đăng ký rảnh/bận"]}
@@ -316,7 +302,7 @@ export default function AvailabilityPage() {
         description="Chọn các ca bạn có thể làm việc (Rảnh) hoặc bận (Bận) trong tuần tới để phục vụ việc xếp lịch tự động."
       />
 
-      {/* 2. THANH THÔNG BÁO HẠN CHÓT: Nằm NGOÀI PageCard, đúng kiểu chuẩn NoticeBar */}
+      {/* ===== VÙNG 2: THANH THÔNG BÁO HẠN CHÓT ===== */}
       {deadlineInfo && (
         deadlineInfo.isExpired ? (
           <NoticeBar
@@ -686,35 +672,15 @@ export default function AvailabilityPage() {
         </div>
       </PageCard>
 
-      {/* MODAL XÁC NHẬN GHI ĐÈ KHI SAO CHÉP TUẦN TRƯỚC */}
-      <Modal
-        isOpen={confirmModalOpen}
-        title="Xác nhận sao chép lịch tuần trước"
+      {/* ===== VÙNG 3: HỘP THOẠI XÁC NHẬN SAO CHÉP ===== */}
+      <CopyConfirmModal
+        open={confirmModalOpen}
         onClose={() => setConfirmModalOpen(false)}
-      >
-        <div className="space-y-4">
-          <p className="text-[14px] text-slate-600">
-            Bạn đang có thay đổi chưa lưu trên lưới đăng ký hiện tại. Sao chép lịch từ tuần trước sẽ ghi đè toàn bộ các lựa chọn này. Bạn có chắc chắn muốn tiếp tục?
-          </p>
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-            <Button
-              variant="outline"
-              onClick={() => setConfirmModalOpen(false)}
-            >
-              Hủy
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setConfirmModalOpen(false);
-                applyCopyPreviousWeek();
-              }}
-            >
-              Xác nhận sao chép
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        onConfirm={() => {
+          setConfirmModalOpen(false);
+          applyCopyPreviousWeek();
+        }}
+      />
     </div>
   );
 }
