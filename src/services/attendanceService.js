@@ -108,8 +108,8 @@ export async function submitExplanation(payload) {
   return mockSubmitExplanation(payload);
 }
 
-export async function listMyExplanations(options) {
-  return mockListMyExplanations(options);
+export function listMyExplanations(options) {
+  return mockListMyExplanations(options) || [];
 }
 
 export async function cancelExplanation(id) {
@@ -117,8 +117,8 @@ export async function cancelExplanation(id) {
   return mockCancelExplanation(id);
 }
 
-export async function listExplanationsForManager(options) {
-  return mockListExplanationsForManager(options);
+export function listExplanationsForManager(options) {
+  return mockListExplanationsForManager(options) || [];
 }
 
 export async function approveExplanation(explanationId, options) {

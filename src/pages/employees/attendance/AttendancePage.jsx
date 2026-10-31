@@ -190,8 +190,8 @@ export default function AttendancePage() {
       setRecords(myRecords);
 
       // Giải trình của chính mình
-      const exps = listMyExplanations();
-      setMyExplanations(exps);
+      const exps = await listMyExplanations();
+      setMyExplanations(Array.isArray(exps) ? exps : []);
     } catch (err) {
       showToast("error", err.message || "Không thể tải dữ liệu chấm công.");
     } finally {
@@ -354,7 +354,8 @@ export default function AttendancePage() {
       const isAbsent = rawSt === "absent" || (!r.checkIn && !r.check_in_at);
       if (!isMissingCheckout && !isAbsent) return false;
       if (r.locked) return false;
-      const hasPending = myExplanations.some(
+      const safeExps = Array.isArray(myExplanations) ? myExplanations : [];
+      const hasPending = safeExps.some(
         (e) => (e.shiftId === r.shift_id || e.attendanceId === r.id) && e.status === "pending",
       );
       return !hasPending;
@@ -475,8 +476,9 @@ export default function AttendancePage() {
 
     const totalHours = (totalMonthMinutes / 60).toFixed(1);
     const latePct = completedShifts > 0 ? Math.round((lateCount / completedShifts) * 100) : 0;
-    const pendingExplanations = myExplanations.filter((e) => e.status === "pending");
-    const approvedExplanations = myExplanations.filter((e) => e.status === "approved");
+    const safeExps = Array.isArray(myExplanations) ? myExplanations : [];
+    const pendingExplanations = safeExps.filter((e) => e.status === "pending");
+    const approvedExplanations = safeExps.filter((e) => e.status === "approved");
 
     return [
       {
@@ -571,9 +573,10 @@ export default function AttendancePage() {
 
   // Bộ lọc danh sách giải trình
   const filteredExplanations = useMemo(() => {
-    if (!searchQuery.trim()) return myExplanations;
+    const safeExps = Array.isArray(myExplanations) ? myExplanations : [];
+    if (!searchQuery.trim()) return safeExps;
     const q = stripAccents(searchQuery);
-    return myExplanations.filter((e) => {
+    return safeExps.filter((e) => {
       const dateStr = formatDate(e.date);
       const name = stripAccents(e.shiftName || "");
       const reason = stripAccents(e.reason || "");
@@ -1112,7 +1115,7 @@ export default function AttendancePage() {
           <StatusTabs
             tabs={[
               { id: "history", label: "Lịch sử chấm công" },
-              { id: "explanations", label: `Giải trình của tôi (${myExplanations.length})` },
+              { id: "explanations", label: `Giải trình của tôi (${Array.isArray(myExplanations) ? myExplanations.length : 0})` },
             ]}
             value={historySectionTab}
             onChange={setHistorySectionTab}
