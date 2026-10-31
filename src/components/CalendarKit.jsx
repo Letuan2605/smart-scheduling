@@ -1,0 +1,603 @@
+/**
+ * File: src/components/CalendarKit.jsx
+ * Bộ thành phần Lịch & Phân ca: WeekGrid, WeekShiftGrid, ShiftBlock, ShiftModal, CalendarToolbar, ScheduleCell, AttendanceGrid
+ */
+
+import { useMemo } from "react";
+import { Clock, Calendar, ChevronLeft, ChevronRight, UserRound } from "lucide-react";
+import { getNow, pad } from "../lib/dateUtils.js";
+import { getShiftTheme } from "../lib/shiftColors.js";
+import { STAFF_LAYOUT } from "../lib/layoutTokens.js";
+import { Modal, Button } from "./FormKit.jsx";
+import { roleLabel } from "./PageKit.jsx";
+
+// =============================================================================
+// 1. SCHEDULE CELL COMPONENTS
+// =============================================================================
+
+export function DayHeaderCell({ label, date, isToday, isWeekend, className = "" }) {
+  return (
+    <th
+      className={`sticky top-0 z-20 border-b border-slate-200 px-1 py-2 text-center ${
+        isToday ? "bg-[#F0F6FB]" : "bg-white"
+      } ${className}`}
+    >
+      <span className={`block text-[12px] font-semibold ${isWeekend ? "text-rose-500" : isToday ? "text-[#0F172A]" : "text-slate-700"}`}>
+        {label}
+      </span>
+      {date && <span className={`block text-[11px] font-normal ${isToday ? "text-[#0F172A]/80" : "text-slate-500"}`}>{date}</span>}
+    </th>
+  );
+}
+
+export function EmployeeRoleTag({ name, roleTag, id }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded border border-slate-200/80 bg-white/90 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 shadow-2xs">
+      <span>{name}</span>
+      {(roleTag || id) && (
+        <span className="text-[10px] text-slate-400">({roleTag || id})</span>
+      )}
+    </span>
+  );
+}
+
+export function ScheduleShiftCard({
+  shiftId = "morning",
+  name,
+  start,
+  end,
+  isUnderstaffed = false,
+  missingCount = 0,
+  onClick,
+}) {
+  if (isUnderstaffed) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="w-full rounded-lg border border-dashed border-rose-300 bg-rose-50/60 p-2 text-left transition-colors hover:bg-rose-100/60"
+      >
+        <span className="block text-[12px] font-semibold text-rose-700">{name || "Ca làm"}</span>
+        <span className="block text-[11px] text-rose-500">Thiếu {missingCount} người</span>
+      </button>
+    );
+  }
+
+  const theme = getShiftTheme(shiftId);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        backgroundColor: theme.bg,
+        borderLeftColor: theme.border,
+        borderLeftWidth: "3px",
+      }}
+      className="w-full rounded-lg border border-slate-200/80 p-2 text-left shadow-2xs transition-all hover:brightness-95"
+    >
+      <span className="block text-[12px] font-semibold" style={{ color: theme.text }}>
+        {name || theme.shiftName}
+      </span>
+      {(start || end) && (
+        <span className="block text-[11px] text-slate-600 tabular-nums">
+          {start} - {end}
+        </span>
+      )}
+    </button>
+  );
+}
+
+export function EmptyShiftCell() {
+  return (
+    <div className="flex h-11 w-full items-center justify-center rounded-lg border border-[#E5ECF1] bg-[#FAFBFC]" />
+  );
+}
+
+const ATTENDANCE_CELL_THEMES = {
+  "On-Time": "border-emerald-200 bg-emerald-50 text-emerald-800",
+  Late: "border-amber-200 bg-amber-50 text-amber-800",
+  "Early-Departure": "border-sky-200 bg-sky-50 text-sky-800",
+  Absent: "border-rose-200 bg-rose-50 text-rose-700",
+  "Missing-Checkout": "border-purple-200 bg-purple-50 text-purple-800",
+  "On-Leave": "border-purple-200 bg-purple-50 text-purple-800",
+  "In-Progress": "border-[#3F62C4]/30 bg-[#EEF2FB] text-[#314FA4]",
+  Upcoming: "border-slate-200 bg-slate-50 text-slate-600",
+};
+
+export function AttendanceCellCard({ r, dim, onSelect, status, checkIn, checkOut, onClick }) {
+  if (r) {
+    const missing = r.status === "Missing-Checkout";
+    const absent = r.status === "Absent";
+    const upcoming = r.status === "Upcoming";
+    const onLeave = r.status === "On-Leave";
+    const inProgress = r.status === "In-Progress";
+
+    const tip = [
+      `Ca ${r.shiftName} (${r.scheduled})`,
+      absent
+        ? "Vắng mặt"
+        : upcoming
+        ? "Chưa diễn ra"
+        : onLeave
+        ? "Nghỉ phép"
+        : `Vào ${r.checkIn || "—"} • Ra ${r.checkOut || "—"}`,
+      r.status,
+      r.adjusted ? "Đã chỉnh sửa" : null,
+      r.locked ? "Bản ghi đã khóa" : "Bấm để điều chỉnh",
+    ]
+      .filter(Boolean)
+      .join(" • ");
+
+    const theme = ATTENDANCE_CELL_THEMES[r.status] || "border-slate-200 bg-slate-50 text-slate-700";
+
+    return (
+      <button
+        type="button"
+        onClick={() => onSelect?.(r)}
+        disabled={r.locked}
+        title={tip}
+        className={`relative h-12 w-full rounded-lg border p-1 text-[10px] leading-tight transition ${theme} ${
+          dim ? "opacity-25" : ""
+        } ${r.locked ? "cursor-not-allowed opacity-60" : "hover:ring-2 hover:ring-[#3F62C4]/30"}`}
+      >
+        {absent ? (
+          <span className="block text-[11px] font-semibold">Vắng</span>
+        ) : upcoming ? (
+          <span className="block text-[10px] font-medium text-slate-500">Chưa bắt đầu</span>
+        ) : onLeave ? (
+          <span className="block text-[11px] font-semibold text-purple-700">Nghỉ</span>
+        ) : (
+          <>
+            <span className="block text-[11px] font-semibold">{r.checkIn || (inProgress ? "Chờ vào" : "--:--")}</span>
+            <span className="block opacity-80">{r.checkOut || (inProgress ? "Đang làm" : missing ? "?" : "")}</span>
+          </>
+        )}
+        {r.adjusted && <span className="absolute right-1 top-0.5 text-[9px] opacity-70">✎</span>}
+      </button>
+    );
+  }
+
+  const isAbsent = status === "Absent";
+  const isLeave = status === "On-Leave";
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`w-full rounded-lg border p-1.5 text-center text-[11px] transition-all hover:shadow-xs ${
+        isAbsent
+          ? "border-rose-300 bg-rose-50 text-rose-700"
+          : isLeave
+          ? "border-purple-300 bg-purple-50 text-purple-700"
+          : "border-slate-200 bg-slate-50 text-slate-800"
+      }`}
+    >
+      <span className="block font-semibold">{status}</span>
+      {checkIn && <span className="block text-[10px] text-slate-500">{checkIn} - {checkOut || "—"}</span>}
+    </button>
+  );
+}
+
+// =============================================================================
+// 2. SHIFT BLOCK & SHIFT MODAL
+// =============================================================================
+
+export function ShiftBlock({
+  shift,
+  onClick,
+  className = "",
+  compact = false,
+}) {
+  const colors = getShiftTheme(shift);
+  const shiftName = shift?.shiftName || shift?.name || colors.shiftName;
+  const startTime = shift?.startTime || shift?.start || "00:00";
+  const endTime = shift?.endTime || shift?.end || "00:00";
+  const role = shift?.roleTag || shift?.role || "";
+  const isLeave = shift?.isLeave || shift?.type === "leave";
+
+  if (isLeave) {
+    return (
+      <div
+        onClick={onClick}
+        className={`rounded-xl border border-purple-200 bg-purple-50/90 p-2.5 transition-all text-left ${
+          onClick ? "cursor-pointer hover:bg-purple-100 hover:shadow-xs active:scale-[0.99]" : ""
+        } ${className}`}
+        style={{ borderLeftWidth: "4px", borderLeftColor: "#9333EA" }}
+      >
+        <div className="flex items-center gap-1.5 text-purple-900">
+          <span className="text-[14px]">🏖️</span>
+          <span className="font-semibold text-[15px]">Nghỉ phép</span>
+        </div>
+        {shift?.reason && (
+          <p className="mt-1 text-[13px] text-purple-700 italic truncate">{shift.reason}</p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}
+      className={`rounded-xl border border-slate-200/80 ${
+        compact ? "p-1.5 sm:p-2" : "p-2.5 sm:p-3"
+      } transition-all text-left ${
+        onClick
+          ? "cursor-pointer hover:shadow-sm hover:brightness-[0.98] active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-[#4A6FD0] focus-visible:outline-none"
+          : ""
+      } ${className}`}
+      style={{
+        borderLeftWidth: "4px",
+        borderLeftColor: colors.border,
+        backgroundColor: colors.bg,
+      }}
+    >
+      <div className="flex items-center justify-between gap-1">
+        <span className="text-[14.5px] font-semibold text-[#0F172A]">{shiftName}</span>
+        {role && (
+          <span className="rounded-md border border-slate-200/80 bg-white/90 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
+            {role}
+          </span>
+        )}
+      </div>
+      <div className="mt-1 flex items-center gap-1 text-[13px] text-slate-600">
+        <Clock className="h-3.5 w-3.5 shrink-0 opacity-70" />
+        <span className="tabular-nums">{startTime} - {endTime}</span>
+      </div>
+    </div>
+  );
+}
+
+export function ShiftModal({
+  shift,
+  onClose,
+  onExchange,
+  onLeave,
+  isStaff = true,
+}) {
+  if (!shift) return null;
+
+  const colors = getShiftTheme(shift);
+  const isLeave = shift.isLeave || shift.type === "leave";
+
+  return (
+    <Modal
+      open={Boolean(shift)}
+      onClose={onClose}
+      title={isLeave ? "Chi tiết ngày nghỉ phép" : "Chi tiết ca làm việc"}
+      maxWidth="max-w-lg"
+    >
+      <div className="space-y-4 text-left py-1">
+        {isLeave ? (
+          <div className="rounded-xl border border-purple-200 bg-purple-50/80 p-4 space-y-2.5">
+            <p className="text-[17px] font-bold text-purple-900">
+              🏖️ {shift.title || "Nghỉ phép"}
+            </p>
+            <p className="text-[14px] text-purple-800">
+              Ngày nghỉ: <span className="font-semibold">{shift.isoDate || shift.date}</span>
+            </p>
+            <p className="text-[14px] text-purple-800">
+              Loại nghỉ: <span className="font-semibold">{shift.leaveTypeName || "Nghỉ phép cá nhân"}</span>
+            </p>
+            {shift.reason && (
+              <p className="text-[13.5px] text-purple-700 italic">
+                Lý do: {shift.reason}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div
+            className="rounded-xl border border-slate-200 p-4 space-y-3"
+            style={{
+              borderLeftWidth: "4px",
+              borderLeftColor: colors.border,
+              backgroundColor: colors.bg,
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[17px] font-bold text-slate-900">
+                {shift.shiftName || shift.name}
+              </span>
+              {(shift.roleTag || shift.role) && (
+                <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[12px] font-medium text-slate-800">
+                  {roleLabel(shift.roleTag || shift.role)}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 text-[14px] text-slate-700">
+              <Calendar className="h-4 w-4 text-slate-500" />
+              <span>{shift.dateFormatted || shift.isoDate || shift.date}</span>
+            </div>
+
+            <div className="flex items-center gap-2 text-[14px] text-slate-700">
+              <Clock className="h-4 w-4 text-slate-500" />
+              <span className="tabular-nums font-medium">
+                {shift.startTime || shift.start} - {shift.endTime || shift.end}
+              </span>
+            </div>
+
+            {shift.employeeName && (
+              <div className="flex items-center gap-2 text-[14px] text-slate-700">
+                <UserRound className="h-4 w-4 text-slate-500" />
+                <span>Nhân viên: <span className="font-medium text-slate-900">{shift.employeeName}</span></span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {isStaff && !isLeave && (
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            {onExchange && (
+              <Button variant="outline" size="sm" onClick={() => onExchange(shift)}>
+                Đổi ca
+              </Button>
+            )}
+            {onLeave && (
+              <Button variant="outline" size="sm" onClick={() => onLeave(shift)}>
+                Xin nghỉ phép
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+// =============================================================================
+// 3. CALENDAR TOOLBAR
+// =============================================================================
+
+export function CalendarToolbar({
+  periodLabel,
+  onPrev,
+  onNext,
+  onToday,
+  className = "",
+}) {
+  return (
+    <div className={`flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 ${className}`}>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={onToday}
+          className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-[15px] font-medium text-[#0F172A] shadow-2xs transition-all hover:bg-slate-50 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#0F172A] cursor-pointer"
+        >
+          Hôm nay
+        </button>
+
+        <div className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white shadow-2xs">
+          <div className="flex items-center gap-2 px-3.5 text-slate-800">
+            <Calendar className="h-4 w-4 shrink-0 text-slate-500" />
+            <span className="text-[15px] font-medium tabular-nums text-slate-900">
+              {periodLabel || "Tuần hiện tại"}
+            </span>
+          </div>
+
+          <span className="h-5 w-px bg-slate-200" />
+
+          <button
+            type="button"
+            onClick={onPrev}
+            title="Kỳ trước"
+            aria-label="Kỳ trước"
+            className="flex h-full w-9 items-center justify-center text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 cursor-pointer"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+
+          <span className="h-5 w-px bg-slate-200" />
+
+          <button
+            type="button"
+            onClick={onNext}
+            title="Kỳ sau"
+            aria-label="Kỳ sau"
+            className="flex h-full w-9 items-center justify-center text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 cursor-pointer"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// =============================================================================
+// 4. WEEK GRID & WEEK SHIFT GRID
+// =============================================================================
+
+const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+export function WeekGrid({
+  days = [],
+  employees = [],
+  renderCell,
+  summaryColumns = [],
+  legend = null,
+  emptyCell = "—",
+  employeeWidth = 200,
+  dayMinWidth = 64,
+  maxHeight = null,
+  onEmployeeClick = null,
+  className = "",
+}) {
+  const today = useMemo(() => {
+    const now = getNow();
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  }, []);
+
+  const normalizedDays = useMemo(() => {
+    return days.map((d, index) => {
+      if (typeof d === "string") {
+        const dt = new Date(`${d}T00:00:00`);
+        const wd = dt.getDay();
+        return {
+          iso: d,
+          label: WEEKDAYS[wd],
+          dateStr: `${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}`,
+          isToday: d === today,
+          isWeekend: wd === 0 || wd === 6,
+          dayIndex: index,
+        };
+      }
+      return {
+        ...d,
+        iso: d.iso || d.dateIso || d.date,
+        label: d.label || d.dayName,
+        dateStr: d.dateStr || d.dateVn,
+        isToday: d.isToday ?? (d.iso === today),
+        isWeekend: d.isWeekend ?? (d.dayIndex === 6),
+        dayIndex: d.dayIndex !== undefined ? d.dayIndex : index,
+      };
+    });
+  }, [days, today]);
+
+  const wrapStyle = maxHeight ? { maxHeight, overflowY: "auto" } : undefined;
+
+  return (
+    <div className={`overflow-x-auto rounded-2xl border border-slate-200/90 shadow-2xs bg-white ${className}`} style={wrapStyle}>
+      <table className="w-full border-collapse text-[13px]">
+        <thead>
+          <tr className="border-b border-slate-200 bg-slate-50/80">
+            <th style={{ width: employeeWidth }} className="sticky left-0 z-30 bg-slate-50/80 px-3 py-2 text-left text-[12px] font-semibold text-slate-700">
+              Nhân viên
+            </th>
+            {normalizedDays.map((d) => (
+              <DayHeaderCell
+                key={d.iso || d.dayIndex}
+                label={d.label}
+                date={d.dateStr}
+                isToday={d.isToday}
+                isWeekend={d.isWeekend}
+                style={{ minWidth: dayMinWidth }}
+              />
+            ))}
+            {summaryColumns.map((col) => (
+              <th key={col.key} className="px-2 py-2 text-center text-[12px] font-semibold text-slate-700">
+                {col.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {employees.map((emp) => (
+            <tr key={emp.id} className="hover:bg-slate-50/50 transition-colors">
+              <td
+                style={{ width: employeeWidth }}
+                className={`sticky left-0 z-10 bg-white px-3 py-2 border-r border-slate-100 ${
+                  onEmployeeClick ? "cursor-pointer hover:bg-slate-50 text-blue-600 font-medium" : ""
+                }`}
+                onClick={onEmployeeClick ? () => onEmployeeClick(emp) : undefined}
+              >
+                <div className="font-semibold text-slate-900">{emp.name}</div>
+                <div className="text-[11px] text-slate-500">{emp.id} {emp.roleTag ? `• ${emp.roleTag}` : ""}</div>
+              </td>
+              {normalizedDays.map((d) => (
+                <td key={d.iso || d.dayIndex} className="p-1.5 align-middle text-center border-r border-slate-100 last:border-r-0">
+                  {renderCell ? renderCell(emp, d) : emptyCell}
+                </td>
+              ))}
+              {summaryColumns.map((col) => (
+                <td key={col.key} className="p-1.5 align-middle text-center font-medium text-slate-700">
+                  {col.render ? col.render(emp) : emp[col.key] ?? emptyCell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {legend && <div className="p-3 border-t border-slate-100 bg-slate-50/40">{legend}</div>}
+    </div>
+  );
+}
+
+export function WeekShiftGrid({
+  days = [],
+  shifts = [],
+  renderCell,
+  className = "",
+}) {
+  const shiftList =
+    Array.isArray(shifts) && shifts.length > 0
+      ? shifts
+      : [
+          { id: "shift_1", name: "Sáng", start: "06:00", end: "12:00" },
+          { id: "shift_2", name: "Chiều", start: "12:00", end: "17:00" },
+          { id: "shift_3", name: "Tối", start: "17:00", end: "22:00" },
+        ];
+
+  return (
+    <div className={`${STAFF_LAYOUT.grid.container} ${className}`}>
+      <table className={STAFF_LAYOUT.grid.table}>
+        <thead>
+          <tr className="border-b border-slate-200">
+            <th style={{ width: STAFF_LAYOUT.grid.cornerWidth }} className={STAFF_LAYOUT.grid.cornerTh}>
+              {STAFF_LAYOUT.grid.cornerLabel}
+            </th>
+            {days.map((day) => {
+              const isToday = day.isToday || day.dateIso === day.todayIso;
+              return (
+                <th
+                  key={day.dateIso || day.isoDate || day.dayName}
+                  className={`${STAFF_LAYOUT.grid.dayTh} ${isToday ? STAFF_LAYOUT.grid.todayBg : STAFF_LAYOUT.grid.defaultDayBg}`}
+                >
+                  <div className={STAFF_LAYOUT.grid.dayNameText}>{day.dayName || day.label}</div>
+                  <div className={STAFF_LAYOUT.grid.dayDateText}>{day.dateVn || day.dateFormatted}</div>
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {shiftList.map((shift) => (
+            <tr key={shift.id || shift.name} className="hover:bg-slate-50/30">
+              <td className={STAFF_LAYOUT.grid.shiftLabelTd}>
+                <div className={STAFF_LAYOUT.grid.shiftNameText}>{shift.name}</div>
+                <div className={STAFF_LAYOUT.grid.shiftTimeText}>{shift.start} - {shift.end}</div>
+              </td>
+              {days.map((day) => (
+                <td key={day.dateIso || day.isoDate || day.dayName} className={STAFF_LAYOUT.grid.cellTd}>
+                  {renderCell ? renderCell(shift, day) : null}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function AttendanceGrid({ days = [], employees = [], renderCell, maxHeight, className = "" }) {
+  return (
+    <WeekGrid
+      days={days}
+      employees={employees}
+      renderCell={renderCell}
+      maxHeight={maxHeight}
+      className={className}
+    />
+  );
+}
+
+export function CalendarView(props) {
+  return <WeekGrid {...props} />;
+}
+
+export default {
+  DayHeaderCell,
+  EmployeeRoleTag,
+  ScheduleShiftCard,
+  AttendanceCellCard,
+  ShiftBlock,
+  ShiftModal,
+  CalendarToolbar,
+  WeekGrid,
+  WeekShiftGrid,
+  AttendanceGrid,
+  CalendarView,
+};

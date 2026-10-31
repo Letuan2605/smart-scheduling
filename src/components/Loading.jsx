@@ -1,3 +1,3 @@
-export default function Loading({ text = "Đang tải..." }) {
-  return <p>{text}</p>;
-}
+import { Loading } from "./FormKit.jsx";
+export default Loading;
+export { Loading };

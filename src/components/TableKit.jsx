@@ -1,9 +1,12 @@
+/**
+ * File: src/components/TableKit.jsx
+ * Bộ thành phần Bảng & Phân trang: Table, TablePagination, StatusBadge, Avatar, RowActions
+ */
+
 import { useEffect, useRef, useState } from "react";
+import { Pagination } from "./PageKit.jsx";
 
-// Các ô dùng chung bên trong bảng (dùng cùng components/Table.jsx): người, huy hiệu trạng thái, nút ⋮.
-// Đặt file tại: src/components/TableKit.jsx
-
-// ---------- ảnh đại diện chữ cái đầu ----------
+// ---------- initialsOf ----------
 export const initialsOf = (name = "") => {
   const p = name.trim().split(/\s+/).filter(Boolean);
   if (p.length === 0) return "?";
@@ -39,9 +42,7 @@ export function Person({ name, sub }) {
   );
 }
 
-// ---------- huy hiệu trạng thái: MỘT cỡ duy nhất cho mọi trang ----------
-// Quy chuẩn: rounded-full px-2.5 py-0.5 text-[12px] font-medium, có chấm tròn h-1.5 w-1.5
-// Màu: thành công emerald, cảnh báo amber, lỗi rose, trung tính/chưa diễn ra slate
+// ---------- huy hiệu trạng thái ----------
 const TONES = {
   success: { bg: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
   warning: { bg: "bg-amber-50 text-amber-700", dot: "bg-amber-500" },
@@ -77,7 +78,6 @@ export function StatusPill({ hex = "#94a3b8", tone, children, className = "" }) 
 export const StatusBadge = StatusPill;
 
 // ---------- nút "⋮" + menu thao tác ----------
-// items: [{ label, onClick, disabled?, danger? }]
 export function RowActions({ items, label = "Thao tác" }) {
   const btnRef = useRef(null);
   const menuRef = useRef(null);
@@ -100,7 +100,7 @@ export function RowActions({ items, label = "Thao tác" }) {
   }, [anchor]);
 
   const toggle = (e) => {
-    e.stopPropagation(); // không kích hoạt "bấm cả dòng"
+    e.stopPropagation();
     if (anchor) return setAnchor(null);
     const r = e.currentTarget.getBoundingClientRect();
     setAnchor({ right: r.right, top: r.top, bottom: r.bottom });
@@ -157,5 +157,183 @@ export function RowActions({ items, label = "Thao tác" }) {
         </div>
       )}
     </>
+  );
+}
+
+// ---------- TABLE CHÍNH ----------
+export function Table({
+  columns = [],
+  rows = [],
+  footer,
+  maxHeight,
+  onRowClick,
+  minWidth,
+  variant = "default",
+  rowClassName,
+  rowAriaLabel,
+}) {
+  const safeColumns = Array.isArray(columns) ? columns : [];
+  const safeRows = Array.isArray(rows) ? rows : [];
+  const alignClass = (c) => {
+    if (c.align === "center") return "text-center";
+    if (c.align === "right") return "text-right";
+    return "text-left";
+  };
+  const clean = variant === "clean";
+
+  const wrapStyle = maxHeight ? { maxHeight, overflowY: "auto" } : undefined;
+  const tableStyle = minWidth ? { minWidth } : undefined;
+
+  if (clean) {
+    const last = safeColumns.length - 1;
+    return (
+      <div className="overflow-x-auto rounded-2xl border border-slate-200/90 shadow-2xs" style={wrapStyle}>
+        <table className="w-full text-[14px]" style={tableStyle}>
+          <thead>
+            <tr className="bg-slate-50/80 border-b border-slate-200/80">
+              {safeColumns.map((c, i) => (
+                <th
+                  key={c.key}
+                  style={c.width ? { width: c.width } : undefined}
+                  className={`whitespace-nowrap bg-slate-50/80 px-4 py-3.5 text-[13px] font-semibold text-slate-600 ${alignClass(c)} ${
+                    i === 0 ? "rounded-tl-2xl" : ""
+                  } ${i === last ? "rounded-tr-2xl" : ""} ${maxHeight ? "sticky top-0 z-10" : ""}`}
+                >
+                  {c.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 text-[14px] text-slate-800">
+            {safeRows.map((row, i) => (
+              <tr
+                key={row.id ?? i}
+                tabIndex={onRowClick ? 0 : undefined}
+                role={onRowClick ? "button" : undefined}
+                aria-label={rowAriaLabel ? rowAriaLabel(row) : (onRowClick ? "Xem chi tiết" : undefined)}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                onKeyDown={onRowClick ? (e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onRowClick(row);
+                  }
+                } : undefined}
+                className={`transition-colors ${
+                  onRowClick
+                    ? "cursor-pointer hover:bg-slate-50/80 focus-visible:outline-none focus-visible:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0F172A]"
+                    : "cursor-default"
+                } ${rowClassName ? rowClassName(row) : row.className ?? ""}`}
+              >
+                {safeColumns.map((c) => (
+                  <td
+                    key={c.key}
+                    style={c.width ? { width: c.width } : undefined}
+                    className={`px-4 py-3.5 align-middle ${alignClass(c)} ${c.className ?? ""}`}
+                  >
+                    {c.render ? c.render(row) : row[c.key]}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+          {footer && (
+            <tfoot>
+              <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                {safeColumns.map((c) => (
+                  <td
+                    key={c.key}
+                    style={c.width ? { width: c.width } : undefined}
+                    className={`px-4 py-3.5 align-middle tabular-nums ${alignClass(c)}`}
+                  >
+                    {footer[c.key] ?? ""}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+    );
+  }
+
+  return (
+    <div className="overflow-x-auto" style={wrapStyle}>
+      <table className="w-full border-collapse text-sm" style={tableStyle}>
+        <thead>
+          <tr>
+            {safeColumns.map((c) => (
+              <th
+                key={c.key}
+                style={c.width ? { width: c.width } : undefined}
+                className={`whitespace-nowrap px-3 py-2.5 text-[12px] font-semibold text-[#59667a] ${alignClass(c)}`}
+              >
+                {c.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {safeRows.map((row, i) => (
+            <tr
+              key={row.id ?? i}
+              onClick={onRowClick ? () => onRowClick(row) : undefined}
+              className={`${i % 2 === 0 ? "bg-white" : "bg-[#fafbfe]"} ${onRowClick ? "cursor-pointer" : "cursor-default"}`}
+            >
+              {safeColumns.map((c) => (
+                <td
+                  key={c.key}
+                  style={c.width ? { width: c.width } : undefined}
+                  className={`px-3 py-3 align-middle text-[12px] text-[#2e384a] ${alignClass(c)}`}
+                >
+                  {c.render ? c.render(row) : row[c.key]}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+        {footer && (
+          <tfoot>
+            <tr className="border-t-2 border-slate-200 bg-[#fafbfe] font-semibold text-[#141f33]">
+              {safeColumns.map((c) => (
+                <td
+                  key={c.key}
+                  style={c.width ? { width: c.width } : undefined}
+                  className={`px-3 py-3 align-middle text-[12px] ${alignClass(c)}`}
+                >
+                  {footer[c.key] ?? ""}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
+      </table>
+    </div>
+  );
+}
+
+export default Table;
+
+// ---------- TABLE PAGINATION ----------
+export function TablePagination({
+  page,
+  pageCount,
+  pageSize,
+  total,
+  unit = "mục",
+  pageSizes = [7, 10, 20],
+  onPageChange,
+  onPageSizeChange,
+}) {
+  return (
+    <Pagination
+      page={page}
+      pageCount={pageCount}
+      pageSize={pageSize}
+      total={total}
+      unit={unit}
+      pageSizes={pageSizes}
+      onPage={onPageChange}
+      onPageSize={onPageSizeChange}
+    />
   );
 }
