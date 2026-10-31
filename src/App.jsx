@@ -20,8 +20,8 @@ import OpenShiftPage from "./pages/manager/openshifts/OpenShiftPage";
 import LeavePage from "./pages/manager/leave/LeavePage";
 import AttendancePage from "./pages/manager/attendance/AttendancePage";
 import PayrollPage from "./pages/manager/payroll/PayrollPage";
-import DashboardPage from "./pages/manager/DashboardPage";
-import ReportPage from "./pages/manager/ReportPage";
+import DashboardPage from "./pages/manager/dashboard/DashboardPage";
+import ReportPage from "./pages/manager/reports/ReportPage";
 import AssistantPage from "./pages/manager/assistant/AssistantPage";
 
 import EmployeeProfilePage from "./pages/employees/ProfilePage";

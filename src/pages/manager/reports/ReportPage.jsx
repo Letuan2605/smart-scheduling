@@ -1,14 +1,14 @@
 import { Link } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
-import Loading from "../../components/Loading";
-import ErrorMessage from "../../components/ErrorMessage";
-import Table from "../../components/Table";
-import { PageCard, ExportButton, Toolbar, Alert, inputClass } from "../../components/PageKit";
-import { PERIOD_OPTIONS } from "../../components/FilterBar";
-import { REPORT_TYPES, PREVIEW_LIMIT } from "./reports/reportData";
-import ReportStatsOverview from "./reports/components/ReportStatsOverview";
-import ReportChartsGrid from "./reports/components/ReportChartsGrid";
-import { useReportData } from "./reports/hooks/useReportData";
+import Loading from "../../../components/Loading";
+import ErrorMessage from "../../../components/ErrorMessage";
+import Table from "../../../components/Table";
+import { PageCard, ExportButton, Toolbar, Alert, inputClass } from "../../../components/PageKit";
+import { PERIOD_OPTIONS } from "../../../components/FilterBar";
+import { REPORT_TYPES, PREVIEW_LIMIT } from "./reportData";
+import ReportStatsOverview from "./components/ReportStatsOverview";
+import ReportChartsGrid from "./components/ReportChartsGrid";
+import { useReportData } from "./hooks/useReportData";
 
 export default function ReportPage() {
   const {

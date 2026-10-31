@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useAuth } from "../../context/AuthContext";
-import Loading from "../../components/Loading";
-import ErrorMessage from "../../components/ErrorMessage";
-import AssistantPanel from "./assistant/AssistantPanel";
+import { useAuth } from "../../../context/AuthContext";
+import Loading from "../../../components/Loading";
+import ErrorMessage from "../../../components/ErrorMessage";
+import AssistantPanel from "../assistant/AssistantPanel";
 import {
   PageCard,
   StatStrip,
@@ -13,17 +13,17 @@ import {
   Alert,
   roleLabel,
   inputClass,
-} from "../../components/PageKit";
-import { PERIODS, SHIFT_OPTIONS } from "./dashboard/dashboardData";
-import { exportDashboardExcel } from "./dashboard/exportDashboardExcel";
-import { useDashboardData } from "./dashboard/hooks/useDashboardData";
-import TodoBlock from "./dashboard/components/TodoBlock";
-import WorkHoursBarBlock from "./dashboard/components/WorkHoursBarBlock";
-import CostChartBlock from "./dashboard/components/CostChartBlock";
-import AttendanceChartBlock from "./dashboard/components/AttendanceChartBlock";
-import FillRateChartBlock from "./dashboard/components/FillRateChartBlock";
-import ScheduleWeekBlock from "./dashboard/components/ScheduleWeekBlock";
-import UnderstaffedBlock from "./dashboard/components/UnderstaffedBlock";
+} from "../../../components/PageKit";
+import { PERIODS, SHIFT_OPTIONS } from "./dashboardData";
+import { exportDashboardExcel } from "./exportDashboardExcel";
+import { useDashboardData } from "./hooks/useDashboardData";
+import TodoBlock from "./components/TodoBlock";
+import WorkHoursBarBlock from "./components/WorkHoursBarBlock";
+import CostChartBlock from "./components/CostChartBlock";
+import AttendanceChartBlock from "./components/AttendanceChartBlock";
+import FillRateChartBlock from "./components/FillRateChartBlock";
+import ScheduleWeekBlock from "./components/ScheduleWeekBlock";
+import UnderstaffedBlock from "./components/UnderstaffedBlock";
 
 /**
  * US28 - Dashboard quản lý (+ US29: Xuất Excel/Báo cáo)
