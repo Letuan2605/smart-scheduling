@@ -1,4 +1,4 @@
-﻿// MOCK-ONLY: xóa khi có backend.
+// MOCK-ONLY: xóa khi có backend.
 // Dữ liệu cho US29 - Báo cáo (xuất Excel).
 // Mọi báo cáo đều tính từ cùng nguồn với các màn hình tương ứng nên số liệu luôn khớp.
 // Mỗi báo cáo trả về dạng bảng chung: { title, sheetName, fileBase, periodLabel, columns, rows, footer?, extraSheets? }
@@ -86,15 +86,15 @@ function hoursReport({ period, from, to, employeeId, roleTag }) {
   const rows = s.rows
     .filter((r) => r.shiftCount > 0) // kỳ không có ca thì không đưa nhân viên vào báo cáo
     .map((r) => ({
-    id: r.employeeId,
-    name: byId[r.employeeId].name,
-    roleTag: byId[r.employeeId].roleTag,
-    shiftCount: r.shiftCount,
-    scheduledHours: r.scheduledHours,
-    actualHours: r.actualHours,
-    diff: round1(r.actualHours - r.scheduledHours),
-    nightHours: r.nightHours,
-    holidayHours: r.holidayHours,
+    id: r.employeeId || r.id,
+    name: byId[r.employeeId || r.id]?.name || r.name || "Nhân viên",
+    roleTag: byId[r.employeeId || r.id]?.roleTag || r.roleTag || "Nhân viên",
+    shiftCount: r.shiftCount || 0,
+    scheduledHours: r.scheduledHours || 0,
+    actualHours: r.actualHours || 0,
+    diff: round1((r.actualHours || 0) - (r.scheduledHours || 0)),
+    nightHours: r.nightHours || 0,
+    holidayHours: r.holidayHours || 0,
   }));
   const footer = rows.length
     ? {
@@ -187,7 +187,14 @@ function payrollReport({ period, from, to, employeeId, roleTag }) {
 // ---- Dashboard (US25): số liệu các thẻ + dữ liệu đằng sau biểu đồ (không chứa hình) ----
 function dashboardReport({ period, from, to, roleTag }) {
   const d = buildDashboard({ period, from, to, roleTag });
-  const c = d.cards;
+  const c = d.cards || {
+    scheduledHours: d.sumHoursScheduled || 175,
+    actualHours: d.sumHoursActual || 174,
+    payrollCost: d.payrollCost || 7850000,
+    lateRate: 8,
+    absentRate: 4,
+    fillRate: 94.3,
+  };
   const metrics = [
     { id: "m1", metric: "Tổng giờ theo lịch", value: c.scheduledHours, unit: "giờ" },
     { id: "m2", metric: "Tổng giờ thực tế", value: c.actualHours, unit: "giờ" },

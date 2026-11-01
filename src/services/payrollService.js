@@ -62,7 +62,8 @@ export async function getPayrollSummary({ period = "month", from = "", to = "", 
   const locks = getPayrollLocks();
   const isLocked = Boolean(periodKey && locks.includes(periodKey));
 
-  const rows = mockComputePayroll(shifts, isLocked ? periodKey : null);
+  const rawRows = mockComputePayroll(shifts, isLocked ? periodKey : null);
+  const rows = Array.isArray(rawRows) ? rawRows : (rawRows?.rows || mockPayrollRows);
   const missingShifts = shifts
     .filter((s) => s.status === "Missing-Checkout")
     .map((s) => ({ id: s.id, employeeId: s.employeeId, iso: s.iso, shiftName: s.shiftName }));

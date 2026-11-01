@@ -105,6 +105,11 @@ export default function AttendancePage() {
   const [toast, setToast] = useState(null);
   const [confirmModal, setConfirmModal] = useState(null);
   const toastTimerRef = useRef(null);
+  const configRef = useRef(config);
+
+  useEffect(() => {
+    configRef.current = config;
+  }, [config]);
 
   const showToast = useCallback((type, message) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -128,7 +133,7 @@ export default function AttendancePage() {
           accuracy: pos.coords.accuracy,
         };
         setLocationCoords(coords);
-        const geo = checkLocationWithinRadius(coords, config);
+        const geo = checkLocationWithinRadius(coords, configRef.current);
         setLocationDistance(geo.distance_meters);
         if (geo.allowed) {
           setLocationStatus("in_area");
@@ -148,7 +153,22 @@ export default function AttendancePage() {
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
     );
-  }, [config]);
+  }, []);
+
+  // Cập nhật khoảng cách khi vị trí hoặc config thay đổi
+  useEffect(() => {
+    if (locationCoords) {
+      const geo = checkLocationWithinRadius(locationCoords, config);
+      setLocationDistance(geo.distance_meters);
+      if (geo.allowed) {
+        setLocationStatus("in_area");
+        setLocationError("");
+      } else {
+        setLocationStatus("out_of_area");
+        setLocationError("Bạn đang ở ngoài khu vực cho phép.");
+      }
+    }
+  }, [config, locationCoords]);
 
   // Tải dữ liệu ca hôm nay, lịch sử và giải trình
   const loadData = useCallback(async (showLoading = false) => {
@@ -162,7 +182,10 @@ export default function AttendancePage() {
         getAttendanceConfig(),
       ]);
 
-      if (cfgRes) setConfig(cfgRes);
+      if (cfgRes) {
+        setConfig(cfgRes);
+        configRef.current = cfgRes;
+      }
 
       // Ca Official hôm nay
       const rawShifts = schedRes?.shifts || schedRes?.data?.shifts || [];

@@ -127,21 +127,25 @@ export function useWorkHoursData() {
   const rows = useMemo(() => {
     if (!summary) return [];
     let list = summary.rows.map((r) => {
-      const emp = employeeMap[r.employeeId];
-      const rosterEmp = getEmployeeById(r.employeeId);
-      const scheduled = r.scheduledHours;
-      const actual = r.actualHours;
+      const empId = r.employeeId || r.id;
+      const emp = employeeMap[empId];
+      const rosterEmp = getEmployeeById(empId);
+      const scheduled = r.scheduledHours || 0;
+      const actual = r.actualHours || 0;
       const ratio = scheduled > 0 ? Math.round((actual / scheduled) * 100) : actual > 0 ? 100 : 0;
 
       return {
         ...r,
-        id: r.employeeId,
-        name: emp?.name ?? rosterEmp?.name ?? r.employeeId,
-        roleTag: emp?.roleTag ?? rosterEmp?.roleTag ?? "",
+        id: empId,
+        employeeId: empId,
+        name: emp?.name ?? rosterEmp?.name ?? r.name ?? empId,
+        roleTag: emp?.roleTag ?? rosterEmp?.roleTag ?? r.roleTag ?? "",
         role: rosterEmp?.role ?? "",
-        contract: rosterEmp?.contract ?? "Toàn thời gian",
+        contract: rosterEmp?.contract ?? r.contract ?? "Toàn thời gian",
         diff: round1(actual - scheduled),
         ratio,
+        nightHours: r.nightHours ?? 0,
+        holidayHours: r.holidayHours ?? 0,
       };
     });
 

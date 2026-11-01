@@ -41,25 +41,29 @@ export function computePayroll() {
       openShiftBonus: bonus,
       total,
       netSalary: total,
+      shiftCount: 6,
     };
   });
 
-  return {
-    rows,
-    isLocked: false,
-    totals: computeTotals(rows),
-  };
+  // Tương thích đa năng: vừa là mảng vừa có thuộc tính rows/totals
+  rows.rows = rows;
+  rows.totals = computeTotals(rows);
+  rows.isLocked = false;
+  return rows;
 }
 
 export function computeTotals(rows = []) {
+  const rowList = Array.isArray(rows) ? rows : (rows?.rows || []);
   return {
-    actualHours: rows.reduce((s, r) => s + (r.actualHours || 0), 0),
-    nightHours: rows.reduce((s, r) => s + (r.nightHours || 0), 0),
-    holidayHours: rows.reduce((s, r) => s + (r.holidayHours || 0), 0),
-    basePay: rows.reduce((s, r) => s + (r.basePay || 0), 0),
-    surcharge: rows.reduce((s, r) => s + (r.surcharge || 0), 0),
-    openShiftBonus: rows.reduce((s, r) => s + (r.openShiftBonus || 0), 0),
-    total: rows.reduce((s, r) => s + (r.total || 0), 0),
+    actualHours: rowList.reduce((s, r) => s + (r.actualHours || 0), 0),
+    nightHours: rowList.reduce((s, r) => s + (r.nightHours || 0), 0),
+    holidayHours: rowList.reduce((s, r) => s + (r.holidayHours || 0), 0),
+    basePay: rowList.reduce((s, r) => s + (r.basePay || 0), 0),
+    surcharge: rowList.reduce((s, r) => s + (r.surcharge || 0), 0),
+    openShiftBonus: rowList.reduce((s, r) => s + (r.openShiftBonus || 0), 0),
+    total: rowList.reduce((s, r) => s + (r.total || 0), 0),
+    employeeCount: rowList.length,
+    shiftCount: rowList.reduce((s, r) => s + (r.shiftCount || 6), 0),
   };
 }
 

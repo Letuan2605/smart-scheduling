@@ -4,10 +4,27 @@
  */
 
 export function buildDashboard({ from = "2026-10-26", to = "2026-11-01" } = {}) {
+  const cards = {
+    totalShifts: 35,
+    completedShifts: 25,
+    scheduledHours: 175,
+    actualHours: 174,
+    payrollCost: 7850000,
+    lateCount: 2,
+    lateRate: 8,
+    absentCount: 1,
+    absentRate: 4,
+    fillRate: 94.3,
+    fillFilled: 33,
+    fillRequired: 35,
+  };
+
   return {
     periodLabel: "Tuần này (26/10 - 01/11/2026)",
     from: from || "2026-10-26",
     to: to || "2026-11-01",
+    empty: false,
+    cards,
     total: 35,
     completedTotal: 25,
     lateCount: 2,
