@@ -4,7 +4,7 @@
 // Nhiệm vụ: Xử lý đăng nhập, đăng xuất, lưu phiên và kiểm tra phân quyền.
 // =============================================================================
 
-import { mockLogin, mockUsers } from "../mocks/authMock.js";
+import { mockLogin, mockUsers, changeUserPassword } from "../mocks/authMock.js";
 import { ERROR_CODES, AppError } from "./errors.js";
 import { ROLES } from "../lib/constants.js";
 
@@ -103,6 +103,27 @@ export async function logout() {
   return { message: "Đã đăng xuất thành công." };
 }
 
+/**
+ * Đổi mật khẩu cho người dùng hiện tại (US02)
+ */
+export async function changePassword(currentPassword, newPassword) {
+  // BACKEND: Xác thực mật khẩu hiện tại bằng bcrypt, băm mật khẩu mới, cập nhật bảng users, đặt must_change_password = false, ghi audit log
+  const session = getSession();
+  const currentUser = session?.user;
+  if (!currentUser) {
+    throw new AppError(ERROR_CODES.UNAUTHORIZED, "Vui lòng đăng nhập để đổi mật khẩu.", 401);
+  }
+
+  const identifier = currentUser.email || currentUser.userId || currentUser.id;
+  const result = changeUserPassword(identifier, currentPassword, newPassword);
+
+  // Cập nhật lại phiên với mustChangePassword = false
+  const updatedUser = { ...currentUser, mustChangePassword: false };
+  saveSession(updatedUser, session.token, true);
+
+  return { ...result, user: updatedUser };
+}
+
 export async function getSessionAsync() {
   const session = getSession();
   if (session) return session;
@@ -154,6 +175,7 @@ export { ERROR_CODES, AppError };
 export default {
   login,
   logout,
+  changePassword,
   getSession,
   getSessionAsync,
   saveSession,

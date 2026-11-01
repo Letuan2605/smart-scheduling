@@ -47,6 +47,22 @@ export function stripAccents(str) {
     .trim();
 }
 
+/**
+ * Sinh mật khẩu tạm thời ngẫu nhiên (chữ + số, tối thiểu 8 ký tự)
+ */
+export function generateTempPassword(length = 10) {
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";
+  const digits = "23456789";
+  let pass = "";
+  pass += letters.charAt(Math.floor(Math.random() * letters.length));
+  pass += digits.charAt(Math.floor(Math.random() * digits.length));
+  const all = letters + digits;
+  for (let i = 2; i < length; i++) {
+    pass += all.charAt(Math.floor(Math.random() * all.length));
+  }
+  return pass.split("").sort(() => 0.5 - Math.random()).join("");
+}
+
 export default {
   pad,
   formatDate,
@@ -60,4 +76,5 @@ export default {
   fmtHours,
   initialsOf,
   stripAccents,
+  generateTempPassword,
 };

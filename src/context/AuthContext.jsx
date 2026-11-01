@@ -69,8 +69,13 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  // Cập nhật trạng thái sau khi đổi mật khẩu bắt buộc thành công (US02)
+  const completePasswordChange = () => {
+    setUser((prev) => (prev ? { ...prev, mustChangePassword: false } : null));
+  };
+
   return (
-    <AuthContext.Provider value={{ user, saveLogin, login, logout }}>
+    <AuthContext.Provider value={{ user, saveLogin, login, logout, completePasswordChange }}>
       {children}
     </AuthContext.Provider>
   );

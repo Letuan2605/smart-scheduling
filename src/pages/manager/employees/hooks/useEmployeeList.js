@@ -5,9 +5,10 @@ import {
   updateEmployee,
   terminateEmployee,
   reactivateEmployee,
+  resetPassword,
   subscribeEmployees,
 } from "../../../../services/employeeService";
-import { stripAccents } from "../../../../lib/formatters";
+import { stripAccents, generateTempPassword } from "../../../../lib/formatters";
 
 /**
  * Hook quản lý danh sách và nghiệp vụ CRUD nhân viên (US03 / US04 / US05)
@@ -116,6 +117,7 @@ export function useEmployeeList() {
     setModal(null);
     setSelected(null);
     setError("");
+    setCreated(null); // US02: Đóng dialog là xóa mật khẩu tạm, không thể xem lại được nữa
   };
 
   const handleChange = (e) => {
@@ -141,7 +143,12 @@ export function useEmployeeList() {
         role: roles[0] || "Phục vụ",
       });
       if (emp.account) {
-        setCreated({ name: added.name, email: emp.account.email });
+        setCreated({
+          name: added.name,
+          email: emp.account.email,
+          tempPassword: emp.account.tempPassword,
+          isReset: false,
+        });
         setModal("success");
       } else {
         setNotice(`Đã thêm nhân viên ${added.name}.`);
@@ -161,8 +168,6 @@ export function useEmployeeList() {
     if (hasAccount && !form.email?.trim()) return setError("Vui lòng nhập email đăng nhập.");
     if (hasAccount && isEmailTaken(form.email, selected.id))
       return setError("Email đã được sử dụng.");
-    if (hasAccount && form.password?.trim() && form.password.trim().length < 8)
-      return setError("Mật khẩu phải có tối thiểu 8 ký tự.");
 
     const updatedWage = form.hourlyWage ? Number(form.hourlyWage) : selected.hourlyWage || 28000;
 
@@ -178,7 +183,6 @@ export function useEmployeeList() {
         hourlyWage: updatedWage,
         status: form.status || selected.status,
         email: hasAccount ? form.email.trim() : selected.email,
-        password: form.password?.trim() ? form.password.trim() : undefined,
       });
       setNotice(`Đã lưu thay đổi cho ${form.name.trim()}.`);
       closeModal();
@@ -191,17 +195,74 @@ export function useEmployeeList() {
     e.preventDefault();
     if (!form.email?.trim()) return setError("Vui lòng nhập email đăng nhập.");
     if (isEmailTaken(form.email)) return setError("Email này đã được dùng cho tài khoản khác.");
-    if (!form.password?.trim()) return setError("Vui lòng nhập mật khẩu.");
 
+    const tempPassword = generateTempPassword(10);
     try {
       await updateEmployee(selected.id, {
-        account: { email: form.email.trim(), password: form.password, status: "active" },
+        account: {
+          email: form.email.trim(),
+          password: tempPassword,
+          status: "active",
+          mustChangePassword: true,
+        },
       });
-      setCreated({ name: selected.name, email: form.email.trim() });
+      setEmployees((prev) =>
+        prev.map((emp) =>
+          emp.id === selected.id
+            ? {
+                ...emp,
+                account: {
+                  email: form.email.trim(),
+                  password: tempPassword,
+                  status: "active",
+                  mustChangePassword: true,
+                },
+              }
+            : emp
+        )
+      );
+      setCreated({
+        name: selected.name,
+        email: form.email.trim(),
+        tempPassword,
+        isReset: false,
+      });
       setSelected(null);
       setModal("success");
     } catch (err) {
       setError(err.message || "Lỗi khi cấp tài khoản.");
+    }
+  };
+
+  const handleResetPassword = async (emp) => {
+    const tempPassword = generateTempPassword(10);
+    try {
+      await resetPassword(emp.id, tempPassword);
+      setEmployees((prev) =>
+        prev.map((e) =>
+          e.id === emp.id
+            ? {
+                ...e,
+                account: {
+                  ...(e.account || {}),
+                  email: e.account?.email || e.email,
+                  password: tempPassword,
+                  status: "active",
+                  mustChangePassword: true,
+                },
+              }
+            : e
+        )
+      );
+      setCreated({
+        name: emp.name,
+        email: emp.account?.email || emp.email,
+        tempPassword,
+        isReset: true,
+      });
+      setModal("success");
+    } catch (err) {
+      setNotice(`Lỗi khi đặt lại mật khẩu: ${err.message}`);
     }
   };
 
@@ -241,6 +302,7 @@ export function useEmployeeList() {
   const menuItems = (emp) => [
     { label: "Sửa thông tin", onClick: () => openModal("edit", emp) },
     ...(!emp.account ? [{ label: "Cấp tài khoản", onClick: () => openModal("account", emp) }] : []),
+    ...(emp.account ? [{ label: "Đặt lại mật khẩu", onClick: () => handleResetPassword(emp) }] : []),
     ...(emp.status !== "Nghỉ việc"
       ? [{ label: "Cho nghỉ việc", danger: true, onClick: () => openModal("delete", emp) }]
       : [{ label: "Kích hoạt lại", onClick: () => handleReactivate(emp) }]),

@@ -11,6 +11,7 @@ import {
 } from "../mocks/employeeMock.js";
 import { freeFutureShiftsForEmployee } from "./scheduleService.js";
 import { createNotification } from "./notificationService.js";
+import { resetUserPassword, createUserAccount } from "../mocks/authMock.js";
 
 
 let localEmployees = [...mockEmployees];
@@ -60,7 +61,7 @@ export async function create(data) {
   const newEmp = {
     id: `NV${String(localEmployees.length + 1).padStart(3, "0")}`,
     name: data.name,
-    email: data.email || "",
+    email: data.email || (data.account ? data.account.email : ""),
     phone: data.phone || "",
     roles,
     role: roles[0],
@@ -72,7 +73,24 @@ export async function create(data) {
     hourlyRate: Number(data.hourlyRate || data.hourlyWage) || 25000,
     hourlyWage: Number(data.hourlyWage || data.hourlyRate) || 25000,
     avatar: data.avatar || "",
+    account: data.account || null,
   };
+
+  if (data.account) {
+    try {
+      createUserAccount({
+        email: data.account.email,
+        password: data.account.password,
+        name: data.name,
+        roles,
+        employeeId: newEmp.id,
+        mustChangePassword: true,
+      });
+    } catch {
+      /* ignore */
+    }
+  }
+
   localEmployees = [newEmp, ...localEmployees];
   return newEmp;
 }
@@ -98,6 +116,22 @@ export async function update(id, data) {
     }
     return e;
   });
+
+  if (data.account) {
+    try {
+      createUserAccount({
+        email: data.account.email,
+        password: data.account.password,
+        name: data.name || localEmployees.find((e) => e.id === id)?.name,
+        roles: data.roles || ["Phục vụ"],
+        employeeId: id,
+        mustChangePassword: true,
+      });
+    } catch {
+      /* ignore */
+    }
+  }
+
   return localEmployees.find((e) => e.id === id) || { id, ...data };
 }
 export const updateEmployee = update;
@@ -113,10 +147,25 @@ export async function setStatus(id, status) {
 export const setEmployeeStatus = setStatus;
 
 /**
- * Đặt lại mật khẩu nhân viên
+ * Đặt lại mật khẩu nhân viên (US02)
  */
 export async function resetPassword(id, newPassword) {
-  // BACKEND: Đặt lại mật khẩu nhân viên, băm bcrypt và lưu vào bảng users, gửi email thông báo mật khẩu mới
+  // BACKEND: Đặt lại mật khẩu tạm thời ngẫu nhiên cho nhân viên (US02): Băm mật khẩu bằng bcrypt, lưu vào bảng users, gắn cờ must_change_password = true, thu hồi token cũ, gửi email thông báo
+  const emp = localEmployees.find((e) => e.id === id);
+  if (emp) {
+    emp.account = {
+      ...(emp.account || {}),
+      email: emp.account?.email || emp.email,
+      password: newPassword,
+      status: "active",
+      mustChangePassword: true,
+    };
+  }
+  try {
+    resetUserPassword(emp?.account?.email || emp?.email || id, newPassword);
+  } catch {
+    /* ignore if user not in mockUsers */
+  }
   return { success: true, message: "Đặt lại mật khẩu thành công", id, newPassword };
 }
 

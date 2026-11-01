@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Modal } from "../../../components/FormKit";
 import { Button } from "../../../components/FormKit";
-import { EmployeeFields, Field, FormError, PasswordInput, fieldClass } from "./employeeShared";
+import { EmployeeFields, Field, FormError, fieldClass } from "./employeeShared";
+import { generateTempPassword } from "../../../lib/formatters";
 
 const emptyForm = {
   id: "",
@@ -14,8 +15,6 @@ const emptyForm = {
   hourlyWage: 28000,
   createAccount: true,
   email: "",
-  password: "",
-  changePasswordFirstLogin: true,
 };
 
 // Form thêm nhân viên (có thể cấp tài khoản ngay).
@@ -43,14 +42,18 @@ export default function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, 
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const { createAccount, email, password } = form;
+    const { createAccount, email } = form;
 
     if (!form.name.trim()) return setError("Vui lòng nhập họ và tên.");
     if (!form.phone.trim()) return setError("Vui lòng nhập số điện thoại.");
     if (!form.roles || form.roles.length === 0) return setError("Nhân viên phải có ít nhất một Role_Tag");
     if (createAccount && !email.trim()) return setError("Vui lòng nhập email đăng nhập.");
     if (createAccount && isEmailTaken(email)) return setError("Email này đã được dùng cho tài khoản khác.");
-    if (createAccount && !password.trim()) return setError("Vui lòng nhập mật khẩu.");
+
+    let tempPassword = null;
+    if (createAccount) {
+      tempPassword = generateTempPassword(10);
+    }
 
     onCreate({
       id: form.id,
@@ -62,7 +65,15 @@ export default function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, 
       contract: form.contract,
       hourlyWage: Number(form.hourlyWage) || 28000,
       status: "Đang làm việc",
-      account: createAccount ? { email: email.trim(), password, status: "active" } : null,
+      account: createAccount
+        ? {
+            email: email.trim(),
+            password: tempPassword,
+            status: "active",
+            mustChangePassword: true,
+            tempPassword,
+          }
+        : null,
     });
     onClose();
   };
@@ -91,13 +102,12 @@ export default function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, 
               <Field label="Email đăng nhập *">
                 <input type="email" name="email" autoComplete="off" value={form.email} onChange={handleChange} placeholder="nhanvien@gmail.com" className={fieldClass} />
               </Field>
-              <Field label="Mật khẩu *">
-                <PasswordInput name="password" autoComplete="new-password" value={form.password} onChange={handleChange} placeholder="Nhập mật khẩu" />
-              </Field>
-              <label className="flex cursor-pointer items-center gap-2">
-                <input type="checkbox" name="changePasswordFirstLogin" checked={form.changePasswordFirstLogin} onChange={handleChange} className="h-4 w-4" />
-                <span className="text-[13px] text-slate-600">Yêu cầu đổi mật khẩu khi đăng nhập lần đầu</span>
-              </label>
+              <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 text-[13px] text-sky-900 leading-relaxed">
+                <p className="font-semibold text-sky-950">Mật khẩu tạm thời tự động (US02)</p>
+                <p className="mt-0.5 text-sky-800">
+                  Hệ thống tự động sinh mật khẩu tạm thời ngẫu nhiên (chữ + số, $\ge$ 8 ký tự). Mật khẩu chỉ hiển thị 1 lần duy nhất sau khi lưu để sao chép. Nhân viên bắt buộc phải đổi mật khẩu khi đăng nhập lần đầu.
+                </p>
+              </div>
             </div>
           )}
         </div>

@@ -8,12 +8,14 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { ROLES } from "../../lib/constants";
+import MustChangePasswordScreen from "./MustChangePasswordScreen";
 
 import { getDestinationPath, homeOf } from "./routeGuards";
 
 /**
  * Guard bảo vệ các route yêu cầu xác thực và đúng vai trò.
  * Khi chưa đăng nhập, lưu lại location hiện tại vào state.from để redirect lại sau khi đăng nhập.
+ * Khi mustChangePassword = true, chặn mọi truy cập khác và hiển thị màn hình đổi mật khẩu bắt buộc (US02).
  */
 export function Protected({ role, children }) {
   const { user } = useAuth();
@@ -21,6 +23,11 @@ export function Protected({ role, children }) {
 
   if (!user) {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  // US02: Chặn chuyển trang khác khi chưa đổi mật khẩu tạm thời
+  if (user.mustChangePassword) {
+    return <MustChangePasswordScreen />;
   }
 
   const userRole = user.role === "employee" ? ROLES.STAFF : user.role;

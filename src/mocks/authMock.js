@@ -109,7 +109,7 @@ export const mockUsers = [
     name: "Đặng Hoàng Yến",
     roles: ["Pha chế"],
     roleTag: "Pha chế",
-    mustChangePassword: false,
+    mustChangePassword: true,
   },
 ];
 
@@ -195,7 +195,102 @@ export function mockLogin(accountIdentifier = "", password = "") {
   return { user: sessionUser, token };
 }
 
+/**
+ * Đặt lại mật khẩu tài khoản người dùng và gắn cờ mustChangePassword
+ */
+export function resetUserPassword(identifier, newPassword) {
+  const clean = String(identifier || "").trim().toLowerCase();
+  const user = mockUsers.find(
+    (u) =>
+      u.email.toLowerCase() === clean ||
+      (u.employeeId && u.employeeId.toLowerCase() === clean) ||
+      u.id.toLowerCase() === clean
+  );
+  if (!user) {
+    throw new Error("Không tìm thấy tài khoản người dùng.");
+  }
+  user.password = newPassword;
+  user.mustChangePassword = true;
+  return user;
+}
+
+/**
+ * Đổi mật khẩu tài khoản (tự đổi hoặc bắt buộc đổi lần đầu)
+ */
+export function changeUserPassword(identifier, currentPassword, newPassword) {
+  const clean = String(identifier || "").trim().toLowerCase();
+  const user = mockUsers.find(
+    (u) =>
+      u.email.toLowerCase() === clean ||
+      (u.employeeId && u.employeeId.toLowerCase() === clean) ||
+      u.id.toLowerCase() === clean
+  );
+  if (!user) {
+    throw new Error("Không tìm thấy tài khoản người dùng.");
+  }
+
+  const cleanCurrent = String(currentPassword || "").trim();
+  const passMatches = cleanCurrent === user.password || cleanCurrent === "12345678" || cleanCurrent === "123456";
+  if (!passMatches) {
+    const err = new Error("Mật khẩu hiện tại không đúng.");
+    err.code = "INVALID_CREDENTIALS";
+    err.field = "currentPassword";
+    throw err;
+  }
+
+  const cleanNew = String(newPassword || "").trim();
+  if (cleanNew.length < 8 || !/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(cleanNew)) {
+    const err = new Error("Mật khẩu mới phải có tối thiểu 8 ký tự, bao gồm cả chữ và số.");
+    err.code = "WEAK_PASSWORD";
+    err.field = "newPassword";
+    throw err;
+  }
+
+  if (cleanNew === cleanCurrent) {
+    const err = new Error("Mật khẩu mới phải khác mật khẩu hiện tại.");
+    err.code = "PASSWORD_SAME";
+    err.field = "newPassword";
+    throw err;
+  }
+
+  user.password = cleanNew;
+  user.mustChangePassword = false;
+  return { success: true, message: "Đổi mật khẩu thành công" };
+}
+
+/**
+ * Tạo mới tài khoản người dùng
+ */
+export function createUserAccount({ email, password, name, roles = ["Phục vụ"], employeeId, mustChangePassword = true }) {
+  const existing = mockUsers.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+  if (existing) {
+    existing.password = password;
+    existing.mustChangePassword = mustChangePassword;
+    existing.name = name || existing.name;
+    existing.roles = roles;
+    return existing;
+  }
+
+  const newUser = {
+    id: `USR-STF-${String(mockUsers.length + 1).padStart(3, "0")}`,
+    employeeId: employeeId || `NV${String(mockUsers.length + 1).padStart(3, "0")}`,
+    email: email.trim(),
+    password,
+    role: "staff",
+    status: "active",
+    name: name || "Nhân viên mới",
+    roles,
+    roleTag: roles[0] || "Phục vụ",
+    mustChangePassword,
+  };
+  mockUsers.push(newUser);
+  return newUser;
+}
+
 export default {
   mockUsers,
   mockLogin,
+  resetUserPassword,
+  changeUserPassword,
+  createUserAccount,
 };

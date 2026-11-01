@@ -30,8 +30,8 @@ import {
   getMyProfile,
   updateMyProfile,
   update as updateEmployee,
-  resetPassword,
 } from "../../services/employeeService";
+import { changePassword } from "../../services/authService";
 import { PageHeader, PageCard } from "../../components/PageKit";
 import { Button } from "../../components/FormKit";
 import { Modal } from "../../components/FormKit";
@@ -493,7 +493,7 @@ function ReadOnlyField({ label, value, icon: Icon }) {
   );
 }
 
-function ChangePasswordModal({ open, employeeId, onClose, onSuccess }) {
+function ChangePasswordModal({ open, onClose, onSuccess }) {
   const [currentPass, setCurrentPass] = useState("");
   const [newPass, setNewPass] = useState("");
   const [confirmPass, setConfirmPass] = useState("");
@@ -537,7 +537,8 @@ function ChangePasswordModal({ open, employeeId, onClose, onSuccess }) {
 
     setSubmitting(true);
     try {
-      await resetPassword(employeeId, newPass);
+      // BACKEND: Xác thực mật khẩu cũ bằng bcrypt và băm lưu mật khẩu mới
+      await changePassword(currentPass, newPass);
       handleClose();
       onSuccess();
     } catch (err) {

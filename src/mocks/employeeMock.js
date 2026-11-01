@@ -17,6 +17,7 @@ export const mockEmployees = [
     status: "Đang làm việc",
     email: "nguyenvanan@gmail.com",
     avatar: "",
+    account: { email: "nguyenvanan@gmail.com", status: "active" },
   },
   {
     id: "NV002",
@@ -31,6 +32,7 @@ export const mockEmployees = [
     status: "Đang làm việc",
     email: "tranthibich@gmail.com",
     avatar: "",
+    account: { email: "tranthibich@gmail.com", status: "active" },
   },
   {
     id: "NV003",
@@ -45,6 +47,7 @@ export const mockEmployees = [
     status: "Đang làm việc",
     email: "leminhcuong@gmail.com",
     avatar: "",
+    account: { email: "leminhcuong@gmail.com", status: "active" },
   },
   {
     id: "NV004",
@@ -59,6 +62,7 @@ export const mockEmployees = [
     status: "Nghỉ phép",
     email: "phamthidung@gmail.com",
     avatar: "",
+    account: { email: "phamthidung@gmail.com", status: "active" },
   },
   {
     id: "NV005",
@@ -73,6 +77,7 @@ export const mockEmployees = [
     status: "Đang làm việc",
     email: "hoangvannam@gmail.com",
     avatar: "",
+    account: { email: "hoangvannam@gmail.com", status: "active" },
   },
   {
     id: "NV006",
@@ -87,6 +92,7 @@ export const mockEmployees = [
     status: "Nghỉ việc",
     email: "dokimngan@gmail.com",
     avatar: "",
+    account: { email: "dokimngan@gmail.com", status: "locked" },
   },
   {
     id: "NV007",
@@ -101,6 +107,7 @@ export const mockEmployees = [
     status: "Đang làm việc",
     email: "vuminhthao@gmail.com",
     avatar: "",
+    account: null,
   },
   {
     id: "NV008",
@@ -115,6 +122,7 @@ export const mockEmployees = [
     status: "Đang làm việc",
     email: "danghoangyen@gmail.com",
     avatar: "",
+    account: { email: "danghoangyen@gmail.com", status: "active" },
   },
 ];
 

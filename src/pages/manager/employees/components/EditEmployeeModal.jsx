@@ -1,6 +1,6 @@
 import { Modal } from "../../../../components/FormKit";
 import { Button } from "../../../../components/FormKit";
-import { EmployeeFields, Field, FormError, PasswordInput, fieldClass } from "../employeeShared";
+import { EmployeeFields, Field, FormError, fieldClass } from "../employeeShared";
 
 /**
  * Hộp thoại chỉnh sửa thông tin nhân viên
@@ -31,14 +31,9 @@ export default function EditEmployeeModal({
                 className={fieldClass}
               />
             </Field>
-            <Field label="Mật khẩu" helper="Để trống nếu không đổi mật khẩu">
-              <PasswordInput
-                name="password"
-                value={form.password || ""}
-                onChange={onChange}
-                placeholder="Để trống nếu không đổi mật khẩu"
-              />
-            </Field>
+            <p className="text-[12px] text-slate-500">
+              * Để cấp lại mật khẩu tạm thời cho nhân viên, vui lòng dùng tùy chọn <strong>&quot;Đặt lại mật khẩu&quot;</strong> tại cột Thao tác ở danh sách nhân viên.
+            </p>
           </div>
         )}
         <div className="mt-6 flex justify-end gap-2 border-t border-slate-200 pt-4">
