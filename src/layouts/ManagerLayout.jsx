@@ -84,7 +84,7 @@ function MenuLink({ item, collapsed }) {
       to={item.to}
       title={collapsed ? item.label : undefined}
       className={({ isActive }) =>
-        `flex items-center rounded-xl px-3 py-2.5 text-[14px] transition-colors outline-none focus:outline-none focus:ring-0 focus-visible:ring-2 focus-visible:ring-[#0F172A] ${
+        `flex items-center rounded-xl px-3 py-2.5 text-[14px] transition-colors outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]/20 ${
           collapsed ? "gap-0 md:justify-center md:px-0" : "gap-3"
         } ${isActive ? ACTIVE_PILL : IDLE_PILL}`
       }
@@ -95,8 +95,8 @@ function MenuLink({ item, collapsed }) {
   );
 }
 
-// Mục cha có menu con xổ xuống
-function MenuGroup({ item, collapsed, onExpand }) {
+// Mục cha có menu con xổ xuống theo chuẩn Accordion (chỉ 1 nhóm mở tại 1 thời điểm)
+function MenuGroup({ item, collapsed, isOpen, onToggle }) {
   const { pathname } = useLocation();
 
   // Kiểm tra đường dẫn đang khớp mục con nào của nhóm
@@ -104,44 +104,27 @@ function MenuGroup({ item, collapsed, onExpand }) {
     ? item.children.some((c) => pathname === c.to || pathname.startsWith(`${c.to}/`))
     : false;
 
-  const [open, setOpen] = useState(active);
-  const [prevActive, setPrevActive] = useState(active);
-
-  if (active !== prevActive) {
-    setPrevActive(active);
-    if (active) setOpen(true);
-  }
-
-  const handleClick = () => {
-    if (collapsed) {
-      onExpand();
-      setOpen(true);
-    } else {
-      setOpen((o) => !o);
-    }
-  };
-
   return (
     <div className="w-full">
       <button
         type="button"
-        onClick={handleClick}
-        aria-expanded={open}
+        onClick={onToggle}
+        aria-expanded={isOpen}
         title={collapsed ? item.label : undefined}
-        className={`flex w-full items-center rounded-xl px-3 py-2.5 text-left text-[14px] transition-colors outline-none focus:outline-none focus:ring-0 focus-visible:ring-2 focus-visible:ring-[#0F172A] ${
+        className={`flex w-full items-center rounded-xl px-3 py-2.5 text-left text-[14px] transition-colors outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]/20 cursor-pointer ${
           collapsed ? "justify-center md:px-0" : "justify-between"
-        } ${active && !open ? ACTIVE_PILL : active ? "font-semibold text-[#0F172A] bg-slate-100/60" : IDLE_PILL}`}
+        } ${active && !isOpen ? ACTIVE_PILL : active ? "font-semibold text-[#0F172A] bg-slate-100/60" : IDLE_PILL}`}
       >
         <span className={`flex items-center ${collapsed ? "gap-0" : "gap-3"}`}>
           <MenuIcon name={item.icon} size={18} />
           <span className={collapsed ? "md:hidden" : ""}>{item.label}</span>
         </span>
         <span className={collapsed ? "md:hidden" : ""}>
-          <Chevron open={open} />
+          <Chevron open={isOpen} />
         </span>
       </button>
 
-      {open && (
+      {isOpen && (
         <div className={`ml-[21px] mt-1 flex flex-col gap-0.5 border-l-2 border-[#CBE3F0] pl-3 ${collapsed ? "md:hidden" : ""}`}>
           {item.children.map((c) => (
             <NavLink
@@ -149,7 +132,7 @@ function MenuGroup({ item, collapsed, onExpand }) {
               to={c.to}
               end
               className={({ isActive }) =>
-                `rounded-xl px-3 py-2 text-[13.5px] transition-colors outline-none focus:outline-none focus:ring-0 focus-visible:ring-2 focus-visible:ring-[#0F172A] ${
+                `rounded-xl px-3 py-2 text-[13.5px] transition-colors outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]/20 ${
                   isActive ? ACTIVE_PILL : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`
               }
@@ -170,7 +153,7 @@ function IconButton({ label, onClick, className = "", children }) {
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#0F172A] focus-visible:outline-2 focus-visible:outline-[#0F172A] ${className}`}
+      className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#0F172A] outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]/20 ${className}`}
     >
       {children}
     </button>
@@ -186,17 +169,51 @@ const svgProps = {
   strokeLinejoin: "round",
 };
 
+// Tìm nhóm menu cha chứa đường dẫn hiện tại để mở mặc định
+function findActiveGroupName(path) {
+  for (const group of MENU_GROUPS) {
+    for (const item of group.items) {
+      if (item.children) {
+        if (item.children.some((c) => path === c.to || path.startsWith(`${c.to}/`))) {
+          return item.label;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 export default function ManagerLayout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  // Accordion state: chỉ 1 nhóm mở tại một thời điểm
+  const [expandedGroup, setExpandedGroup] = useState(() => findActiveGroupName(pathname));
+
   const [prevPathname, setPrevPathname] = useState(pathname);
   if (prevPathname !== pathname) {
     setPrevPathname(pathname);
     setMobileOpen(false);
   }
+
+  // Tự động mở nhóm chứa đường dẫn đang active khi pathname đổi
+  useEffect(() => {
+    const activeGroup = findActiveGroupName(pathname);
+    if (activeGroup) {
+      setExpandedGroup(activeGroup);
+    }
+  }, [pathname]);
+
+  const handleToggleGroup = (label) => {
+    if (collapsed) {
+      setCollapsed(false);
+      setExpandedGroup(label);
+    } else {
+      setExpandedGroup((prev) => (prev === label ? null : label));
+    }
+  };
 
   // Nội dung thanh bên (Sidebar)
   const sidebarContent = (
@@ -223,7 +240,13 @@ export default function ManagerLayout() {
             </p>
             {g.items.map((m) =>
               m.children ? (
-                <MenuGroup key={m.label} item={m} collapsed={collapsed} onExpand={() => setCollapsed(false)} />
+                <MenuGroup
+                  key={m.label}
+                  item={m}
+                  collapsed={collapsed}
+                  isOpen={expandedGroup === m.label}
+                  onToggle={() => handleToggleGroup(m.label)}
+                />
               ) : (
                 <MenuLink key={m.to} item={m} collapsed={collapsed} />
               )

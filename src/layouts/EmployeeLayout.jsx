@@ -73,7 +73,7 @@ function IconButton({ label, onClick, className = "", children }) {
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#0F172A] focus-visible:outline-2 focus-visible:outline-[#0F172A] ${className}`}
+      className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#0F172A] outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]/20 ${className}`}
     >
       {children}
     </button>
@@ -157,7 +157,7 @@ export default function EmployeeLayout() {
                 onClick={() => setMobileOpen(false)}
                 title={collapsed ? item.label : undefined}
                 className={({ isActive }) =>
-                  `flex items-center rounded-xl px-3 py-2.5 text-[14px] transition-colors outline-none focus:outline-none focus:ring-0 focus-visible:ring-2 focus-visible:ring-[#0F172A] ${
+                  `flex items-center rounded-xl px-3 py-2.5 text-[14px] transition-colors outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]/20 ${
                     collapsed ? "gap-0 md:justify-center md:px-0" : "gap-3"
                   } ${isActive ? ACTIVE_PILL : IDLE_PILL}`
                 }

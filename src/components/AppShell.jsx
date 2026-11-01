@@ -11,7 +11,8 @@
  * 5. Trên mobile: menu thu thành drawer trượt từ mép trái, có backdrop mờ.
  */
 
-import { Outlet } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { Outlet, useLocation } from "react-router-dom";
 
 const FONT = '"Be Vietnam Pro", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
 
@@ -25,6 +26,17 @@ export default function AppShell({
   headerRight,
   children,
 }) {
+  const location = useLocation();
+  const mainRef = useRef(null);
+
+  // Cuộn trang lên đầu khi chuyển route (US / UI Rule)
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
   return (
     <div
       className="flex h-screen w-screen overflow-hidden bg-[var(--page-bg,#F4F7F9)] p-2.5 sm:p-3.5 gap-3 text-[#0F172A] select-normal"
@@ -70,7 +82,12 @@ export default function AppShell({
         </header>
 
         {/* VÙNG NỘI DUNG CUỘN ĐỘC LẬP (DUY NHẤT CUỘN TRÊN TRANG) */}
-        <main className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6 [scrollbar-width:thin]">
+        <main
+          ref={mainRef}
+          id="app-panel-scroll"
+          data-testid="app-main-scroll"
+          className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6 [scrollbar-width:thin]"
+        >
           <div className="mx-auto w-full max-w-[1440px]">
             {children || <Outlet />}
           </div>
