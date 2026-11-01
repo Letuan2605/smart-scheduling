@@ -1,13 +1,5 @@
 /**
- * File: src/pages/employees/ShiftExchangePage.jsx
- * Tầng: Giao diện Staff (Employee Presentation)
- * Nghiệp vụ: Đổi ca làm việc giữa nhân viên (US15, US16, US17)
- * Thiết kế chuẩn 2026: Swiss Minimalism & Soft Neo-Ambient
- * - PageHeader độc lập (Breadcrumb, Icon, Tiêu đề, Badge AI, Mô tả, Actions)
- * - StatStrip 4 thẻ KPI chỉ số thực tế
- * - Bộ lọc StatusTabs & Tìm kiếm SearchInput
- * - Bố cục 2 cột: Cột trái thẻ yêu cầu đổi ca, Cột phải form tạo yêu cầu & quy định
- * - Modal xác nhận từ chối kèm lý do và Modal xác nhận hủy
+ * FILE NÀY LÀM GÌ: Quản lý và tạo yêu cầu đổi ca làm việc của nhân viên | Loại: Giao diện Staff | US: US15, US16, US17
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -15,18 +7,15 @@ import { useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   ArrowDownLeft,
-  ArrowLeftRight,
   ArrowUpRight,
   Check,
   LoaderCircle,
   Plus,
   RefreshCw,
-  Send,
-  ShieldCheck,
   X,
 } from "lucide-react";
-import { useAuth } from "../../context/AuthContext.jsx";
-import { getMySchedule } from "../../services/scheduleService.js";
+import { useAuth } from "../../../context/AuthContext.jsx";
+import { getMySchedule } from "../../../services/scheduleService.js";
 import {
   cancelExchangeRequest,
   getExchangeCandidates,
@@ -34,67 +23,35 @@ import {
   respondExchange,
   sendExchangeRequest,
   subscribeShiftExchange,
-} from "../../services/shiftExchangeService.js";
-import { PageHeader, PageCard, SearchInput } from "../../components/PageKit.jsx";
-import { StatusTabs } from "../../components/PageKit";
-import { Table } from "../../components/TableKit";
-import { Button } from "../../components/FormKit";
-import { Modal } from "../../components/FormKit";
-import { Avatar, StatusBadge } from "../../components/TableKit.jsx";
-import { getShiftColors } from "../../lib/shiftColors.js";
-import STAFF_LAYOUT from "../../lib/layoutTokens.js";
-import { getNow } from "../../lib/dateUtils.js";
+} from "../../../services/shiftExchangeService.js";
+import { PageHeader, PageCard, SearchInput } from "../../../components/PageKit.jsx";
+import { StatusTabs } from "../../../components/PageKit";
+import { Table, Avatar, StatusBadge } from "../../../components/TableKit";
+import { Button } from "../../../components/FormKit";
+import { getShiftColors } from "../../../lib/shiftColors.js";
+import STAFF_LAYOUT from "../../../lib/layoutTokens.js";
+import { getNow } from "../../../lib/dateUtils.js";
 
-
-const STATUS_LABELS = {
-  pending_peer: "Chờ đồng nghiệp",
-  pending_employee: "Chờ đồng nghiệp",
-  pending_manager: "Chờ Quản lý duyệt",
-  approved: "Đã duyệt",
-  rejected: "Bị từ chối",
-  declined: "Đồng nghiệp từ chối",
-  cancelled: "Đã hủy",
-  expired: "Hết hạn",
-};
-
-const STATUS_TONES = {
-  pending_peer: "warning",
-  pending_employee: "warning",
-  pending_manager: "info",
-  approved: "success",
-  rejected: "error",
-  declined: "error",
-  cancelled: "neutral",
-  expired: "neutral",
-};
-
-const REASON_SHORTCUTS = [
-  "Việc học / Thi cử",
-  "Đau ốm / Sức khỏe",
-  "Việc đột xuất gia đình",
-  "Trùng lịch cá nhân",
-];
-
-function stripAccents(str) {
-  if (!str) return "";
-  return String(str)
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase()
-    .trim();
-}
+import {
+  STATUS_LABELS,
+  STATUS_TONES,
+  requestStatus,
+  stripAccents,
+  mondayOf,
+  formatDate,
+  formatShiftName,
+  shiftFromRequest,
+  sentAt,
+} from "./shiftExchangeHelpers";
+import {
+  CreateExchangeModal,
+  DeclineExchangeModal,
+  CancelExchangeModal,
+  ExchangeDetailModal,
+} from "./ShiftExchangeModals";
 
 function localIsoDate(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function mondayOf(date) {
-  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  monday.setHours(0, 0, 0, 0);
-  return monday;
 }
 
 function dateTime(date, time) {
@@ -161,55 +118,6 @@ function unwrapArray(value) {
   return [];
 }
 
-function requestStatus(request) {
-  const value = String(request.status ?? request.state ?? "pending_peer").toLowerCase().replace(/[\s-]+/g, "_");
-  if (["pending_employee", "pending_peer", "pending_recipient", "waiting_employee", "pending_response", "waiting_for_colleague"].includes(value)) return "pending_employee";
-  if (["pending_manager", "waiting_manager", "manager_pending"].includes(value)) return "pending_manager";
-  if (["approved", "accepted", "manager_approved"].includes(value)) return "approved";
-  if (["rejected", "manager_rejected"].includes(value)) return "rejected";
-  if (["declined", "employee_declined", "recipient_rejected"].includes(value)) return "declined";
-  if (["cancelled", "canceled", "withdrawn"].includes(value)) return "cancelled";
-  if (["expired", "timeout"].includes(value)) return "expired";
-  return value;
-}
-
-function shiftFromRequest(request) {
-  return request.shift ?? request.my_shift ?? request.sender_shift ?? request.requesterShift ?? request.schedule_shift ?? {};
-}
-
-function formatDate(value, includeWeekday = false) {
-  if (!value) return "Ngày chưa xác định";
-  const str = String(value).trim();
-  if (/^(Thứ|Chủ|CN|T\d)/i.test(str)) {
-    return str;
-  }
-  let dateObj;
-  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
-    const [year, month, day] = str.slice(0, 10).split("-").map(Number);
-    dateObj = new Date(year, month - 1, day);
-  } else if (/^\d{1,2}\/\d{1,2}\/\d{4}/.test(str)) {
-    const [day, month, year] = str.slice(0, 10).split("/").map(Number);
-    dateObj = new Date(year, month - 1, day);
-  } else {
-    dateObj = new Date(str);
-  }
-  if (!dateObj || Number.isNaN(dateObj.getTime())) return str;
-  const d = String(dateObj.getDate()).padStart(2, "0");
-  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
-  const y = dateObj.getFullYear();
-  const weekdayStr = includeWeekday
-    ? `${dateObj.toLocaleDateString("vi-VN", { weekday: "short" })}, `
-    : "";
-  return `${weekdayStr}${d}/${m}/${y}`;
-}
-
-function formatShiftName(name) {
-  if (!name) return "Ca làm việc";
-  const trimmed = String(name).trim();
-  if (/^ca\s+/i.test(trimmed)) return trimmed;
-  return `Ca ${trimmed}`;
-}
-
 function shiftTimeRange(shift) {
   if (!shift) return "--:-- – --:--";
   if (shift.time && String(shift.time).includes("-")) {
@@ -237,13 +145,6 @@ function isCandidateEligible(candidate, shift) {
   const hasMatchingRole = !requiredRole || roles.some((r) => normalizeRole(r) === normalizeRole(requiredRole));
   const disabledValue = (value) => value === false || ["false", "0", "no", "inactive", "nghỉ việc"].includes(String(value).toLowerCase());
   return !disabledValue(eligible) && !disabledValue(active) && hasMatchingRole;
-}
-
-function sentAt(request) {
-  const raw = request.sent_at ?? request.created_at ?? request.createdAt;
-  if (!raw) return "—";
-  const date = new Date(raw);
-  return Number.isNaN(date.getTime()) ? String(raw) : date.toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" });
 }
 
 export default function ShiftExchangePage() {
@@ -851,468 +752,51 @@ export default function ShiftExchangePage() {
         )}
       </PageCard>
 
-      {/* MODAL TẠO YÊU CẦU ĐỔI CA (CHUẨN TRÊN MỌI KÍCH THƯỚC MÀN HÌNH) */}
-      <Modal
+            {/* ===== CÁC MODAL ===== */}
+      <CreateExchangeModal
         isOpen={isCreateModalOpen}
-        title="Tạo yêu cầu đổi ca"
         onClose={() => setIsCreateModalOpen(false)}
-        size="lg"
-      >
-        <form onSubmit={submitRequest} className="space-y-5">
-          {/* Nhóm 1: Thông tin ca làm việc */}
-          <div>
-            <h4 className="mb-3 text-[14px] font-semibold text-slate-900">Thông tin ca làm việc</h4>
-            <div>
-              <label htmlFor="shift-select-input" className="block mb-1.5 text-[12px] font-semibold uppercase tracking-wider text-slate-600">
-                Chọn ca bạn muốn đổi <span className="text-rose-500">*</span>
-              </label>
-              <select
-                id="shift-select-input"
-                value={selectedShiftId}
-                onChange={(e) => chooseShift(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[13.5px] text-slate-800 outline-none focus:border-[#0F172A] focus:ring-2 focus:ring-[#CBE3F0]"
-              >
-                <option value="">-- Chọn ca đã công bố --</option>
-                {shifts.map((shift) => (
-                  <option key={shift.id} value={shift.id}>
-                    {formatDate(shift.date)} · Ca {shift.shiftName} ({shift.startTime}–{shift.endTime}) · {shift.roleTag}
-                  </option>
-                ))}
-              </select>
-            </div>
+        onSubmit={submitRequest}
+        shifts={shifts}
+        selectedShiftId={selectedShiftId}
+        chooseShift={chooseShift}
+        selectedShift={selectedShift}
+        eligibleCandidates={eligibleCandidates}
+        targetEmployeeId={candidateId}
+        setTargetEmployeeId={setCandidateId}
+        selectedCandidate={chosenCandidate}
+        message={note}
+        setMessage={setNote}
+        sending={sending}
+        loadingCandidates={loadingCandidates}
+      />
 
-            {selectedShift && (() => {
-              const colors = getShiftColors(selectedShift.shiftName || selectedShift.name);
-              return (
-                <div
-                  className="mt-3 rounded-xl p-3 text-[12.5px]"
-                  style={{
-                    borderLeftWidth: "4px",
-                    borderLeftColor: colors.border,
-                    backgroundColor: colors.bg,
-                  }}
-                >
-                  <div className="font-bold text-slate-900">
-                    {formatDate(selectedShift.date, true)} · {formatShiftName(selectedShift.shiftName)}
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-2 text-slate-700">
-                    <span className="font-semibold">{selectedShift.startTime} – {selectedShift.endTime}</span>
-                    <span>·</span>
-                    <span>{selectedShift.roleTag}</span>
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
-
-          {/* Nhóm 2: Đồng nghiệp & Lý do */}
-          <div className="border-t border-slate-200 pt-5 space-y-4">
-            <h4 className="text-[14px] font-semibold text-slate-900">Đồng nghiệp & Lý do</h4>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="candidate-select-input" className="block text-[12px] font-semibold uppercase tracking-wider text-slate-600">
-                  Đồng nghiệp nhận ca <span className="text-rose-500">*</span>
-                </label>
-                {selectedShift && (
-                  <span className="text-[11.5px] text-slate-500">
-                    {eligibleCandidates.length} người phù hợp
-                  </span>
-                )}
-              </div>
-              <select
-                id="candidate-select-input"
-                value={candidateId}
-                onChange={(e) => setCandidateId(e.target.value)}
-                disabled={!selectedShift || loadingCandidates}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[13.5px] text-slate-800 outline-none focus:border-[#0F172A] focus:ring-2 focus:ring-[#CBE3F0] disabled:bg-slate-50 disabled:text-slate-400"
-              >
-                <option value="">
-                  {!selectedShift
-                    ? "-- Chọn ca trước để tìm đồng nghiệp --"
-                    : loadingCandidates
-                    ? "Đang đối soát điều kiện..."
-                    : "-- Chọn đồng nghiệp nhận ca --"}
-                </option>
-                {eligibleCandidates.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} · {(c.roles && c.roles.length > 0 ? c.roles.join(", ") : (c.role_tag ?? c.roleTag ?? c.role ?? ""))}
-                  </option>
-                ))}
-              </select>
-              {chosenCandidate && !isCandidateEligible(chosenCandidate, selectedShift) && (
-                <span className="mt-1 block text-xs text-rose-600 font-medium">
-                  {chosenCandidate.reason || "Đồng nghiệp không đủ điều kiện nhận ca."}
-                </span>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="exchange-note-input" className="block mb-1.5 text-[12px] font-semibold uppercase tracking-wider text-slate-600">
-                Lý do ngắn gọn
-              </label>
-              <div className="flex flex-wrap gap-1.5 mb-2">
-                {REASON_SHORTCUTS.map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => setNote((prev) => (prev ? `${prev}; ${tag}` : tag).slice(0, 200))}
-                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11.5px] font-medium text-slate-600 hover:bg-[#CBE3F0] hover:text-[#0F172A] hover:border-[#CBE3F0] transition-colors cursor-pointer"
-                  >
-                    {tag}
-                  </button>
-                ))}
-              </div>
-              <textarea
-                id="exchange-note-input"
-                value={note}
-                onChange={(e) => setNote(e.target.value.slice(0, 200))}
-                rows={3}
-                maxLength={200}
-                placeholder="Ghi chú thêm cho đồng đội (nếu có)..."
-                className="w-full resize-none rounded-xl border border-slate-200 px-3 py-2 text-[13.5px] text-slate-800 outline-none placeholder:text-slate-400 focus:border-[#0F172A] focus:ring-2 focus:ring-[#CBE3F0]"
-              />
-              <div className="flex justify-between items-center mt-1 text-[11px] text-slate-400">
-                <span>Tối đa 200 ký tự</span>
-                <span>{note.length}/200</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Quy định đổi ca */}
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 space-y-2 text-[12.5px] text-slate-600">
-            <div className="flex items-center gap-1.5 text-[#0F172A] font-semibold text-[13.5px]">
-              <ShieldCheck className="h-4 w-4 text-[#0F172A]" />
-              <span>Quy định đổi ca</span>
-            </div>
-            <p className="leading-relaxed font-normal text-slate-600">
-              Yêu cầu cần gửi trước giờ vào ca ít nhất <strong>4 tiếng</strong>. Mọi thỏa thuận đổi ca sẽ chính thức có hiệu lực sau khi Quản lý phê duyệt trên hệ thống.
-            </p>
-            <div className="pt-2 space-y-1.5 border-t border-slate-200/60 text-[11.5px] text-slate-500 font-normal">
-              <div className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#0F172A]" />
-                <span>Chỉ đổi giữa nhân sự cùng vị trí chuyên môn</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#0F172A]" />
-                <span>Đảm bảo nghỉ tối thiểu 12 tiếng giữa 2 ca</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Chân modal: Hủy / Gửi yêu cầu (nút chính navy, vô hiệu khi đang gửi) */}
-          <div className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={() => setIsCreateModalOpen(false)}
-            >
-              Hủy
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={sending || !selectedShift || !candidateId || !chosenCandidate || !isCandidateEligible(chosenCandidate, selectedShift)}
-              icon={sending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            >
-              {sending ? "Đang gửi yêu cầu..." : "Gửi yêu cầu đổi ca"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* MODAL TỪ CHỐI YÊU CẦU */}
-      <Modal
-        isOpen={Boolean(declineTarget)}
-        title="Từ chối yêu cầu đổi ca"
+      <DeclineExchangeModal
+        declineTarget={declineTarget}
         onClose={() => { setDeclineTarget(null); setDeclineReason(""); }}
-      >
-        <div className="space-y-4">
-          <p className="text-[14px] text-slate-600">
-            Bạn đang từ chối yêu cầu đổi ca từ <strong>{declineTarget?.sender_name || declineTarget?.requesterName || "Đồng nghiệp"}</strong>.
-          </p>
-          <div>
-            <label htmlFor="decline-reason-input" className="block mb-1.5 text-[13px] font-semibold text-slate-700">
-              Lý do từ chối <span className="font-normal text-slate-400">(tùy chọn)</span>
-            </label>
-            <textarea
-              id="decline-reason-input"
-              value={declineReason}
-              onChange={(e) => setDeclineReason(e.target.value.slice(0, 200))}
-              rows={3}
-              maxLength={200}
-              placeholder="Nhập lý do để đồng nghiệp hiểu và tìm người khác..."
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-[14px] outline-none focus:border-[#0F172A] focus:ring-2 focus:ring-[#CBE3F0]"
-            />
-          </div>
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-            <Button
-              variant="outline"
-              onClick={() => { setDeclineTarget(null); setDeclineReason(""); }}
-            >
-              Hủy
-            </Button>
-            <Button
-              variant="danger"
-              disabled={busyId === String(declineTarget?.id)}
-              onClick={confirmDecline}
-            >
-              {busyId === String(declineTarget?.id) ? "Đang xử lý..." : "Xác nhận từ chối"}
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        declineReason={declineReason}
+        setDeclineReason={setDeclineReason}
+        confirmDecline={confirmDecline}
+        busyId={busyId}
+      />
 
-      {/* MODAL HỦY YÊU CẦU */}
-      <Modal
-        isOpen={Boolean(cancelTarget)}
-        title="Hủy yêu cầu đổi ca"
+      <CancelExchangeModal
+        cancelTarget={cancelTarget}
         onClose={() => setCancelTarget(null)}
-      >
-        <div className="space-y-4">
-          <p className="text-[14px] text-slate-600">
-            Bạn có chắc chắn muốn hủy yêu cầu đổi ca này không? Sau khi hủy, yêu cầu sẽ được chuyển sang trạng thái "Đã hủy" và đồng nghiệp không thể tiếp nhận nữa.
-          </p>
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-            <Button
-              variant="outline"
-              onClick={() => setCancelTarget(null)}
-            >
-              Quay lại
-            </Button>
-            <Button
-              variant="danger"
-              disabled={busyId === String(cancelTarget?.id)}
-              onClick={confirmCancel}
-            >
-              {busyId === String(cancelTarget?.id) ? "Đang xử lý..." : "Xác nhận hủy"}
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        confirmCancel={confirmCancel}
+        busyId={busyId}
+      />
 
-      {/* MODAL CHI TIẾT YÊU CẦU ĐỔI CA (CHUẨN 2 CỘT THEO MANAGER) */}
-      {detailRequest && (() => {
-        const dStatus = requestStatus(detailRequest);
-        const dSenderId = detailRequest.sender_id ?? detailRequest.sender?.id ?? detailRequest.requesterId;
-        const dRecipientId = detailRequest.recipient_id ?? detailRequest.recipient?.id ?? detailRequest.targetEmployeeId ?? detailRequest.receiver?.id;
-        const isOutgoing =
-          String(dSenderId ?? "") === String(currentUserId) ||
-          (Boolean(currentUserEmail) && (detailRequest.sender_email ?? detailRequest.sender?.email) === currentUserEmail);
-        const isIncoming =
-          String(dRecipientId ?? "") === String(currentUserId) ||
-          (Boolean(currentUserEmail) && (detailRequest.recipient_email ?? detailRequest.recipient?.email ?? detailRequest.receiver?.email) === currentUserEmail) ||
-          !isOutgoing;
-
-        const senderName = isOutgoing ? (user?.name || "Bạn") : (detailRequest.sender_name ?? detailRequest.requesterName ?? detailRequest.sender?.name ?? "Người gửi");
-        const senderRole = isOutgoing ? (user?.roleTag || "Nhân viên") : (detailRequest.requesterRoleTag ?? detailRequest.requesterRole ?? detailRequest.sender?.roleTag ?? "Nhân viên");
-
-        const recipientName = isOutgoing ? (detailRequest.recipient_name ?? detailRequest.targetEmployeeName ?? detailRequest.recipient?.name ?? detailRequest.receiver?.name ?? "Đồng nghiệp") : (user?.name || "Bạn");
-        const recipientRole = isOutgoing ? (detailRequest.targetRoleTag ?? detailRequest.targetEmployeeRole ?? detailRequest.recipient?.roleTag ?? "Nhân viên") : (user?.roleTag || "Nhân viên");
-
-        const giveShift = shiftFromRequest(detailRequest);
-        const targetShift = detailRequest.targetShift ?? detailRequest.target_shift ?? detailRequest.receiver_shift ?? detailRequest.recipient_shift;
-        const exchangeType = detailRequest.exchangeType ?? (targetShift ? "swap" : "cover");
-        const typeLabel = exchangeType === "swap" ? "Hoán đổi 2 ca" : "Nhờ làm thay ca";
-        const noteText = detailRequest.note ?? detailRequest.reason ?? detailRequest.message;
-        const rejectReason = detailRequest.rejectReason ?? detailRequest.response_reason ?? (dStatus === "rejected" ? detailRequest.managerNote : "");
-
-        const canCancel = isOutgoing && ["pending_employee", "pending_manager"].includes(dStatus);
-        const canRespond = isIncoming && dStatus === "pending_employee";
-
-        return (
-          <Modal
-            open={Boolean(detailRequest)}
-            onClose={() => setDetailRequest(null)}
-            size="md"
-            header={
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[#CBE3F0] text-[#0F172A] shrink-0">
-                  <ArrowLeftRight className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-[16px] font-semibold text-[#0F172A]">
-                      Chi tiết yêu cầu đổi ca
-                    </h2>
-                    <StatusBadge tone={STATUS_TONES[dStatus]}>
-                      {STATUS_LABELS[dStatus] || dStatus}
-                    </StatusBadge>
-                  </div>
-                  <p className="text-[12px] text-slate-500 mt-0.5">
-                    Gửi lúc {sentAt(detailRequest)}
-                  </p>
-                </div>
-              </div>
-            }
-            footer={
-              <>
-                {canRespond && (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="md"
-                      onClick={() => {
-                        const target = detailRequest;
-                        setDetailRequest(null);
-                        setDeclineTarget(target);
-                        setDeclineReason("");
-                      }}
-                      icon={<X className="h-4 w-4" />}
-                    >
-                      Từ chối
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="md"
-                      disabled={busyId === String(detailRequest.id)}
-                      onClick={async () => {
-                        const target = detailRequest;
-                        setDetailRequest(null);
-                        await handleAccept(target);
-                      }}
-                      icon={<Check className="h-4 w-4" />}
-                    >
-                      {busyId === String(detailRequest.id) ? "Đang xử lý..." : "Chấp nhận"}
-                    </Button>
-                  </>
-                )}
-                {canCancel && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="md"
-                    disabled={busyId === String(detailRequest.id)}
-                    onClick={() => {
-                      const target = detailRequest;
-                      setDetailRequest(null);
-                      setCancelTarget(target);
-                    }}
-                  >
-                    Hủy yêu cầu
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  onClick={() => setDetailRequest(null)}
-                >
-                  Đóng
-                </Button>
-              </>
-            }
-          >
-            <div className="p-6 space-y-4 min-w-0 w-full">
-              <dl className="divide-y divide-[#E5ECF1] border-y border-[#E5ECF1]">
-                <div className="flex items-center justify-between gap-4 py-2.5 text-[14px]">
-                  <dt className="text-slate-500">Ngày làm</dt>
-                  <dd className="font-medium text-[#0F172A] text-right">
-                    {formatDate(giveShift.isoDate ?? giveShift.date, true)}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-4 py-2.5 text-[14px]">
-                  <dt className="text-slate-500">Ca làm việc</dt>
-                  <dd className="font-medium text-[#0F172A] text-right flex items-center gap-1.5 flex-wrap justify-end">
-                    {(() => {
-                      const c = getShiftColors(giveShift.shiftName);
-                      return (
-                        <>
-                          <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: c.border }} />
-                          <span className="px-1.5 py-0.5 rounded text-xs" style={{ backgroundColor: c.bg, color: c.text }}>
-                            Ca {giveShift.shiftName}
-                          </span>
-                        </>
-                      );
-                    })()}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-4 py-2.5 text-[14px]">
-                  <dt className="text-slate-500">Người gửi</dt>
-                  <dd className="font-medium text-[#0F172A] text-right">
-                    {senderName} {senderRole ? `(${senderRole})` : ""}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-4 py-2.5 text-[14px]">
-                  <dt className="text-slate-500">Người nhận</dt>
-                  <dd className="font-medium text-[#0F172A] text-right">
-                    {recipientName} {recipientRole ? `(${recipientRole})` : ""}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-4 py-2.5 text-[14px]">
-                  <dt className="text-slate-500">Hình thức</dt>
-                  <dd className="font-medium text-[#0F172A] text-right">{typeLabel}</dd>
-                </div>
-              </dl>
-
-              {noteText && (
-                <div>
-                  <h4 className="text-[14px] font-medium text-[#0F172A] mb-1.5">Lời nhắn</h4>
-                  <div className="bg-[#F4F7F9] border border-[#E5ECF1] rounded-xl p-3 text-[13.5px] text-[#0F172A] leading-relaxed break-words">
-                    {noteText}
-                  </div>
-                </div>
-              )}
-
-              {rejectReason && (
-                <div>
-                  <h4 className="text-[14px] font-medium text-rose-600 mb-1">Lý do từ chối</h4>
-                  <p className="text-[13.5px] text-rose-600">
-                    {rejectReason}
-                  </p>
-                </div>
-              )}
-
-              <div className="pt-2 border-t border-[#E5ECF1]">
-                <h4 className="text-[14px] font-medium text-[#0F172A] mb-3">Tiến trình xử lý</h4>
-                <div className="space-y-2 text-[13.5px]">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">1. Đã gửi:</span>
-                    <span className="font-medium text-[#0F172A]">{sentAt(detailRequest)}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">2. Đồng nghiệp phản hồi:</span>
-                    <span className="font-medium text-[#0F172A]">
-                      {dStatus === "pending_employee" || dStatus === "pending_peer"
-                        ? "Đang chờ phản hồi"
-                        : dStatus === "declined"
-                        ? "Đã từ chối"
-                        : "Đã đồng ý"}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">3. Quản lý xem xét:</span>
-                    <span className="font-medium text-[#0F172A]">
-                      {dStatus === "pending_manager"
-                        ? "Đang chờ xem xét"
-                        : ["approved", "rejected"].includes(dStatus)
-                        ? "Đã xem xét"
-                        : "Chưa tới bước này"}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">4. Kết quả:</span>
-                    <span className={`font-medium ${
-                      dStatus === "approved"
-                        ? "text-emerald-700"
-                        : dStatus === "rejected" || dStatus === "declined"
-                        ? "text-rose-600"
-                        : dStatus === "cancelled"
-                        ? "text-slate-600"
-                        : "text-amber-700"
-                    }`}>
-                      {STATUS_LABELS[dStatus] || dStatus}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </Modal>
-        );
-      })()}
+      <ExchangeDetailModal
+        detailRequest={detailRequest}
+        onClose={() => setDetailRequest(null)}
+        currentUserId={user?.employeeId || user?.id || "NV001"}
+        currentUserEmail={user?.email}
+        user={user}
+        onCancel={(req) => setCancelTarget(req)}
+        onAccept={handleAccept}
+        onDecline={(req) => setDeclineTarget(req)}
+      />
     </div>
   );
 }

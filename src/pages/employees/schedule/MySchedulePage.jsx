@@ -1,14 +1,7 @@
 /**
- * File: src/pages/employees/MySchedulePage.jsx
- * Tầng: Giao diện Staff (Employee Presentation)
- * Nghiệp vụ: Xem lịch làm việc của tôi theo tuần, ngày, tháng (US13)
- * Quy chuẩn mới:
- * 1. Màu theo CA (Sáng/Chiều/Tối), KHÔNG theo thứ.
- * 2. Thanh "Ca tiếp theo": chữ to, rõ, font-normal, StatusBadge chuẩn.
- * 3. Hàng điều khiển: chữ 15px, chiều cao 40px (h-10), khoảng cách rộng rãi.
- * 4. Bố cục Tuần: Hàng theo Ca (WeekShiftGrid), không có thanh cuộn lồng nhau.
- * 5. Trên điện thoại: hiển thị dạng danh sách theo ngày (US13); máy tính dùng WeekGrid/FullCalendar.
- * 6. Chuột & nút hoạt động 100%, hover/active rõ ràng.
+ * File: src/pages/employees/schedule/MySchedulePage.jsx
+ * Tầng: Giao diện Staff (Employee Presentation) - US13
+ * Nghiệp vụ: Xem lịch làm việc của tôi theo tuần, ngày, tháng
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -26,23 +19,23 @@ import {
   CalendarClock,
   RotateCw,
 } from "lucide-react";
-import { useAuth } from "../../context/AuthContext";
-import { getMySchedule, subscribeSchedule } from "../../services/scheduleService";
-import { getTodayAttendanceStatus, subscribeAttendance } from "../../services/attendanceService";
-import { getExchangeRequests } from "../../services/shiftExchangeService";
-import { getLeaveRequests } from "../../services/leaveService";
-import { getNow } from "../../lib/dateUtils";
-import { buildWeekCells } from "../../lib/scheduleHelpers";
-import { Button } from "../../components/FormKit";
-import { StatusBadge } from "../../components/TableKit";
-import { PageHeader, StatStrip } from "../../components/PageKit";
-import { CalendarToolbar, WeekShiftGrid, ShiftModal } from "../../components/CalendarKit";
+import { useAuth } from "../../../context/AuthContext";
+import { getMySchedule, subscribeSchedule } from "../../../services/scheduleService";
+import { getTodayAttendanceStatus, subscribeAttendance } from "../../../services/attendanceService";
+import { getExchangeRequests } from "../../../services/shiftExchangeService";
+import { getLeaveRequests } from "../../../services/leaveService";
+import { getNow } from "../../../lib/dateUtils";
+import { buildWeekCells } from "../../../lib/scheduleHelpers";
+import { Button } from "../../../components/FormKit";
+import { StatusBadge } from "../../../components/TableKit";
+import { PageHeader, StatStrip } from "../../../components/PageKit";
+import { CalendarToolbar, WeekShiftGrid, ShiftModal } from "../../../components/CalendarKit";
 import {
   getShiftColors,
   NEXT_SHIFT_BAR,
-} from "../../lib/shiftColors";
-import STAFF_LAYOUT from "../../lib/layoutTokens";
-import "../../components/calendarStyles.css";
+} from "../../../lib/shiftColors";
+import STAFF_LAYOUT from "../../../lib/layoutTokens";
+import "../../../components/calendarStyles.css";
 
 
 // Ngôn ngữ tiếng Việt cho FullCalendar

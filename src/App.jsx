@@ -25,12 +25,12 @@ import DashboardPage from "./pages/manager/dashboard/DashboardPage";
 import ReportPage from "./pages/manager/reports/ReportPage";
 import AssistantPage from "./pages/manager/assistant/AssistantPage";
 
-import EmployeeProfilePage from "./pages/employees/ProfilePage";
+import EmployeeProfilePage from "./pages/employees/profile/ProfilePage";
 import EmployeeAvailabilityPage from "./pages/employees/availability/AvailabilityPage";
-import EmployeeMySchedulePage from "./pages/employees/MySchedulePage";
-import EmployeeShiftExchangePage from "./pages/employees/ShiftExchangePage";
-import EmployeeOpenShiftPage from "./pages/employees/OpenShiftPage";
-import EmployeeLeavePage from "./pages/employees/LeavePage";
+import EmployeeMySchedulePage from "./pages/employees/schedule/MySchedulePage";
+import EmployeeShiftExchangePage from "./pages/employees/shiftExchange/ShiftExchangePage";
+import EmployeeOpenShiftPage from "./pages/employees/openShifts/OpenShiftsPage";
+import EmployeeLeavePage from "./pages/employees/leave/LeavePage";
 import EmployeeAttendancePage from "./pages/employees/attendance/AttendancePage";
 
 import NotificationsPage from "./pages/notifications/NotificationsPage";
