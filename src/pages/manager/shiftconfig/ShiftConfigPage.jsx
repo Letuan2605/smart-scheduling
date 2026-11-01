@@ -5,6 +5,7 @@ import { SHIFT_STATUS } from "./shiftConfigData";
 import ConstraintsTab from "./components/ConstraintsTab";
 import GeneralSettingsTab from "./components/GeneralSettingsTab";
 import ShiftTemplatesTab from "./components/ShiftTemplatesTab";
+import RoleTagsTab from "./components/RoleTagsTab";
 import { ShiftFormModal, DeleteShiftModal } from "./components/ShiftModals";
 import { useShiftConfig } from "./hooks/useShiftConfig";
 
@@ -47,6 +48,11 @@ export default function ShiftConfigPage() {
     deleteShift,
     saveConstraints,
     saveGeneral,
+    roleTags,
+    roleError,
+    handleRoleAdd,
+    handleRoleUpdate,
+    handleRoleDelete,
     tabs,
   } = useShiftConfig();
 
@@ -126,6 +132,16 @@ export default function ShiftConfigPage() {
             onEdit={setEditing}
             onDelete={setDeleting}
           />
+        ) : tab === "roles" ? (
+          <div className="pb-6">
+            <RoleTagsTab
+              roleTags={roleTags}
+              onAdd={handleRoleAdd}
+              onUpdate={handleRoleUpdate}
+              onDelete={handleRoleDelete}
+              error={roleError}
+            />
+          </div>
         ) : tab === "constraints" ? (
           <div className="pb-6">
             <ConstraintsTab saved={constraints} shifts={shifts} onSave={saveConstraints} />

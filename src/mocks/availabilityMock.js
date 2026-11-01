@@ -38,6 +38,25 @@ const defaultSlots = {
   },
 };
 
+const defaultEmpSlots = (empId) =>
+  defaultSlots[empId] || {
+    "0_Sáng": "available", "1_Chiều": "available", "2_Tối": "available",
+    "3_Sáng": "available", "4_Chiều": "available", "5_Tối": "busy",
+  };
+
+const activeEmployeesList = mockEmployees.filter((e) => e.status !== "Nghỉ việc");
+const seededWeekRecords = {};
+activeEmployeesList.forEach((e) => {
+  seededWeekRecords[e.id] = defaultEmpSlots(e.id);
+});
+
+// Kho lưu trữ đăng ký khả năng làm việc theo tuần (Single Source of Truth)
+// Chỉ có bản ghi đã lưu cho tuần 26/10 và 02/11; các tuần khác trả danh sách rỗng (Chưa đăng ký)
+const savedAvailabilityStore = {
+  "2026-10-26": { ...seededWeekRecords },
+  "2026-11-02": { ...seededWeekRecords },
+};
+
 export function getMockWeeklyAvailability(weekMondayIso) {
   const currentMonday = mondayOf(getNow());
   const targetMondayIso = weekMondayIso || toISO(addDays(currentMonday, 7));
@@ -56,42 +75,49 @@ export function getMockWeeklyAvailability(weekMondayIso) {
   });
 
   const activeEmployees = mockEmployees.filter((e) => e.status !== "Nghỉ việc");
+  const weekStore = savedAvailabilityStore[targetMondayIso] || {};
+
   let totalAvailable = 0;
   let totalBusy = 0;
   let registeredCount = 0;
 
   const employees = activeEmployees.map((emp) => {
-    const empSlots = defaultSlots[emp.id] || {
-      "0_Sáng": "available", "1_Chiều": "available", "2_Tối": "available",
-      "3_Sáng": "available", "4_Chiều": "available", "5_Tối": "busy",
-    };
-    const registered = true;
-    registeredCount++;
+    const empSlots = weekStore[emp.id];
+    const registered = Boolean(empSlots && Object.keys(empSlots).length > 0);
 
-    days.forEach((day) => {
-      mockShiftConfigs.forEach((shift) => {
-        const val = empSlots[`${day.dayIndex}_${shift.name}`];
-        if (val === "available") totalAvailable++;
-        else if (val === "busy") totalBusy++;
+    if (registered) {
+      registeredCount++;
+      days.forEach((day) => {
+        mockShiftConfigs.forEach((shift) => {
+          const val = empSlots[`${day.dayIndex}_${shift.name}`];
+          if (val === "available") totalAvailable++;
+          else if (val === "busy") totalBusy++;
+        });
       });
-    });
+    }
 
     return {
       ...emp,
       registered,
-      submittedAt: "2026-10-23T14:30:00Z",
-      slots: empSlots,
+      submittedAt: registered ? "2026-10-23T14:30:00Z" : null,
+      slots: registered ? empSlots : {},
     };
   });
 
+  const unregisteredCount = activeEmployees.length - registeredCount;
+  const sunday = addDays(targetMonday, 6);
+  const weekLabel = `Tuần ${toVN(targetMondayIso)} – ${toVN(toISO(sunday))}`;
+
   return {
     weekMonday: targetMondayIso,
+    weekLabel,
     weekRange: `${days[0].dateVn} - ${days[6].dateVn}`,
     shifts: mockShiftConfigs,
     days,
     employees,
     summary: {
       registeredCount,
+      unregisteredCount,
       totalEmployees: activeEmployees.length,
       totalAvailable,
       totalBusy,
@@ -116,7 +142,9 @@ export function getMockAvailability(employeeId, weekMondayIso) {
     };
   });
 
-  const slots = defaultSlots[employeeId] || defaultSlots.NV001;
+  const weekStore = savedAvailabilityStore[targetMondayIso] || {};
+  const slots = weekStore[employeeId] || {};
+  const isRegistered = Object.keys(slots).length > 0;
   const sunday = addDays(targetMonday, 6);
   const weekLabel = `Tuần ${toVN(targetMondayIso)} – ${toVN(toISO(sunday))}`;
 
@@ -127,10 +155,10 @@ export function getMockAvailability(employeeId, weekMondayIso) {
     weekMonday: targetMondayIso,
     weekLabel,
     deadlineAt: "2026-10-23T23:59:59.999Z",
-    status: "submitted",
+    status: isRegistered ? "submitted" : "draft",
     version: 1,
-    submittedAt: "2026-10-23T14:30:00Z",
-    updatedAt: "2026-10-23T14:30:00Z",
+    submittedAt: isRegistered ? "2026-10-23T14:30:00Z" : null,
+    updatedAt: isRegistered ? "2026-10-23T14:30:00Z" : null,
     slots,
     shifts: mockShiftConfigs,
     days,
@@ -139,21 +167,28 @@ export function getMockAvailability(employeeId, weekMondayIso) {
 }
 
 export function saveMockAvailability(employeeId, weekMonday, slots, options = {}) {
-  defaultSlots[employeeId] = { ...(defaultSlots[employeeId] || {}), ...slots };
+  if (!savedAvailabilityStore[weekMonday]) {
+    savedAvailabilityStore[weekMonday] = {};
+  }
+  savedAvailabilityStore[weekMonday][employeeId] = {
+    ...(savedAvailabilityStore[weekMonday][employeeId] || {}),
+    ...slots,
+  };
   return {
     id: `avail_${employeeId}_${weekMonday}`,
     employeeId,
     weekMonday,
-    slots,
+    slots: savedAvailabilityStore[weekMonday][employeeId],
     status: "submitted",
     version: (options.expectedVersion || 1) + 1,
   };
 }
 
-export function isMockEmployeeAvailable(empId, dayIndex, shiftName) {
-  const empSlots = defaultSlots[empId];
-  if (!empSlots) return true;
-  return empSlots[`${dayIndex}_${shiftName}`] === "available";
+export function isMockEmployeeAvailable(empId, dayIndex, shiftName, weekMonday) {
+  const targetMonIso = weekMonday || toISO(mondayOf(getNow()));
+  const weekStore = savedAvailabilityStore[targetMonIso];
+  if (!weekStore || !weekStore[empId]) return true;
+  return weekStore[empId][`${dayIndex}_${shiftName}`] === "available";
 }
 
 export const saveMockStaffAvailability = saveMockAvailability;

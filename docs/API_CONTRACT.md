@@ -171,8 +171,9 @@
         "email": "nguyenvanan@gmail.com",
         "phone": "0905123456",
         "birthDate": "2002-05-12",
+        "roles": ["Phục vụ", "Thu ngân"],
         "role": "Phục vụ",
-        "roleTag": "Shift_Leader",
+        "roleTag": "Phục vụ",
         "contract": "Toàn thời gian",
         "hourlyWage": 35000,
         "status": "Đang làm việc"
@@ -204,8 +205,8 @@
     "password": "Password123",
     "phone": "0905888999",
     "birthDate": "2003-08-15",
+    "roles": ["Pha chế", "Phục vụ"],
     "role": "Pha chế",
-    "roleTag": "Barista",
     "contract": "Bán thời gian",
     "hourlyWage": 30000,
     "status": "Đang làm việc"

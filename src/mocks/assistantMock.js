@@ -34,8 +34,8 @@ export const mockAssistantResponses = {
       {
         type: "list",
         items: [
-          "Thứ 3 (27/10) - Ca chiều (12:00 - 17:00): Thiếu 1 Pha chế (Barista)",
-          "Thứ 6 (30/10) - Ca tối (17:00 - 22:00): Thiếu 1 Thu ngân (Cashier)",
+          "Thứ 3 (27/10) - Ca chiều (12:00 - 17:00): Thiếu 1 Pha chế",
+          "Thứ 6 (30/10) - Ca tối (17:00 - 22:00): Thiếu 1 Thu ngân",
         ],
       },
       {

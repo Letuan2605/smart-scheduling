@@ -91,12 +91,17 @@ export const validateOpenShift = (p) => {
 };
 
 export const validateClaim = (shift, employee) => {
-
   if (!shift) return "Không tìm thấy ca trực mở.";
   if (shift.cancelled) return "Ca này đã bị hủy.";
   if ((shift.claims?.length || 0) >= shift.needed) return "Ca này đã đủ người đăng ký.";
   const empId = employee?.employeeId || employee?.id;
   if (shift.claims?.some((c) => c.employeeId === empId)) return "Bạn đã nhận ca này rồi.";
+  if (shift.role && employee) {
+    const empRoles = employee.roles || [employee.roleTag || employee.role].filter(Boolean);
+    if (empRoles.length > 0 && !empRoles.includes(shift.role)) {
+      return "Vai trò của bạn không phù hợp với ca trực này.";
+    }
+  }
   return null;
 };
 

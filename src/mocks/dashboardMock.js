@@ -3,7 +3,11 @@
  * Dữ liệu thống kê tổng quan Dashboard mẫu (Static Mock Data)
  */
 
-export function buildDashboard({ from = "2026-10-26", to = "2026-11-01" } = {}) {
+import { getSavedSchedules, isScheduleConfirmed, getCurrentWeekLabel } from "./scheduleMock.js";
+import { mockEmployees } from "./employeeMock.js";
+import { getNow, mondayOf, toISO } from "../lib/dateUtils.js";
+
+export function buildDashboard({ from = "2026-10-26", to = "2026-11-01", roleTag = "all", shiftName = "all" } = {}) {
   const cards = {
     totalShifts: 35,
     completedShifts: 25,
@@ -19,7 +23,70 @@ export function buildDashboard({ from = "2026-10-26", to = "2026-11-01" } = {}) 
     fillRequired: 35,
   };
 
+  const now = getNow();
+  const currentMonIso = toISO(mondayOf(now));
+  const targetMonIso = from ? toISO(mondayOf(new Date(from))) : currentMonIso;
+  const isConfirmed = isScheduleConfirmed(targetMonIso);
+
+  const dayKeys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+  let schedule = [];
+
+  if (isConfirmed) {
+    const sched = getSavedSchedules(targetMonIso);
+    mockEmployees.forEach((emp) => {
+      if (roleTag !== "all") {
+        const empRoles = emp.roles || [emp.roleTag || emp.role];
+        if (!empRoles.includes(roleTag)) return;
+      }
+      const shifts = dayKeys.map((d) => {
+        const isMorning = sched[`morning_${d}`]?.assigned?.some((e) => e.id === emp.id);
+        const isAfternoon = sched[`afternoon_${d}`]?.assigned?.some((e) => e.id === emp.id);
+        const isEvening = sched[`evening_${d}`]?.assigned?.some((e) => e.id === emp.id);
+
+        if (isMorning && (shiftName === "all" || shiftName === "Sáng")) return "Sáng";
+        if (isAfternoon && (shiftName === "all" || shiftName === "Chiều")) return "Chiều";
+        if (isEvening && (shiftName === "all" || shiftName === "Tối")) return "Tối";
+        return null;
+      });
+
+      if (shifts.some(Boolean)) {
+        schedule.push({
+          employee: emp.name,
+          employeeId: emp.id,
+          shifts,
+        });
+      }
+    });
+  }
+
+  const weekLabel = getCurrentWeekLabel(new Date(targetMonIso));
+
+  const understaffed = [
+    {
+      id: "UND-001",
+      date: "Thứ 3, 27/10/2026",
+      shift: "Ca chiều",
+      roleTag: "Pha chế",
+      required: 2,
+      assigned: 1,
+      missing: 1,
+      resolved: false,
+    },
+    {
+      id: "UND-002",
+      date: "Thứ 6, 30/10/2026",
+      shift: "Ca tối",
+      roleTag: "Thu ngân",
+      required: 2,
+      assigned: 1,
+      missing: 1,
+      resolved: false,
+    },
+  ];
+
   return {
+    weekLabel,
+    schedule,
     periodLabel: "Tuần này (26/10 - 01/11/2026)",
     from: from || "2026-10-26",
     to: to || "2026-11-01",
@@ -66,24 +133,12 @@ export function buildDashboard({ from = "2026-10-26", to = "2026-11-01" } = {}) 
       { shift: "Chiều", required: 14, filled: 13, rate: 93 },
       { shift: "Tối", required: 7, filled: 6, rate: 86 },
     ],
-    understaffed: [
-      {
-        id: "UND-001",
-        date: "Thứ 3, 27/10/2026",
-        shift: "Ca chiều",
-        roleTag: "Barista",
-        missing: 1,
-        resolved: false,
-      },
-      {
-        id: "UND-002",
-        date: "Thứ 6, 30/10/2026",
-        shift: "Ca tối",
-        roleTag: "Cashier",
-        missing: 1,
-        resolved: false,
-      },
-    ],
+    understaffed,
+    todo: {
+      pendingLeave: 2,
+      pendingExchange: 1,
+      understaffed: understaffed.length,
+    },
     todos: [
       { id: "TDO-01", type: "leave", title: "2 đơn xin nghỉ phép chờ duyệt", link: "/manager/leave" },
       { id: "TDO-02", type: "exchange", title: "1 yêu cầu đổi ca chờ phê duyệt", link: "/manager/shift-exchange" },

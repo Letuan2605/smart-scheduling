@@ -27,12 +27,12 @@ import {
   Pagination,
   StatusBadge,
   ATTENDANCE_TABS,
-  roleLabel,
   inputClass,
 } from "../../../components/PageKit";
 import { usePagination } from "../../../lib/hooks";
 
 import { getNow } from "../../../lib/dateUtils";
+import { stripAccents } from "../../../lib/formatters";
 
 import { getEmployeeOptions } from "../../../services/workHoursService";
 import {
@@ -50,8 +50,9 @@ import {
   getAttendanceColumns,
 } from "./attendanceHelpers";
 import { exportAttendanceExcel } from "./exportAttendanceExcel";
+import { STANDARD_ROLES } from "../../../services/shiftConfigService";
 
-const ATTENDANCE_ROLES = ["Shift_Leader", "Barista", "Cashier", "Waiter"];
+const ATTENDANCE_ROLES = STANDARD_ROLES;
 
 export default function AttendancePage() {
   const { user } = useAuth();
@@ -168,18 +169,24 @@ export default function AttendancePage() {
     });
   }, [allRows, allExplanations]);
 
-  const keyword = search.trim().toLowerCase();
-  const matchSearch = (name, id) => !keyword || `${name} ${id}`.toLowerCase().includes(keyword);
+  const keyword = stripAccents(search);
+  const matchSearch = (name, id) =>
+    !keyword ||
+    stripAccents(name).includes(keyword) ||
+    String(id || "").toLowerCase().includes(keyword);
 
   const rows = useMemo(
     () =>
       rowsWithExplanation.filter((r) => {
+        const matchesRole =
+          roleTag === "all" ||
+          (r.roles ? r.roles.includes(roleTag) : (r.roleTag === roleTag || r.role === roleTag));
         if (status === "has_explanation") {
-          return r.hasExplanation && (roleTag === "all" || r.roleTag === roleTag) && matchSearch(r.employeeName, r.employeeId);
+          return r.hasExplanation && matchesRole && matchSearch(r.employeeName, r.employeeId);
         }
         return (
           matchStatusFilter(r.status, status) &&
-          (roleTag === "all" || r.roleTag === roleTag) &&
+          matchesRole &&
           matchSearch(r.employeeName, r.employeeId)
         );
       }),
@@ -585,7 +592,7 @@ export default function AttendancePage() {
                 >
                   <option value="all">Tất cả vai trò</option>
                   {ATTENDANCE_ROLES.map((r) => (
-                    <option key={r} value={r}>{roleLabel(r)}</option>
+                    <option key={r} value={r}>{r}</option>
                   ))}
                 </select>
               </>

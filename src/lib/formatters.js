@@ -36,6 +36,17 @@ export const initialsOf = (name = "") => {
   return parts.length === 1 ? parts[0].slice(0, 2).toUpperCase() : (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
+export function stripAccents(str) {
+  if (!str) return "";
+  return String(str)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .trim();
+}
+
 export default {
   pad,
   formatDate,
@@ -48,4 +59,5 @@ export default {
   formatHours,
   fmtHours,
   initialsOf,
+  stripAccents,
 };

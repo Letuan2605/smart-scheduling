@@ -51,18 +51,24 @@ export const getEmployeeById = getById;
  * Tạo mới nhân viên và cấp tài khoản ban đầu
  */
 export async function create(data) {
-  // BACKEND: Thêm nhân viên vào DB bảng employees, tạo mã NV tự động (NV00x), tạo tài khoản đăng nhập bảng users, gửi email kích hoạt
+  // BACKEND: Thêm nhân viên vào DB bảng employees, phân vai trò bảng employee_roles, tạo mã NV tự động (NV00x), tạo tài khoản bảng users, gửi mật khẩu tạm
+  const roles = Array.isArray(data.roles) && data.roles.length > 0
+    ? data.roles
+    : [data.roleTag || data.role || "Phục vụ"];
   const newEmp = {
     id: `NV${String(localEmployees.length + 1).padStart(3, "0")}`,
     name: data.name,
     email: data.email || "",
     phone: data.phone || "",
-    role: data.role || "Nhân viên",
-    roleTag: data.roleTag || "Phục vụ",
+    roles,
+    role: roles[0],
+    roleTag: roles[0],
     status: data.status || "Đang làm việc",
     joinDate: data.joinDate || new Date().toISOString().slice(0, 10),
-    contractType: data.contractType || "Full-time",
-    hourlyRate: Number(data.hourlyRate) || 25000,
+    contractType: data.contractType || data.contract || "Toàn thời gian",
+    contract: data.contract || data.contractType || "Toàn thời gian",
+    hourlyRate: Number(data.hourlyRate || data.hourlyWage) || 25000,
+    hourlyWage: Number(data.hourlyWage || data.hourlyRate) || 25000,
     avatar: data.avatar || "",
   };
   localEmployees = [newEmp, ...localEmployees];
@@ -74,8 +80,22 @@ export const createEmployee = create;
  * Cập nhật thông tin nhân viên
  */
 export async function update(id, data) {
-  // BACKEND: Cập nhật thông tin nhân viên vào bảng employees và đồng bộ thông tin tài khoản bảng users
-  localEmployees = localEmployees.map((e) => (e.id === id ? { ...e, ...data } : e));
+  // BACKEND: Cập nhật thông tin nhân viên vào bảng employees, cập nhật vai trò vào employee_roles
+  localEmployees = localEmployees.map((e) => {
+    if (e.id === id) {
+      const roles = Array.isArray(data.roles) && data.roles.length > 0
+        ? data.roles
+        : (data.roles ? [data.roles] : e.roles || [e.role || "Phục vụ"]);
+      return {
+        ...e,
+        ...data,
+        roles,
+        role: roles[0],
+        roleTag: roles[0],
+      };
+    }
+    return e;
+  });
   return localEmployees.find((e) => e.id === id) || { id, ...data };
 }
 export const updateEmployee = update;

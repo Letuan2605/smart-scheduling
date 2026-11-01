@@ -84,7 +84,7 @@ export default function OpenShiftPage() {
     if (user?.roleTag) {
       return [user.roleTag];
     }
-    return ["Barista", "Phục vụ", "Thu ngân"];
+    return ["Phục vụ", "Pha chế", "Thu ngân"];
   }, [user]);
 
   const actualEmployee = useMemo(

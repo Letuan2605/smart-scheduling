@@ -20,6 +20,7 @@ import {
   isScheduleConfirmed,
 } from "../scheduleShared";
 import { getNow, addDays } from "../../../../lib/dateUtils";
+import { stripAccents } from "../../../../lib/formatters";
 
 
 /**
@@ -178,7 +179,8 @@ export function useCreatedScheduleData({ showToast }) {
             employeeId: emp.id,
             employeeName: emp.name,
             employeeAvatar: emp.avatar,
-            role: emp.role,
+            role: emp.role || emp.roles?.[0] || "Phục vụ",
+            roles: emp.roles || [emp.role || "Phục vụ"],
             dayId: day.id,
             dayLabel: day.label,
             dayName: day.fullDate.split(",")[0],
@@ -197,11 +199,15 @@ export function useCreatedScheduleData({ showToast }) {
     return list;
   }, [days, shiftDemands, activeSchedules]);
 
-  const keyword = search.trim().toLowerCase();
+  const keyword = stripAccents(search);
   const filteredAssignments = useMemo(() => {
     return allAssignments.filter((r) => {
-      if (keyword && !`${r.employeeName} ${r.employeeId}`.toLowerCase().includes(keyword)) return false;
-      if (roleFilter !== "all" && r.role !== roleFilter) return false;
+      if (keyword) {
+        const matchName = stripAccents(r.employeeName).includes(keyword);
+        const matchId = String(r.employeeId || "").toLowerCase().includes(keyword);
+        if (!matchName && !matchId) return false;
+      }
+      if (roleFilter !== "all" && !(r.roles ? r.roles.includes(roleFilter) : r.role === roleFilter)) return false;
       if (shiftFilter !== "all" && r.shiftId !== shiftFilter) return false;
       return true;
     });
@@ -209,8 +215,12 @@ export function useCreatedScheduleData({ showToast }) {
 
   const filteredEmployees = useMemo(() => {
     return employeeRoster.filter((emp) => {
-      if (keyword && !`${emp.name} ${emp.id}`.toLowerCase().includes(keyword)) return false;
-      if (roleFilter !== "all" && emp.role !== roleFilter) return false;
+      if (keyword) {
+        const matchName = stripAccents(emp.name).includes(keyword);
+        const matchId = String(emp.id || "").toLowerCase().includes(keyword);
+        if (!matchName && !matchId) return false;
+      }
+      if (roleFilter !== "all" && !(emp.roles ? emp.roles.includes(roleFilter) : emp.role === roleFilter)) return false;
       if (shiftFilter !== "all") {
         const hasShift = days.some(
           (d) => activeSchedules[`${shiftFilter}_${d.id}`]?.assigned?.some((e) => e.id === emp.id)

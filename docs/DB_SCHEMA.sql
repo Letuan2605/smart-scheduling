@@ -61,6 +61,20 @@ CREATE TABLE IF NOT EXISTS `employees` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Hồ sơ nhân sự làm việc';
 
 -- -----------------------------------------------------------------------------
+-- 2b. BẢNG: employee_roles (Liên kết nhiều vai trò / Role_Tag cho nhân viên - US05)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `employee_roles` (
+  `employee_id` VARCHAR(32) NOT NULL COMMENT 'Mã nhân viên',
+  `role_tag` VARCHAR(64) NOT NULL COMMENT 'Tên Role_Tag: Phục vụ, Pha chế, Thu ngân',
+  `is_primary` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Đánh dấu vai trò chính',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  PRIMARY KEY (`employee_id`, `role_tag`),
+  INDEX `idx_employee_roles_tag` (`role_tag`),
+  CONSTRAINT `fk_employee_roles_emp` FOREIGN KEY (`employee_id`) REFERENCES `employees` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Danh sách vai trò đảm nhiệm của nhân viên';
+
+-- -----------------------------------------------------------------------------
 -- 3. BẢNG: availabilities (Đăng ký lịch rảnh / bận hằng tuần - US08 / US09)
 -- Hỗ trợ Optimistic Locking qua trường `version`, lưu vết kiểm toán qua `logs`.
 -- -----------------------------------------------------------------------------

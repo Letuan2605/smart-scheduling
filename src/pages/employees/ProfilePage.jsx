@@ -44,7 +44,14 @@ const MAX_AVATAR_SIZE = 2 * 1024 * 1024; // 2 MB
 function normalizeProfile(source, user) {
   const s = source?.profile ?? source?.user ?? source?.data ?? source ?? {};
   const avatar = s.avatar_url ?? s.avatarUrl ?? s.avatar ?? user?.avatar_url ?? user?.avatarUrl ?? "";
-  const roleTag = s.role_tag ?? s.roleTag ?? (Array.isArray(s.role_tags || s.roleTags) ? (s.role_tags || s.roleTags)[0] : null) ?? user?.roleTag ?? (Array.isArray(user?.roleTags) ? user?.roleTags[0] : "Nhân viên");
+  const roles = (Array.isArray(s.roles) && s.roles.length > 0)
+    ? s.roles
+    : (Array.isArray(s.roleTags) && s.roleTags.length > 0)
+    ? s.roleTags
+    : (Array.isArray(user?.roles) && user.roles.length > 0)
+    ? user.roles
+    : [s.role_tag ?? s.roleTag ?? s.role ?? user?.roleTag ?? user?.role ?? "Phục vụ"].filter(Boolean);
+  const roleTag = roles[0] || "Nhân viên";
 
   return {
     id: s.id ?? user?.id,
@@ -54,6 +61,7 @@ function normalizeProfile(source, user) {
     phone: s.phone ?? s.phone_number ?? s.mobile ?? user?.phone ?? "",
     address: s.address ?? s.home_address ?? user?.address ?? "",
     contractType: s.contract_type ?? s.contractType ?? user?.contract_type ?? user?.contractType ?? "Toàn thời gian",
+    roles,
     roleTag,
     avatarUrl: typeof avatar === "string" ? avatar : avatar?.url ?? "",
   };
@@ -367,10 +375,15 @@ export default function ProfilePage() {
                 <ReadOnlyField label="Email" value={profile.email} icon={Mail} />
                 <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 select-none cursor-default">
                   <p className="text-[12px] font-medium text-slate-500">Vị trí / Vai trò (Role_Tag)</p>
-                  <div className="mt-1">
-                    <span className="inline-flex items-center rounded-lg bg-[#CBE3F0] px-2.5 py-1 text-[13px] font-semibold text-[#0F172A]">
-                      {profile.roleTag || "Nhân viên"}
-                    </span>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {(profile.roles && profile.roles.length > 0 ? profile.roles : [profile.roleTag || "Nhân viên"]).map((r) => (
+                      <span
+                        key={r}
+                        className="inline-flex items-center rounded-lg bg-[#CBE3F0] px-2.5 py-1 text-[13px] font-semibold text-[#0F172A]"
+                      >
+                        {r}
+                      </span>
+                    ))}
                   </div>
                 </div>
                 <ReadOnlyField label="Loại hợp đồng" value={profile.contractType} icon={UserRound} />

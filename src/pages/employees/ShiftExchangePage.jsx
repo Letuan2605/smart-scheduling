@@ -231,11 +231,11 @@ function isCandidateEligible(candidate, shift) {
   const eligible = candidate.eligible ?? candidate.is_eligible ?? candidate.isEligible;
   const status = String(candidate.status ?? "").toLowerCase();
   const active = candidate.active ?? candidate.is_active ?? candidate.isActive ?? (status ? status === "active" || status === "đang làm việc" : undefined);
-  const role = candidate.role_tag ?? candidate.roleTag ?? candidate.role?.name;
-  const requiredRole = shift?.roleTag ?? shift?.role_tag;
-  const hasWrongRole = role && requiredRole && normalizeRole(role) !== normalizeRole(requiredRole);
+  const roles = candidate.roles || [candidate.role_tag ?? candidate.roleTag ?? candidate.role?.name ?? candidate.role].filter(Boolean);
+  const requiredRole = shift?.roleTag ?? shift?.role_tag ?? shift?.role;
+  const hasMatchingRole = !requiredRole || roles.some((r) => normalizeRole(r) === normalizeRole(requiredRole));
   const disabledValue = (value) => value === false || ["false", "0", "no", "inactive", "nghỉ việc"].includes(String(value).toLowerCase());
-  return !disabledValue(eligible) && !disabledValue(active) && !hasWrongRole;
+  return !disabledValue(eligible) && !disabledValue(active) && hasMatchingRole;
 }
 
 function sentAt(request) {
@@ -935,7 +935,7 @@ export default function ShiftExchangePage() {
                 </option>
                 {eligibleCandidates.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name} · {c.role_tag ?? c.roleTag}
+                    {c.name} · {(c.roles && c.roles.length > 0 ? c.roles.join(", ") : (c.role_tag ?? c.roleTag ?? c.role ?? ""))}
                   </option>
                 ))}
               </select>

@@ -5,6 +5,7 @@ import {
   updateEmployee,
   subscribeEmployees,
 } from "../../../../services/employeeService";
+import { stripAccents } from "../../../../lib/formatters";
 
 /**
  * Hook quản lý danh sách và nghiệp vụ CRUD nhân viên (US03 / US04 / US05)
@@ -50,13 +51,15 @@ export function useEmployeeList() {
     return () => clearTimeout(t);
   }, [notice]);
 
-  const keyword = search.toLowerCase().trim();
+  const keyword = stripAccents(search);
   const baseFiltered = useMemo(
     () =>
       employees.filter(
         (e) =>
-          (!keyword || e.name.toLowerCase().includes(keyword) || e.id.toLowerCase().includes(keyword)) &&
-          (!roleFilter || e.role === roleFilter) &&
+          (!keyword ||
+            stripAccents(e.name).includes(keyword) ||
+            String(e.id || "").toLowerCase().includes(keyword)) &&
+          (!roleFilter || (e.roles ? e.roles.includes(roleFilter) : e.role === roleFilter)) &&
           (!contractFilter || e.contract === contractFilter)
       ),
     [employees, keyword, roleFilter, contractFilter]
@@ -87,16 +90,22 @@ export function useEmployeeList() {
   const openModal = (type, emp = null) => {
     setSelected(emp);
     setError("");
+    const defaultRoles = emp?.roles || (emp?.role ? [emp.role] : ["Phục vụ"]);
     setForm(
       emp
         ? {
             ...emp,
+            roles: defaultRoles,
+            role: defaultRoles[0] || "Phục vụ",
             email: emp.account?.email || emp.email || "",
             password: "", // Để trống khi sửa theo yêu cầu bảo mật
             hourlyWage: emp.hourlyWage ?? 28000,
             changePasswordFirstLogin: true,
           }
-        : {}
+        : {
+            roles: ["Phục vụ"],
+            role: "Phục vụ",
+          }
     );
     setModal(type);
   };
@@ -118,8 +127,17 @@ export function useEmployeeList() {
     );
 
   const handleAdd = async (emp) => {
+    const roles = emp.roles || (emp.role ? [emp.role] : []);
+    if (roles.length === 0) {
+      setError("Nhân viên phải có ít nhất một Role_Tag");
+      return;
+    }
     try {
-      const added = await createEmployee(emp);
+      const added = await createEmployee({
+        ...emp,
+        roles,
+        role: roles[0] || "Phục vụ",
+      });
       if (emp.account) {
         setCreated({ name: added.name, email: emp.account.email });
         setModal("success");
@@ -136,6 +154,8 @@ export function useEmployeeList() {
     const hasAccount = !!selected.account;
     if (!form.name?.trim()) return setError("Vui lòng nhập họ và tên.");
     if (!form.phone?.trim()) return setError("Vui lòng nhập số điện thoại.");
+    const roles = form.roles || (form.role ? [form.role] : []);
+    if (roles.length === 0) return setError("Nhân viên phải có ít nhất một Role_Tag");
     if (hasAccount && !form.email?.trim()) return setError("Vui lòng nhập email đăng nhập.");
     if (hasAccount && isEmailTaken(form.email, selected.id))
       return setError("Email đã được sử dụng.");
@@ -151,7 +171,8 @@ export function useEmployeeList() {
         phone: form.phone.trim(),
         birthDate: form.birthDate,
         contract: form.contract,
-        role: form.role,
+        roles,
+        role: roles[0] || "Phục vụ",
         hourlyWage: updatedWage,
         status: form.status || selected.status,
         email: hasAccount ? form.email.trim() : selected.email,

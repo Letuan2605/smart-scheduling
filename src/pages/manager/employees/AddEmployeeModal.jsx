@@ -9,6 +9,7 @@ const emptyForm = {
   phone: "",
   birthDate: "",
   contract: "Bán thời gian",
+  roles: ["Phục vụ"],
   role: "Phục vụ",
   hourlyWage: 28000,
   createAccount: true,
@@ -46,6 +47,7 @@ export default function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, 
 
     if (!form.name.trim()) return setError("Vui lòng nhập họ và tên.");
     if (!form.phone.trim()) return setError("Vui lòng nhập số điện thoại.");
+    if (!form.roles || form.roles.length === 0) return setError("Nhân viên phải có ít nhất một Role_Tag");
     if (createAccount && !email.trim()) return setError("Vui lòng nhập email đăng nhập.");
     if (createAccount && isEmailTaken(email)) return setError("Email này đã được dùng cho tài khoản khác.");
     if (createAccount && !password.trim()) return setError("Vui lòng nhập mật khẩu.");
@@ -55,7 +57,8 @@ export default function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, 
       name: form.name.trim(),
       phone: form.phone.trim(),
       birthDate: form.birthDate,
-      role: form.role,
+      roles: form.roles,
+      role: form.roles[0],
       contract: form.contract,
       hourlyWage: Number(form.hourlyWage) || 28000,
       status: "Đang làm việc",
@@ -101,7 +104,7 @@ export default function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, 
 
         <div className="mt-6 flex justify-end gap-2">
           <Button type="button" variant="outline" size="lg" onClick={onClose}>Hủy</Button>
-          <Button type="submit">Thêm nhân viên</Button>
+          <Button type="submit" disabled={!form.roles || form.roles.length === 0}>Thêm nhân viên</Button>
         </div>
       </form>
     </Modal>

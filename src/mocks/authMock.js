@@ -3,6 +3,8 @@
  * Dữ liệu mẫu xác thực tài khoản & đăng nhập (Static Mock Data)
  */
 
+import { mockEmployees } from "./employeeMock.js";
+
 export const mockUsers = [
   {
     id: "USR-MGR-001",
@@ -11,6 +13,7 @@ export const mockUsers = [
     role: "manager",
     status: "active",
     name: "Quản lý Cửa Hàng",
+    mustChangePassword: false,
   },
   {
     id: "USR-STF-001",
@@ -20,7 +23,9 @@ export const mockUsers = [
     role: "staff",
     status: "active",
     name: "Nguyễn Văn An",
-    roleTag: "Shift_Leader",
+    roles: ["Phục vụ", "Thu ngân"],
+    roleTag: "Phục vụ",
+    mustChangePassword: false,
   },
   {
     id: "USR-STF-002",
@@ -30,7 +35,9 @@ export const mockUsers = [
     role: "staff",
     status: "active",
     name: "Trần Thị Bích",
-    roleTag: "Barista",
+    roles: ["Pha chế"],
+    roleTag: "Pha chế",
+    mustChangePassword: false,
   },
   {
     id: "USR-STF-003",
@@ -40,7 +47,9 @@ export const mockUsers = [
     role: "staff",
     status: "active",
     name: "Lê Minh Cường",
-    roleTag: "Cashier",
+    roles: ["Thu ngân"],
+    roleTag: "Thu ngân",
+    mustChangePassword: false,
   },
   {
     id: "USR-STF-004",
@@ -50,7 +59,9 @@ export const mockUsers = [
     role: "staff",
     status: "active",
     name: "Phạm Thị Dung",
-    roleTag: "Waiter",
+    roles: ["Phục vụ"],
+    roleTag: "Phục vụ",
+    mustChangePassword: false,
   },
   {
     id: "USR-STF-005",
@@ -60,7 +71,9 @@ export const mockUsers = [
     role: "staff",
     status: "active",
     name: "Hoàng Văn Nam",
-    roleTag: "Barista",
+    roles: ["Pha chế", "Phục vụ"],
+    roleTag: "Pha chế",
+    mustChangePassword: false,
   },
   {
     id: "USR-STF-006",
@@ -70,7 +83,9 @@ export const mockUsers = [
     role: "staff",
     status: "inactive",
     name: "Đỗ Kim Ngân",
-    roleTag: "Cashier",
+    roles: ["Thu ngân"],
+    roleTag: "Thu ngân",
+    mustChangePassword: false,
   },
   {
     id: "USR-STF-007",
@@ -80,7 +95,9 @@ export const mockUsers = [
     role: "staff",
     status: "active",
     name: "Vũ Minh Thảo",
-    roleTag: "Waiter",
+    roles: ["Phục vụ"],
+    roleTag: "Phục vụ",
+    mustChangePassword: false,
   },
   {
     id: "USR-STF-008",
@@ -90,7 +107,9 @@ export const mockUsers = [
     role: "staff",
     status: "active",
     name: "Đặng Hoàng Yến",
-    roleTag: "Barista",
+    roles: ["Pha chế"],
+    roleTag: "Pha chế",
+    mustChangePassword: false,
   },
 ];
 
@@ -138,11 +157,15 @@ export function mockLogin(accountIdentifier = "", password = "") {
       name: user.name,
       email: user.email,
       role: "manager",
+      roles: ["Manager"],
       roleTag: "Manager",
       roleTags: ["Manager"],
       status: "Đang làm việc",
+      mustChangePassword: Boolean(user.mustChangePassword),
     };
   } else {
+    const empData = mockEmployees.find((e) => e.id === (user.employeeId || user.id));
+    const userRoles = empData?.roles || user.roles || [user.roleTag || "Phục vụ"];
     sessionUser = {
       id: user.employeeId || user.id,
       userId: user.id,
@@ -151,9 +174,11 @@ export function mockLogin(accountIdentifier = "", password = "") {
       name: user.name,
       email: user.email,
       role: "staff",
-      roleTag: user.roleTag || "Nhân viên",
-      roleTags: [user.roleTag || "Nhân viên"],
-      status: "Đang làm việc",
+      roles: userRoles,
+      roleTag: userRoles[0] || "Phục vụ",
+      roleTags: userRoles,
+      status: empData?.status || "Đang làm việc",
+      mustChangePassword: Boolean(user.mustChangePassword),
     };
   }
 

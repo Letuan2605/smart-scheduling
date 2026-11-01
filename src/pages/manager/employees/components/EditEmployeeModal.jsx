@@ -45,7 +45,9 @@ export default function EditEmployeeModal({
           <Button type="button" variant="outline" size="lg" onClick={onClose}>
             Hủy
           </Button>
-          <Button type="submit">Lưu thay đổi</Button>
+          <Button type="submit" disabled={!form.roles || form.roles.length === 0}>
+            Lưu thay đổi
+          </Button>
         </div>
       </form>
     </Modal>

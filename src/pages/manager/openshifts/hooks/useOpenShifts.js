@@ -15,6 +15,7 @@ import {
 import { getShiftConfig } from "../../../../services/shiftConfigService";
 import { fromPayload } from "../../shiftconfig/shiftConfigData";
 import { PAGE_SIZES, compareShifts } from "../openShiftData";
+import { stripAccents } from "../../../../lib/formatters";
 
 const DEFAULT_FILTERS = { status: "all", q: "", role: "all" };
 
@@ -97,10 +98,11 @@ export function useOpenShifts() {
   };
 
   const baseFiltered = useMemo(() => {
-    const q = filters.q.trim().toLowerCase();
+    const q = stripAccents(filters.q);
     return shifts.filter(
       (s) =>
-        (filters.role === "all" || s.role === filters.role) &&
+        (filters.role === "all" ||
+          (s.roles ? s.roles.includes(filters.role) : (s.role === filters.role || s.roleTag === filters.role))) &&
         (!q ||
           [
             s.shiftName,
@@ -108,7 +110,7 @@ export function useOpenShifts() {
             fmtDate(s.date),
             weekdayOf(s.date),
             ...s.claims.map((c) => c.name),
-          ].some((v) => v.toLowerCase().includes(q)))
+          ].some((v) => stripAccents(v).includes(q)))
     );
   }, [shifts, filters.q, filters.role]);
 

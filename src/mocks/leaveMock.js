@@ -127,15 +127,17 @@ export function getAIReplacementCandidates(leaveRequest) {
   const activeEmployees = mockEmployees.filter((e) => e.status !== "Nghỉ việc" && e.id !== leaveRequest.employeeId);
 
   return activeEmployees.map((cand) => {
-    const sameRole = cand.roleTag === leaveRequest.roleTag;
+    const candRoles = cand.roles || [cand.role || cand.roleTag];
+    const targetRole = leaveRequest.roleTag || leaveRequest.role;
+    const sameRole = candRoles.includes(targetRole);
     let matchScore = 75;
     const reasons = [];
 
     if (sameRole) {
       matchScore += 18;
-      reasons.push(`Cùng vị trí chuyên môn: ${cand.role} (${cand.roleTag})`);
+      reasons.push(`Cùng vị trí chuyên môn: ${candRoles.join(", ")}`);
     } else {
-      reasons.push(`Có kỹ năng hỗ trợ vị trí ${leaveRequest.roleTag}`);
+      reasons.push(`Có kỹ năng hỗ trợ vị trí ${targetRole}`);
     }
 
     reasons.push("Đang rảnh khung giờ này");
@@ -144,8 +146,9 @@ export function getAIReplacementCandidates(leaveRequest) {
     return {
       id: cand.id,
       name: cand.name,
-      role: cand.role,
-      roleTag: cand.roleTag,
+      role: cand.role || candRoles[0],
+      roles: candRoles,
+      roleTag: candRoles[0],
       avatar: cand.avatar,
       contract: cand.contract,
       phone: cand.phone,

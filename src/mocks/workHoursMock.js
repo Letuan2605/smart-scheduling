@@ -4,10 +4,11 @@
  */
 
 import { mockEmployees } from "./employeeMock.js";
+import { STANDARD_ROLES } from "./shiftConfigMock.js";
 import { pad, toISO, toVN, startOfDay, mondayOf, addDays } from "../lib/dateUtils.js";
 
 export { mockEmployees };
-export const mockRoleTags = ["Shift_Leader", "Barista", "Cashier", "Waiter"];
+export const mockRoleTags = STANDARD_ROLES;
 
 
 

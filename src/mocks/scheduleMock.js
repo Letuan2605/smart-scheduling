@@ -123,15 +123,46 @@ export const DAILY_SHIFT_REQUIREMENTS = {
 
 export const initialConstraints = [
   {
+    id: "sufficient_staff",
+    category: "hard",
+    title: "Đủ số lượng nhân viên",
+    desc: "Đảm bảo mỗi ca có đủ số lượng nhân viên theo nhu cầu định biên.",
+    type: "users",
+    color: "blue",
+    enabled: true,
+  },
+  {
+    id: "no_overlap",
+    category: "hard",
+    title: "Không trùng ca",
+    desc: "Đảm bảo nhân viên không được phân công các ca bị trùng thời gian.",
+    type: "clock",
+    color: "indigo",
+    enabled: true,
+  },
+  {
     id: "min_rest",
     category: "hard",
     title: "Thời gian nghỉ tối thiểu",
-    desc: "Đảm bảo nhân viên có đủ thời gian nghỉ giữa 2 ngày làm liên tiếp (tối thiểu 12 giờ).",
+    desc: "Đảm bảo nhân viên có đủ thời gian nghỉ giữa 2 ngày làm liên tiếp (Điều 109 BLLĐ 2019, tối thiểu 12 giờ).",
     type: "coffee",
     color: "orange",
     enabled: true,
+    inputLabel: "Thời gian nghỉ tối thiểu",
     value: 12,
     unit: "giờ",
+  },
+  {
+    id: "max_consecutive",
+    category: "hard",
+    title: "Số ngày làm liên tiếp tối đa",
+    desc: "Đảm bảo mỗi tuần có ít nhất 24h nghỉ ngơi liên tục (Bộ luật Lao động).",
+    type: "alert",
+    color: "red",
+    enabled: true,
+    inputLabel: "Số ngày liên tiếp tối đa",
+    value: 6,
+    unit: "ngày",
   },
   {
     id: "max_hours",
@@ -141,8 +172,63 @@ export const initialConstraints = [
     type: "timer",
     color: "green",
     enabled: true,
+    inputLabel: "Số giờ làm tối đa",
     value: 40,
     unit: "giờ/tuần",
+  },
+  {
+    id: "no_clopening",
+    category: "hard",
+    title: "Không xếp ca tối rồi ca sáng hôm sau",
+    desc: "Nhân viên đóng ca tối muộn thì hôm sau không bị xếp ca mở cửa sáng sớm.",
+    type: "clock",
+    color: "indigo",
+    enabled: true,
+  },
+  {
+    id: "respect_approved_leave",
+    category: "hard",
+    title: "Không xếp ca vào ngày nghỉ đã duyệt",
+    desc: "Nhân viên có đơn xin nghỉ đã được Manager duyệt sẽ không bị xếp ca.",
+    type: "alert",
+    color: "red",
+    enabled: true,
+  },
+  {
+    id: "role_match",
+    category: "hard",
+    title: "Theo vai trò chuyên môn (Role_Tag)",
+    desc: "Chỉ phân công nhân viên vào ca phù hợp với vai trò yêu cầu (Phục vụ, Pha chế, Thu ngân).",
+    type: "shield",
+    color: "amber",
+    enabled: true,
+  },
+  {
+    id: "fair_hours_distribution",
+    category: "soft",
+    title: "Phân bổ giờ làm công bằng",
+    desc: "Cố gắng chia đều tổng số giờ làm việc giữa các nhân viên trong tuần để đảm bảo công bằng.",
+    type: "timer",
+    color: "green",
+    enabled: true,
+  },
+  {
+    id: "availability",
+    category: "soft",
+    title: "Theo thời gian rảnh",
+    desc: "Chỉ phân công nhân viên vào những ca mà họ đã đăng ký rảnh.",
+    type: "calendar",
+    color: "orange",
+    enabled: true,
+  },
+  {
+    id: "fair_weekend_distribution",
+    category: "soft",
+    title: "Chia đều ca cuối tuần",
+    desc: "Chia đều các ca Thứ 7 và Chủ nhật giữa các nhân viên trong nhóm.",
+    type: "calendar",
+    color: "blue",
+    enabled: true,
   },
 ];
 
@@ -235,16 +321,16 @@ export const mockMySchedule = {
     { id: "CN", dayIndex: 6, dayName: "Chủ nhật", iso: "2026-11-01", dateIso: "2026-11-01", dateVn: "01/11", label: "CN", isToday: false },
   ],
   shifts: [
-    { id: "s1", date: "2026-10-26", dayId: "T2", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Barista", isMyShift: true },
-    { id: "s2", date: "2026-10-28", dayId: "T4", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Barista", isMyShift: true },
-    { id: "s3", date: "2026-10-30", dayId: "T6", shiftId: "afternoon", shiftName: "Chiều", startTime: "12:00", endTime: "17:00", hours: 5, role: "Barista", isMyShift: true },
-    { id: "s4", date: "2026-10-31", dayId: "T7", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Barista", isMyShift: true },
+    { id: "s1", date: "2026-10-26", dayId: "T2", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Pha chế", isMyShift: true },
+    { id: "s2", date: "2026-10-28", dayId: "T4", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Pha chế", isMyShift: true },
+    { id: "s3", date: "2026-10-30", dayId: "T6", shiftId: "afternoon", shiftName: "Chiều", startTime: "12:00", endTime: "17:00", hours: 5, role: "Pha chế", isMyShift: true },
+    { id: "s4", date: "2026-10-31", dayId: "T7", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Pha chế", isMyShift: true },
   ],
   myShifts: [
-    { id: "s1", date: "2026-10-26", dayId: "T2", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Barista" },
-    { id: "s2", date: "2026-10-28", dayId: "T4", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Barista" },
-    { id: "s3", date: "2026-10-30", dayId: "T6", shiftId: "afternoon", shiftName: "Chiều", startTime: "12:00", endTime: "17:00", hours: 5, role: "Barista" },
-    { id: "s4", date: "2026-10-31", dayId: "T7", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Barista" },
+    { id: "s1", date: "2026-10-26", dayId: "T2", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Pha chế" },
+    { id: "s2", date: "2026-10-28", dayId: "T4", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Pha chế" },
+    { id: "s3", date: "2026-10-30", dayId: "T6", shiftId: "afternoon", shiftName: "Chiều", startTime: "12:00", endTime: "17:00", hours: 5, role: "Pha chế" },
+    { id: "s4", date: "2026-10-31", dayId: "T7", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Pha chế" },
   ],
   allCoworkerShifts: [],
   openShifts: [],
@@ -301,7 +387,32 @@ export const WEEK_LABEL = getCurrentWeekLabel();
 
 export const generateInitialSchedules = () => getSavedSchedules();
 
-export const mergeConfigConstraints = (c) => c || initialConstraints;
+export function mergeConfigConstraints(baseConstraints, savedConstraintsList) {
+  if (!Array.isArray(savedConstraintsList) || savedConstraintsList.length === 0) {
+    return baseConstraints;
+  }
+  const savedMap = new Map(savedConstraintsList.map((c) => [c.id, c]));
+  return baseConstraints.map((c) => {
+    let s = savedMap.get(c.id);
+    if (!s) {
+      if (c.id === "min_rest") s = savedMap.get("rest_between_shifts");
+      else if (c.id === "max_consecutive") s = savedMap.get("max_consecutive_days");
+      else if (c.id === "max_hours") s = savedMap.get("max_hours_per_week");
+      else if (c.id === "role_match") s = savedMap.get("skill_match");
+      else if (c.id === "availability") s = savedMap.get("preference_matching");
+      else if (c.id === "fair_hours_distribution") s = savedMap.get("fair_hours_distribution");
+      else if (c.id === "fair_weekend_distribution") s = savedMap.get("fair_weekend_distribution");
+      else if (c.id === "no_clopening") s = savedMap.get("no_clopening");
+      else if (c.id === "respect_approved_leave") s = savedMap.get("respect_approved_leave");
+    }
+    if (!s) return c;
+    return {
+      ...c,
+      enabled: s.enabled !== undefined ? !!s.enabled : c.enabled,
+      ...(s.value !== undefined && { value: s.value }),
+    };
+  });
+}
 
 export const mergeConfigShifts = (s) => s || initialShiftDemands;
 

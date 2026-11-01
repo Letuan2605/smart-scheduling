@@ -1,5 +1,12 @@
 import { useEffect, useState, useRef, useMemo } from "react";
-import { getShiftConfig, saveShiftConfig } from "../../../../services/shiftConfigService";
+import {
+  getShiftConfig,
+  saveShiftConfig,
+  getRoleTags,
+  addRoleTag,
+  updateRoleTag,
+  deleteRoleTag,
+} from "../../../../services/shiftConfigService";
 import {
   initialShifts,
   initialConstraints,
@@ -9,12 +16,15 @@ import {
   fromPayload,
 } from "../shiftConfigData";
 import { getSavedSchedules } from "../../schedule/scheduleShared";
+import { stripAccents } from "../../../../lib/formatters";
 
 export function useShiftConfig() {
   const [tab, setTab] = useState("shifts");
   const [shifts, setShifts] = useState(initialShifts);
   const [constraints, setConstraints] = useState(initialConstraints);
   const [generalSettings, setGeneralSettings] = useState(initialGeneralSettings);
+  const [roleTags, setRoleTags] = useState([]);
+  const [roleError, setRoleError] = useState("");
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
   const [filters, setFilters] = useState({ q: "", status: "all" });
@@ -38,16 +48,50 @@ export function useShiftConfig() {
   }, []);
 
   useEffect(() => {
-    getShiftConfig()
-      .then((data) => {
+    Promise.all([getShiftConfig(), getRoleTags()])
+      .then(([data, roles]) => {
         const cfg = fromPayload(data);
         setShifts(cfg.shifts);
         setConstraints(cfg.constraints);
         if (cfg.generalSettings) setGeneralSettings(cfg.generalSettings);
+        if (roles) setRoleTags(roles);
       })
       .catch(() => setOffline(true))
       .finally(() => setLoading(false));
   }, []);
+
+  const handleRoleAdd = async (roleName) => {
+    setRoleError("");
+    try {
+      const updated = await addRoleTag(roleName);
+      setRoleTags(updated);
+      notify(`Đã thêm vai trò “${roleName}”.`);
+    } catch (err) {
+      setRoleError(err.message || "Lỗi khi thêm vai trò.");
+    }
+  };
+
+  const handleRoleUpdate = async (oldRole, newRole) => {
+    setRoleError("");
+    try {
+      const updated = await updateRoleTag(oldRole, newRole);
+      setRoleTags(updated);
+      notify(`Đã đổi tên vai trò thành “${newRole}”.`);
+    } catch (err) {
+      setRoleError(err.message || "Lỗi khi sửa vai trò.");
+    }
+  };
+
+  const handleRoleDelete = async (roleName) => {
+    setRoleError("");
+    try {
+      const updated = await deleteRoleTag(roleName);
+      setRoleTags(updated);
+      notify(`Đã xóa vai trò “${roleName}”.`);
+    } catch (err) {
+      setRoleError(err.message || "Role_Tag đang được sử dụng");
+    }
+  };
 
   const persist = async (nextShifts, nextConstraints, nextGeneralSettings, okMessage) => {
     try {
@@ -68,12 +112,12 @@ export function useShiftConfig() {
     [shifts]
   );
 
-  const q = filters.q.trim().toLowerCase();
+  const q = stripAccents(filters.q);
   const rows = useMemo(
     () =>
       shifts.filter(
         (s) =>
-          (!q || s.name.toLowerCase().includes(q)) &&
+          (!q || stripAccents(s.name).includes(q)) &&
           (filters.status === "all" || s.status === filters.status)
       ),
     [shifts, q, filters.status]
@@ -151,6 +195,7 @@ export function useShiftConfig() {
 
   const tabs = [
     ["shifts", "Danh mục ca", shifts.length],
+    ["roles", "Danh mục vai trò", roleTags.length],
     ["constraints", "Ràng buộc", `${constraints.filter((c) => c.enabled).length}/${constraints.length}`],
     ["general", "Cấu hình chung", "3 mục"],
   ];
@@ -161,6 +206,11 @@ export function useShiftConfig() {
     shifts,
     constraints,
     generalSettings,
+    roleTags,
+    roleError,
+    handleRoleAdd,
+    handleRoleUpdate,
+    handleRoleDelete,
     loading,
     offline,
     filters,

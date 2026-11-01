@@ -9,9 +9,9 @@ const withTimeout = (promise) =>
   Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS))]);
 
 const MOCK_CANDIDATES = [
-  { id: "NV003", name: "Lê Minh Cường", roleTag: "Barista", score: 92, reasons: ["Rảnh ca này", "Đúng Role_Tag", "Giờ tuần hiện tại 24/40", "Đủ thời gian nghỉ"] },
-  { id: "NV005", name: "Hoàng Văn Nam", roleTag: "Barista", score: 85, reasons: ["Rảnh ca này", "Đúng Role_Tag", "Giờ tuần hiện tại 32/40", "Đủ thời gian nghỉ"] },
-  { id: "NV004", name: "Phạm Thị Dung", roleTag: "Barista", score: 71, reasons: ["Rảnh ca này", "Đúng Role_Tag", "Giờ tuần hiện tại 36/40", "Nghỉ vừa đủ tối thiểu"] },
+  { id: "NV003", name: "Lê Minh Cường", role: "Pha chế", roles: ["Pha chế"], roleTag: "Pha chế", score: 92, reasons: ["Rảnh ca này", "Đúng Role_Tag", "Giờ tuần hiện tại 24/40", "Đủ thời gian nghỉ"] },
+  { id: "NV005", name: "Hoàng Văn Nam", role: "Pha chế", roles: ["Pha chế", "Phục vụ"], roleTag: "Pha chế", score: 85, reasons: ["Rảnh ca này", "Đúng Role_Tag", "Giờ tuần hiện tại 32/40", "Đủ thời gian nghỉ"] },
+  { id: "NV004", name: "Phạm Thị Dung", role: "Pha chế", roles: ["Pha chế"], roleTag: "Pha chế", score: 71, reasons: ["Rảnh ca này", "Đúng Role_Tag", "Giờ tuần hiện tại 36/40", "Nghỉ vừa đủ tối thiểu"] },
 ];
 
 async function mockSuggest(requestId) {

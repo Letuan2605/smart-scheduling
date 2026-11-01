@@ -173,5 +173,51 @@
       "issues": []
     }
   ],
-  "menuIssues": []
+  "advancedChecks": [
+    {
+      "item": "Dashboard (Lịch tuần & Bảng thiếu người)",
+      "status": "PASS",
+      "details": {
+        "hasTodayBadge": true,
+        "understaffHasCan": true,
+        "canValue": "2",
+        "understaffHasDaXep": true,
+        "daXepValue": "1"
+      }
+    },
+    {
+      "item": "Khả năng làm việc (Tuần rỗng 16/11 vs Tuần mẫu 26/10)",
+      "status": "PASS",
+      "details": {
+        "fullWeekCheck": {
+          "regCount": 7
+        },
+        "emptyWeekCheck": {
+          "registered": 0,
+          "unregistered": 7,
+          "hasBanner": true
+        }
+      }
+    },
+    {
+      "item": "Tạo lịch tự động (11 Ràng buộc)",
+      "status": "PASS",
+      "details": {
+        "count": 11,
+        "items": [
+          "Đủ số lượng nhân viên",
+          "Không trùng ca",
+          "Thời gian nghỉ tối thiểu",
+          "Số ngày làm liên tiếp tối đa",
+          "Giới hạn giờ làm việc",
+          "Không xếp ca tối rồi ca sáng hôm sau",
+          "Không xếp ca vào ngày nghỉ đã duyệt",
+          "Theo vai trò chuyên môn (Role_Tag)",
+          "Phân bổ giờ làm công bằng",
+          "Theo thời gian rảnh",
+          "Chia đều ca cuối tuần"
+        ]
+      }
+    }
+  ]
 }

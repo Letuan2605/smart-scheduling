@@ -51,7 +51,18 @@ export default function EmployeeTable({
                     </span>
                   </span>
                 </td>
-                <td className="whitespace-nowrap px-4 py-3.5">{emp.role}</td>
+                <td className="px-4 py-3.5">
+                  <div className="flex flex-wrap gap-1">
+                    {(emp.roles && emp.roles.length > 0 ? emp.roles : [emp.role || "Phục vụ"]).map((r) => (
+                      <span
+                        key={r}
+                        className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[12px] font-medium text-slate-700"
+                      >
+                        {r}
+                      </span>
+                    ))}
+                  </div>
+                </td>
                 <td className="whitespace-nowrap px-4 py-3.5">{emp.contract}</td>
                 <td className="whitespace-nowrap px-4 py-3.5 tabular-nums">{fmtBirth(emp.birthDate)}</td>
                 <td className="px-4 py-3.5">

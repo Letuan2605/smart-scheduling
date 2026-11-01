@@ -34,7 +34,6 @@ export function dayOptions(keep) {
 }
 
 // Trang Tạo lịch chuyển sang kèm ca đang thiếu người -> điền sẵn vào form mở ca.
-// Trang Tạo lịch đang gọi vai trò là PV (Phục vụ) / PC (Pha chế): quy ước Pha chế = Barista, Phục vụ = Cashier.
 export function prefillFromSchedule(raw, catalog) {
   const options = dayOptions();
   const text = [raw.day?.fullDate, raw.dayName, raw.day].filter((v) => typeof v === "string").join(" ");
@@ -47,7 +46,7 @@ export function prefillFromSchedule(raw, catalog) {
   return {
     date,
     shiftCode: shift?.code ?? "",
-    role: raw.pcMissing > 0 ? "Barista" : raw.pvMissing > 0 ? "Cashier" : ROLES[0],
+    role: raw.pcMissing > 0 ? "Pha chế" : raw.pvMissing > 0 ? "Phục vụ" : ROLES[0],
     needed: Math.min(MAX_NEEDED, Math.max(1, raw.totalMissing || raw.missing || 1)),
     bonus: 0,
     note: "",

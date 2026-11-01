@@ -30,19 +30,16 @@ export const STATUS = {
   rejected: { label: "Đã từ chối", hex: "#f43f5e" },
 };
 
-const ROLE_LABEL = { Barista: "Pha chế", Cashier: "Thu ngân", Shift_Leader: "Quản lý ca" };
-export const roleLabel = (tag) => ROLE_LABEL[tag] ?? String(tag ?? "").replace(/_/g, " ");
+import { STANDARD_ROLES } from "../../../services/shiftConfigService";
+
+export const roleLabel = (tag) => tag ?? "";
 
 export const LEAVE_TYPES = { emergency: "Nghỉ ốm đột xuất", planned: "Nghỉ việc cá nhân" };
 
 export const outlineBtn =
   "rounded-md border border-slate-300 bg-white px-3 py-1.5 text-[14px] font-medium text-slate-900 hover:bg-slate-50";
 
-export const ROLE_OPTIONS = [
-  { value: "Barista", label: "Pha chế" },
-  { value: "Cashier", label: "Thu ngân" },
-  { value: "Shift_Leader", label: "Quản lý ca" },
-];
+export const ROLE_OPTIONS = STANDARD_ROLES.map((r) => ({ value: r, label: r }));
 
 export const TYPE_OPTIONS = [
   { value: "emergency", label: "Đột xuất" },

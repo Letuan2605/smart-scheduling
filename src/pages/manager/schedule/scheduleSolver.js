@@ -19,16 +19,8 @@ import { isEmployeeAvailable } from "../../../services/availabilityService.js";
 export function isRoleMatch(emp, roleName) {
   if (!roleName) return true;
   if (!emp) return false;
-  if (roleName === "Phục vụ") {
-    return emp.role === "Phục vụ" || emp.roleTag === "Shift_Leader" || emp.roleTag === "Waiter";
-  }
-  if (roleName === "Pha chế") {
-    return emp.role === "Pha chế" || emp.roleTag === "Barista";
-  }
-  if (roleName === "Thu ngân") {
-    return emp.role === "Thu ngân" || emp.roleTag === "Cashier";
-  }
-  return emp.role === roleName || emp.roleTag === roleName;
+  const roles = emp.roles || [emp.role || emp.roleTag];
+  return roles.includes(roleName);
 }
 
 /**

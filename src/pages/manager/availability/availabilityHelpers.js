@@ -4,12 +4,11 @@
 // US: US09 (Quản lý Khả năng làm việc của nhân viên)
 // =============================================================================
 
+import { STANDARD_ROLES } from "../../../services/shiftConfigService.js";
+
 export const ROLE_OPTIONS = [
   { value: "all", label: "Tất cả vai trò" },
-  { value: "Shift_Leader", label: "Quản lý ca" },
-  { value: "Barista", label: "Pha chế" },
-  { value: "Cashier", label: "Thu ngân" },
-  { value: "Waiter", label: "Phục vụ" },
+  ...STANDARD_ROLES.map((r) => ({ value: r, label: r })),
 ];
 
 export const STATUS_TABS = [

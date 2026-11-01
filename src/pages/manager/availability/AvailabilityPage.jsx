@@ -20,7 +20,7 @@ import {
 } from "../../../components/PageKit";
 import { StatusTabs } from "../../../components/PageKit";
 import { usePagination, useLiveData } from "../../../lib/hooks";
-import { getNow, mondayOf, startOfDay, addDays, toISO } from "../../../lib/dateUtils.js";
+import { getNow, mondayOf, startOfDay, addDays, toISO, toVN } from "../../../lib/dateUtils.js";
 import { getWeeklyStaffAvailability, subscribeAvailability } from "../../../services/availabilityService.js";
 import { getShiftConfig } from "../../../services/shiftConfigService.js";
 import { useNavigate } from "react-router-dom";
@@ -36,6 +36,7 @@ import {
 } from "./availabilityHelpers.js";
 import { EmployeeDetailModal } from "./AvailabilityModals.jsx";
 import { NoticeBar } from "../../../components/NoticeKit";
+import { stripAccents } from "../../../lib/formatters.js";
 
 
 /**
@@ -305,6 +306,15 @@ export default function AvailabilityPage() {
   const days = useMemo(() => data?.days || [], [data]);
   const shifts = useMemo(() => data?.shifts || [], [data]);
 
+  const formattedWeekLabel = useMemo(() => {
+    if (weekLabel) return weekLabel;
+    if (!weekMonday) return "";
+    const [y, m, d] = weekMonday.split("-").map(Number);
+    const mon = new Date(y, m - 1, d);
+    const sun = addDays(mon, 6);
+    return `Tuần ${toVN(weekMonday)} – ${toVN(toISO(sun))}`;
+  }, [weekLabel, weekMonday]);
+
   /** Điều hướng xem tuần trước */
   const handlePrevWeek = () => {
     const prev = addDays(new Date(weekMonday), -7);
@@ -323,12 +333,15 @@ export default function AvailabilityPage() {
     return data.employees.filter((emp) => {
       if (statusFilter === "registered" && !emp.registered) return false;
       if (statusFilter === "unregistered" && emp.registered) return false;
-      if (roleFilter !== "all" && emp.roleTag !== roleFilter) return false;
+      if (roleFilter !== "all") {
+        const empRoles = emp.roles || [emp.roleTag || emp.role];
+        if (!empRoles.includes(roleFilter)) return false;
+      }
 
       if (search.trim()) {
-        const q = search.trim().toLowerCase();
-        const matchName = emp.name.toLowerCase().includes(q);
-        const matchId = emp.id.toLowerCase().includes(q);
+        const q = stripAccents(search);
+        const matchName = stripAccents(emp.name).includes(q);
+        const matchId = String(emp.id || "").toLowerCase().includes(q);
         if (!matchName && !matchId) return false;
       }
       return true;
@@ -508,7 +521,7 @@ export default function AvailabilityPage() {
               <span className="h-5 w-px bg-slate-200" />
               <span className="flex items-center gap-1.5 px-3 text-[13px] font-medium text-slate-800 tabular-nums">
                 <Calendar size={14} className="text-slate-500" />
-                <span>{weekLabel || weekMonday}</span>
+                <span>{formattedWeekLabel}</span>
               </span>
               <span className="h-5 w-px bg-slate-200" />
               <button
