@@ -22,6 +22,7 @@ export function getPayrollColumns({ onOpenDetail }) {
     {
       key: "employee",
       label: "Nhân viên",
+      className: "min-w-[210px]",
       render: (r) => <Person name={r.name} sub={`${r.employeeId} • ${roleLabel(r.roleTag)}`} />,
     },
     { key: "contract", label: "Hợp đồng", render: (r) => <ContractPill value={r.contract} /> },
@@ -30,7 +31,7 @@ export function getPayrollColumns({ onOpenDetail }) {
     { key: "holiday", label: "Giờ ngày lễ", align: "right", className: num, render: (r) => fmtHours(r.holidayHours) },
     { key: "base", label: "Lương cơ bản", align: "right", className: num, render: (r) => formatMoney(r.basePay) },
     { key: "sur", label: "Tăng theo hệ số", align: "right", className: num, render: (r) => formatMoney(r.surcharge) },
-    { key: "bonus", label: "Thưởng Open Shift", align: "right", className: num, render: (r) => formatMoney(r.openShiftBonus) },
+    { key: "bonus", label: "Thưởng ca trực mở", align: "right", className: num, render: (r) => formatMoney(r.openShiftBonus) },
     { key: "total", label: "Tổng lương", align: "right", className: `${num} font-semibold`, render: (r) => formatMoney(r.total) },
     {
       key: "actions",

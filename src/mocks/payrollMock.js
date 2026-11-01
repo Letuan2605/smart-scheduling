@@ -15,7 +15,7 @@ export const PAYROLL_COLUMNS = [
   { key: "holidayHours", label: "Giờ ngày lễ", align: "right", format: "hours", width: 14 },
   { key: "basePay", label: "Lương cơ bản", align: "right", format: "money", width: 18 },
   { key: "surcharge", label: "Phần tăng theo hệ số", align: "right", format: "money", width: 22 },
-  { key: "openShiftBonus", label: "Thưởng Open Shift", align: "right", format: "money", width: 20 },
+  { key: "openShiftBonus", label: "Thưởng ca trực mở", align: "right", format: "money", width: 20 },
   { key: "total", label: "Tổng lương", align: "right", format: "money", width: 18 },
 ];
 

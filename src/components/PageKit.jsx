@@ -420,53 +420,45 @@ export function PageCard({
 // - Chú thích nhỏ
 // - Icon trong ô nền #CBE3F0 ở góc phải
 // items: [{ key, icon (node), label, value, note?, color?, dot? (mã màu), active?, onClick? }]
-const GRID_COLS = {
-  1: "grid-cols-1",
-  2: "grid-cols-1 sm:grid-cols-2",
-  3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
-  4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
-  5: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5",
-  6: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6",
-};
-
-export function StatStrip({ items = [], compact = false, className = "" }) {
+export function StatStrip({ items = [], compact = false, className = "", style = {} }) {
   if (!items || items.length === 0) return null;
 
-  const colClass = GRID_COLS[items.length] || "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4";
-
   return (
-    <div className={`grid gap-4 ${colClass} ${className}`}>
+    <div
+      className={`grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))] items-stretch ${className}`}
+      style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", ...style }}
+    >
       {items.map((it) => {
         const dotColor = it.dot || it.color;
         const hasFooter = Boolean(it.footer);
         const content = (
           <>
-            <div className="flex items-center justify-between w-full mb-1">
-              <p className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="flex items-center justify-between gap-2 w-full mb-1 min-w-0">
+              <p className="flex items-center gap-1.5 min-w-0 flex-1 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">
                 {dotColor && (
                   <span
                     className="inline-block h-2 w-2 shrink-0 rounded-full"
                     style={{ backgroundColor: dotColor }}
                   />
                 )}
-                <span className="truncate" title={typeof it.label === "string" ? it.label : undefined}>
+                <span className="truncate min-w-0" title={typeof it.label === "string" ? it.label : undefined}>
                   {it.label}
                 </span>
               </p>
               {it.icon && (
-                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#CBE3F0] text-[#0F172A] shadow-2xs">
+                <div className="grid h-8 w-8 min-w-[32px] min-h-[32px] shrink-0 place-items-center rounded-lg bg-[#CBE3F0] text-[#0F172A] shadow-2xs">
                   {it.icon}
                 </div>
               )}
             </div>
 
             <div className="min-w-0 flex-1 my-0.5">
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                <span className={`font-bold leading-tight tabular-nums text-[#0F172A] ${compact ? "text-[20px]" : "text-[24px]"}`}>
+              <div className="flex items-baseline gap-x-2 min-w-0">
+                <span className={`font-bold leading-tight tabular-nums text-[#0F172A] whitespace-nowrap ${compact ? "text-[20px]" : "text-[22px] sm:text-[24px]"}`}>
                   {it.value}
                 </span>
                 {it.badge && (
-                  <span className="text-[12px] font-medium text-slate-600">
+                  <span className="text-[12px] font-medium text-slate-600 truncate whitespace-nowrap">
                     {it.badge}
                   </span>
                 )}
@@ -479,14 +471,14 @@ export function StatStrip({ items = [], compact = false, className = "" }) {
             </div>
 
             {hasFooter && (
-              <div className="mt-3 pt-2 bg-slate-50/70 -mx-4 -mb-4 sm:-mx-5 sm:-mb-5 px-4 sm:px-5 pb-2.5 rounded-b-2xl border-t border-slate-100/80 flex items-center justify-between text-[11.5px] text-slate-500">
+              <div className="mt-3 pt-2 bg-slate-50/70 -mx-4 -mb-4 sm:-mx-5 sm:-mb-5 px-4 sm:px-5 pb-2.5 rounded-b-2xl border-t border-slate-100/80 flex items-center justify-between gap-2 text-[11.5px] text-slate-500 min-w-0 [&>*]:whitespace-nowrap [&>*]:min-w-0">
                 {it.footer}
               </div>
             )}
           </>
         );
 
-        const cardBase = `h-full rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-2xs flex flex-col justify-between overflow-hidden text-left transition-all`;
+        const cardBase = `h-full rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-2xs flex flex-col justify-between overflow-hidden text-left transition-all min-w-0`;
 
         return it.onClick ? (
           <button

@@ -263,6 +263,8 @@ const ALIASES = {
   leave: "fileText",
   attendance: "clipboardCheck",
   payroll: "wallet",
+  dollarSign: "dollar",
+  dollar: "dollar",
   reports: "chart",
   assistant: "sparkles",
   profile: "user",

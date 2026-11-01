@@ -89,7 +89,7 @@ export default function PayrollDetailModal({ open, employeeId, query, periodLabe
             <div className="grid gap-3 sm:grid-cols-2">
               <Tile label="Giờ thực tế" value={`${fmtHours(s.actualHours)} giờ`} />
               <Tile label="Lương cơ bản" value={formatMoney(s.basePay)} color={PAY_COLORS.base} />
-              <Tile label="Tăng theo hệ số + thưởng Open Shift" value={formatMoney(s.surcharge + s.openShiftBonus)} color={PAY_COLORS.surcharge} />
+              <Tile label="Tăng theo hệ số + thưởng ca trực mở" value={formatMoney(s.surcharge + s.openShiftBonus)} color={PAY_COLORS.surcharge} />
               <Tile label="Tổng lương" value={formatMoney(s.total)} />
             </div>
 
@@ -142,9 +142,9 @@ export default function PayrollDetailModal({ open, employeeId, query, periodLabe
               </table>
             </div>
 
-            <h3 className="mb-2 mt-6 text-[15px] font-semibold text-slate-900">Thưởng Open Shift</h3>
+            <h3 className="mb-2 mt-6 text-[15px] font-semibold text-slate-900">Thưởng ca trực mở</h3>
             {detail.bonuses.length === 0 ? (
-              <p className="rounded-xl border border-slate-200 px-4 py-4 text-[14px] text-slate-500">Không có thưởng Open Shift trong kỳ này.</p>
+              <p className="rounded-xl border border-slate-200 px-4 py-4 text-[14px] text-slate-500">Không có thưởng ca trực mở trong kỳ này.</p>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full text-[14px]">
@@ -173,7 +173,7 @@ export default function PayrollDetailModal({ open, employeeId, query, periodLabe
             )}
 
             <div className="mt-5 flex items-center justify-between rounded-xl bg-slate-900 px-5 py-4 text-white">
-              <span className="text-[14px]">Tổng lương = lương theo ca + thưởng Open Shift</span>
+              <span className="text-[14px]">Tổng lương = lương theo ca + thưởng ca trực mở</span>
               <b className="text-[20px] font-semibold tabular-nums">{formatMoney(s.total)}</b>
             </div>
           </>

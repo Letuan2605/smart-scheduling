@@ -31,13 +31,13 @@ export function Avatar({ name, size = "md", className = "" }) {
 }
 
 // Ô "Nhân viên": ảnh + tên + dòng phụ
-export function Person({ name, sub }) {
+export function Person({ name, sub, className = "" }) {
   return (
-    <span className="flex items-center gap-3">
+    <span className={`flex items-center gap-3 min-w-0 ${className}`}>
       <Avatar name={name} />
-      <span>
-        <span className="block font-medium">{name}</span>
-        {sub && <span className="block text-[12px] text-slate-500">{sub}</span>}
+      <span className="min-w-0">
+        <span className="block font-medium whitespace-nowrap truncate" title={name}>{name}</span>
+        {sub && <span className="block text-[12px] text-slate-500 whitespace-nowrap truncate" title={sub}>{sub}</span>}
       </span>
     </span>
   );

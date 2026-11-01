@@ -27,7 +27,11 @@ export const fmtNum = formatNumber;
 export const formatMoney = (n) => `${formatNumber(n)} ₫`;
 export const fmtMoney = formatMoney;
 
-export const formatHours = (h) => (h || 0).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+export const formatHours = (h) =>
+  Number(h || 0).toLocaleString("vi-VN", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
 export const fmtHours = formatHours;
 
 export const initialsOf = (name = "") => {
