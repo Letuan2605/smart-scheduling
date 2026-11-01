@@ -113,7 +113,7 @@ function MenuGroup({ item, collapsed, isOpen, onToggle }) {
         title={collapsed ? item.label : undefined}
         className={`flex w-full items-center rounded-xl px-3 py-2.5 text-left text-[14px] transition-colors outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]/20 cursor-pointer ${
           collapsed ? "justify-center md:px-0" : "justify-between"
-        } ${active && !isOpen ? ACTIVE_PILL : active ? "font-semibold text-[#0F172A] bg-slate-100/60" : IDLE_PILL}`}
+        } ${active ? "font-semibold text-[#0F172A]" : IDLE_PILL}`}
       >
         <span className={`flex items-center ${collapsed ? "gap-0" : "gap-3"}`}>
           <MenuIcon name={item.icon} size={18} />
@@ -195,8 +195,8 @@ export default function ManagerLayout() {
     navigate("/login", { replace: true });
   };
 
-  // Accordion state: chỉ 1 nhóm mở tại một thời điểm
-  const [expandedGroup, setExpandedGroup] = useState(() => findActiveGroupName(pathname));
+  // Accordion state: chỉ 1 nhóm mở tại một thời điểm (chuỗi khóa nhóm hoặc null)
+  const [openGroup, setOpenGroup] = useState(() => findActiveGroupName(pathname));
 
   const [prevPathname, setPrevPathname] = useState(pathname);
   if (prevPathname !== pathname) {
@@ -204,20 +204,17 @@ export default function ManagerLayout() {
     setMobileOpen(false);
   }
 
-  // Tự động mở nhóm chứa đường dẫn đang active khi pathname đổi
+  // Tự động mở nhóm chứa đường dẫn đang active khi pathname đổi, hoặc null nếu trang đơn
   useEffect(() => {
-    const activeGroup = findActiveGroupName(pathname);
-    if (activeGroup) {
-      setExpandedGroup(activeGroup);
-    }
+    setOpenGroup(findActiveGroupName(pathname));
   }, [pathname]);
 
   const handleToggleGroup = (label) => {
     if (collapsed) {
       setCollapsed(false);
-      setExpandedGroup(label);
+      setOpenGroup(label);
     } else {
-      setExpandedGroup((prev) => (prev === label ? null : label));
+      setOpenGroup((prev) => (prev === label ? null : label));
     }
   };
 
@@ -250,7 +247,7 @@ export default function ManagerLayout() {
                   key={m.label}
                   item={m}
                   collapsed={collapsed}
-                  isOpen={expandedGroup === m.label}
+                  isOpen={openGroup === m.label}
                   onToggle={() => handleToggleGroup(m.label)}
                 />
               ) : (
