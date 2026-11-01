@@ -41,23 +41,22 @@ export function formatDateVN(isoString) {
 
 export const toVN = formatDateVN;
 
+// BACKEND: bỏ DEMO_NOW, dùng giờ máy chủ
 export const DEFAULT_DEMO_NOW = "2026-10-31T11:50:00";
-const STORAGE_KEY_DEMO_NOW = "smart_scheduling_demo_now";
+export const STORAGE_KEY_DEMO_NOW = "SMART_SCHEDULING_DEMO_NOW";
 let inMemoryDemoNow = null;
+const demoBaseMs = new Date(DEFAULT_DEMO_NOW).getTime();
+const pageLoadTimestamp = Date.now();
 
+/**
+ * Lấy mốc thời gian hiện tại của hệ thống.
+ * Mặc định: DEMO_NOW (2026-10-31T11:50:00) + thời gian đã trôi từ lúc tải trang (F5 là về 11:50).
+ */
 export function getNow() {
-  if (inMemoryDemoNow) {
-    return new Date(inMemoryDemoNow);
-  }
-  if (typeof localStorage !== "undefined") {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_DEMO_NOW);
-      if (saved) return new Date(saved);
-    } catch {
-      /* ignore */
-    }
-  }
-  return new Date(DEFAULT_DEMO_NOW);
+  if (inMemoryDemoNow) return inMemoryDemoNow;
+  // BACKEND: bỏ DEMO_NOW, dùng giờ máy chủ
+  const elapsed = Date.now() - pageLoadTimestamp;
+  return new Date(demoBaseMs + elapsed);
 }
 
 export function setDemoNow(isoOrDate) {

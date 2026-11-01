@@ -12,6 +12,7 @@ import { useAuth } from "../context/AuthContext";
 import { NotificationBell, Logo, MenuIcon } from "../components/NoticeKit";
 import AppShell from "../components/AppShell";
 import { MENU_GROUPS } from "../lib/menuConfig";
+import { getNow } from "../lib/dateUtils";
 
 
 
@@ -33,9 +34,9 @@ const TIME_FMT = new Intl.DateTimeFormat("vi-VN", {
 });
 
 function LiveClock() {
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => getNow());
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
+    const t = setInterval(() => setNow(getNow()), 1000);
     return () => clearInterval(t);
   }, []);
   const dateStr = DATE_FMT.format(now);

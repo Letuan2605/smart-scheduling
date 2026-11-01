@@ -22,6 +22,9 @@ import {
   getMockAttendanceRows,
 } from "../mocks/attendanceMock.js";
 import { getCurrentUser } from "./authService.js";
+import { getNow, toISO } from "../lib/dateUtils.js";
+import { getSavedSchedules } from "../mocks/scheduleMock.js";
+import { STANDARD_SHIFTS } from "../lib/scheduleHelpers.js";
 
 export { getMockAttendanceRows };
 
@@ -32,17 +35,93 @@ export const subscribeAttendance = () => {
 /**
  * Lấy trạng thái chấm công của nhân viên trong ngày hôm nay (dùng cho Topbar chip & Thẻ Ca hôm nay)
  */
-export function getTodayAttendanceStatus() {
-  // Trả về dữ liệu mẫu giao diện chuẩn cho nhân viên
+export function getTodayAttendanceStatus(empId) {
+  const u = getCurrentUser();
+  const uid = empId || u?.employeeId || u?.id || "NV001";
+  const now = getNow();
+  const todayIso = toISO(now);
+
+  const sched = getSavedSchedules("2026-10-26");
+  let todayShift = null;
+
+  // Lấy ca phân công của nhân viên hôm nay
+  Object.values(sched).forEach((slot) => {
+    // Thứ 7 ngày 2026-10-31
+    if (slot.dayId === "T7") {
+      const match = slot.assigned?.find((e) => e.id === uid);
+      if (match) {
+        const def = STANDARD_SHIFTS.find((d) => d.id === slot.shiftId);
+        todayShift = {
+          shiftId: slot.shiftId,
+          shiftName: def?.name || "Chiều",
+          startTime: def?.startTime || "12:00",
+          endTime: def?.endTime || "17:00",
+        };
+      }
+    }
+  });
+
+  if (!todayShift) {
+    return { hasShift: false, canCheckIn: false, showChip: false };
+  }
+
+  // Khung check-in: 15 phút trước giờ ca bắt đầu đến khi ca kết thúc
+  const [sH, sM] = todayShift.startTime.split(":").map(Number);
+  const [eH, eM] = todayShift.endTime.split(":").map(Number);
+  const startObj = new Date(now);
+  startObj.setHours(sH, sM, 0, 0);
+  const endObj = new Date(now);
+  endObj.setHours(eH, eM, 0, 0);
+  const openTime = new Date(startObj.getTime() - 15 * 60000);
+
+  const isInWindow = now >= openTime && now <= endObj;
+
+  // Kiểm tra nhật ký chấm công thực tế
+  const rows = getMockAttendanceRows();
+  const attRow = rows.find((r) => r.employeeId === uid && (r.iso === todayIso || r.date === "31/10/2026"));
+  const isCheckedIn = Boolean(attRow?.checkIn);
+  const isCheckedOut = Boolean(attRow?.checkOut);
+
+  if (isCheckedOut) {
+    return {
+      hasShift: true,
+      canCheckIn: false,
+      isCheckedIn: false,
+      isCheckedOut: true,
+      showChip: false,
+    };
+  }
+
+  if (isCheckedIn) {
+    return {
+      hasShift: true,
+      canCheckIn: false,
+      isCheckedIn: true,
+      showChip: true,
+      label: `Đang làm ca ${todayShift.shiftName} (${todayShift.startTime})`,
+      tone: "success",
+    };
+  }
+
+  if (isInWindow) {
+    return {
+      hasShift: true,
+      canCheckIn: true,
+      isCheckedIn: false,
+      showChip: true,
+      shiftName: todayShift.shiftName,
+      startTime: todayShift.startTime,
+      label: `Sẵn sàng check-in ca ${todayShift.shiftName} (${todayShift.startTime})`,
+      tone: "warning",
+    };
+  }
+
+  // Ngoài khung giờ thì ẩn chip theo yêu cầu
   return {
     hasShift: true,
-    shiftName: "Sáng",
-    startTime: "06:00",
-    endTime: "12:00",
+    canCheckIn: false,
     isCheckedIn: false,
-    label: "Sẵn sàng check-in ca Sáng (06:00)",
-    tone: "warning",
-    canCheckIn: true,
+    showChip: false,
   };
 }
 
