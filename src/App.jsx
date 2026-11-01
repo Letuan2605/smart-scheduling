@@ -33,6 +33,8 @@ import EmployeeOpenShiftPage from "./pages/employees/OpenShiftPage";
 import EmployeeLeavePage from "./pages/employees/LeavePage";
 import EmployeeAttendancePage from "./pages/employees/attendance/AttendancePage";
 
+import NotificationsPage from "./pages/notifications/NotificationsPage";
+
 export default function App() {
   const { user } = useAuth();
   return (
@@ -71,6 +73,7 @@ export default function App() {
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="reports" element={<ReportPage />} />
         <Route path="assistant" element={<AssistantPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
       </Route>
 
       <Route path="/employees" element={<Protected role={ROLES.STAFF}><EmployeeLayout /></Protected>}>
@@ -82,6 +85,7 @@ export default function App() {
         <Route path="open-shifts" element={<EmployeeOpenShiftPage />} />
         <Route path="leave" element={<EmployeeLeavePage />} />
         <Route path="attendance" element={<EmployeeAttendancePage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to={user ? homeOf(user.role) : "/login"} replace />} />

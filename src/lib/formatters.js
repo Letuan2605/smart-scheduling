@@ -63,6 +63,34 @@ export function generateTempPassword(length = 10) {
   return pass.split("").sort(() => 0.5 - Math.random()).join("");
 }
 
+/**
+ * Định dạng thời gian tương đối (vd: "Vừa xong", "5 phút trước", "2 giờ trước", "Hôm qua")
+ */
+export function formatRelativeTime(dateInput) {
+  if (!dateInput) return "";
+  const date = new Date(dateInput);
+  if (isNaN(date.getTime())) return String(dateInput);
+
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  if (diffMs < 0) return "Vừa xong";
+
+  const diffSec = Math.floor(diffMs / 1000);
+  if (diffSec < 60) return "Vừa xong";
+
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} phút trước`;
+
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours} giờ trước`;
+
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return "Hôm qua";
+  if (diffDays < 7) return `${diffDays} ngày trước`;
+
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
 export default {
   pad,
   formatDate,
@@ -77,4 +105,5 @@ export default {
   initialsOf,
   stripAccents,
   generateTempPassword,
+  formatRelativeTime,
 };

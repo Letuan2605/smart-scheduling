@@ -85,6 +85,7 @@ export function getPageTitle(pathname) {
   if (pathname.startsWith("/manager/payroll")) return "Tính lương";
   if (pathname.startsWith("/manager/reports")) return "Báo cáo";
   if (pathname.startsWith("/manager/assistant")) return "Trợ lý AI";
+  if (pathname.startsWith("/manager/notifications") || pathname.startsWith("/employees/notifications")) return "Thông báo";
   if (pathname.startsWith("/manager/dashboard") || pathname === "/manager" || pathname === "/manager/") return "Tổng quan";
   return "Tổng quan";
 }
@@ -129,6 +130,7 @@ export function getBreadcrumbItems(pathname) {
     "/manager/payroll": "Tính lương",
     "/manager/reports": "Báo cáo",
     "/manager/assistant": "Trợ lý AI",
+    "/manager/notifications": "Thông báo",
   };
 
   const matched = Object.entries(SINGLE_PAGES).find(

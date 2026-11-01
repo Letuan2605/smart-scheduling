@@ -9,12 +9,14 @@ import {
   markMockNotificationAsRead,
   markAllMockNotificationsAsRead,
 } from "../mocks/notificationMock.js";
+import { getCurrentUser } from "./authService.js";
 
 /**
- * Lấy danh sách thông báo của người dùng hiện tại
+ * Lấy danh sách thông báo của người dùng hiện tại (US30)
  */
 export async function getNotifications(params = {}) {
-  return getMockNotifications(params);
+  const user = params.user || getCurrentUser();
+  return getMockNotifications({ ...params, user });
 }
 
 /**
@@ -38,7 +40,8 @@ export async function markAsRead(id) {
  */
 export async function markAllAsRead() {
   // BACKEND: Đánh dấu toàn bộ thông báo đã đọc của user trong bảng notifications
-  return markAllMockNotificationsAsRead();
+  const user = getCurrentUser();
+  return markAllMockNotificationsAsRead(user);
 }
 
 export default {

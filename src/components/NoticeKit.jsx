@@ -6,7 +6,17 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { Bell, BellRing, X } from "lucide-react";
+import {
+  Bell,
+  BellRing,
+  X,
+  ArrowLeftRight,
+  Calendar,
+  Clock,
+  UserX,
+  CalendarDays,
+  ExternalLink,
+} from "lucide-react";
 import logoUrl from "../assets/logo.png";
 import { useAuth } from "../context/AuthContext.jsx";
 import { getNotifications, markAsRead } from "../services/notificationService.js";
@@ -14,6 +24,23 @@ import { useLiveData } from "../lib/hooks.js";
 import { Z_INDEX } from "../lib/layoutTokens.js";
 import { NEXT_SHIFT_BAR } from "../lib/shiftColors.js";
 import { StatusBadge, Avatar } from "./TableKit.jsx";
+import { formatRelativeTime } from "../lib/formatters.js";
+
+export function getNotificationIcon(type) {
+  switch (type) {
+    case "leave":
+      return <Calendar className="h-4 w-4 text-amber-500 shrink-0" />;
+    case "exchange":
+      return <ArrowLeftRight className="h-4 w-4 text-sky-500 shrink-0" />;
+    case "availability":
+      return <Clock className="h-4 w-4 text-emerald-500 shrink-0" />;
+    case "employee":
+      return <UserX className="h-4 w-4 text-rose-500 shrink-0" />;
+    case "schedule":
+    default:
+      return <CalendarDays className="h-4 w-4 text-indigo-500 shrink-0" />;
+  }
+}
 
 // =============================================================================
 // 1. LOGO
@@ -48,6 +75,12 @@ export function Logo({ compact = false, role = "" }) {
 // =============================================================================
 
 const PATHS = {
+  bell: (
+    <>
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    </>
+  ),
   home: (
     <>
       <path d="M3 10.5 12 3l9 7.5" />
@@ -502,19 +535,51 @@ export function NotificationBell() {
               {notifications.length === 0 ? (
                 <div className="p-6 text-center text-[13px] text-slate-400">Không có thông báo mới</div>
               ) : (
-                notifications.map((n) => (
+                notifications.slice(0, 5).map((n) => (
                   <div
                     key={n.id}
                     onClick={() => handleItemClick(n)}
-                    className={`p-3 text-left transition-colors cursor-pointer hover:bg-slate-50 ${
-                      !n.read_at && !n.is_read ? "bg-blue-50/40" : ""
+                    className={`p-3 text-left transition-colors cursor-pointer hover:bg-slate-50 flex items-start gap-3 ${
+                      !n.read_at && !n.is_read ? "bg-sky-50/40" : ""
                     }`}
                   >
-                    <div className="text-[13px] font-semibold text-slate-800">{n.title || n.message}</div>
-                    {n.content && <div className="text-[12px] text-slate-500 mt-0.5 line-clamp-2">{n.content}</div>}
+                    <div className="mt-0.5 rounded-lg bg-slate-100 p-1.5">
+                      {getNotificationIcon(n.type)}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="text-[13px] font-semibold text-slate-800 truncate">
+                          {n.title || n.message}
+                        </div>
+                        <span className="text-[11px] text-slate-400 shrink-0">
+                          {formatRelativeTime(n.created_at)}
+                        </span>
+                      </div>
+                      {n.content && (
+                        <div className="text-[12px] text-slate-500 mt-0.5 line-clamp-2">
+                          {n.content}
+                        </div>
+                      )}
+                    </div>
+                    {!n.read_at && !n.is_read && (
+                      <span className="mt-1.5 h-2 w-2 rounded-full bg-sky-500 shrink-0" />
+                    )}
                   </div>
                 ))
               )}
+            </div>
+            <div className="border-t border-slate-100 bg-slate-50/70 p-2.5 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  navigate(user?.role === "manager" ? "/manager/notifications" : "/employees/notifications");
+                }}
+                className="inline-flex items-center justify-center gap-1.5 w-full text-[13px] font-semibold text-sky-600 hover:text-sky-700 py-1.5 rounded-lg hover:bg-sky-50 transition-colors cursor-pointer"
+              >
+                <span>Xem tất cả thông báo</span>
+                <ExternalLink size={14} />
+              </button>
             </div>
           </div>,
           document.body
