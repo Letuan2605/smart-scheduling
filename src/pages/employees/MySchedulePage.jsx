@@ -756,8 +756,6 @@ export default function MySchedulePage() {
           onToday={handleToday}
           viewMode={viewMode}
           onViewChange={handleViewChange}
-          onOpenExchange={() => navigate("/employees/shift-exchange")}
-          onOpenAvailability={() => navigate("/employees/availability")}
           isMobile={isMobile}
         />
 

@@ -167,30 +167,13 @@ export default function EmployeeLayout() {
         ))}
       </nav>
 
-      {/* Chân sidebar: Avatar, tên, vai trò và nút Đăng xuất */}
-      <div className="shrink-0 border-t border-slate-100 p-3.5 flex flex-col gap-2.5 bg-white">
-        <div className={`flex items-center gap-2.5 ${collapsed ? "justify-center" : ""}`}>
-          <span
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[13px] font-bold bg-[#CBE3F0] text-[#0F172A] shadow-2xs"
-            title={`${user?.name || "Nhân viên"}`}
-          >
-            {initials(user?.name)}
-          </span>
-          <div className={`min-w-0 flex-1 ${collapsed ? "md:hidden" : ""}`}>
-            <p className="truncate text-[13.5px] font-semibold leading-tight text-[#0F172A]" title={user?.name}>
-              {user?.name || "Nhân viên"}
-            </p>
-            <p className="text-[11.5px] text-slate-500">
-              {user?.roleTags?.[0] || user?.roleTag || "Nhân viên"}
-            </p>
-          </div>
-        </div>
-
+      {/* Chân sidebar: Nút Đăng xuất */}
+      <div className="shrink-0 border-t border-slate-100 p-3 bg-white">
         <button
           type="button"
           onClick={logout}
           title="Đăng xuất"
-          className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[14px] font-medium text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-600 ${
+          className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[14px] font-medium text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-600 ${
             collapsed ? "justify-center px-0" : ""
           }`}
         >

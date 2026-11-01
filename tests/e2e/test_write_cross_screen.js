@@ -392,7 +392,10 @@ export async function runWriteCrossScreenTests() {
     await setControlledInputValue(page, 'input[name="name"]', testEmpName);
     await setControlledInputValue(page, 'input[name="phone"]', '0918112233');
     await setControlledInputValue(page, 'input[name="email"]', testEmpEmail);
-    await setControlledInputValue(page, 'input[name="password"]', 'password123');
+    const pwdInput = await page.$('input[name="password"]');
+    if (pwdInput) {
+      await setControlledInputValue(page, 'input[name="password"]', 'password123');
+    }
 
     await page.evaluate(() => {
       const form = document.querySelector('.fixed.inset-0 form, form');

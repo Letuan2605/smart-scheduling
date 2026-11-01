@@ -4,7 +4,7 @@
  */
 
 import { useMemo } from "react";
-import { Clock, Calendar, ChevronLeft, ChevronRight, UserRound, ArrowLeftRight, CalendarClock } from "lucide-react";
+import { Clock, Calendar, ChevronLeft, ChevronRight, UserRound } from "lucide-react";
 import { getNow, pad } from "../lib/dateUtils.js";
 import { getShiftTheme, getShiftColors, TODAY_HIGHLIGHT, EMPTY_SHIFT_CELL } from "../lib/shiftColors.js";
 import { STAFF_LAYOUT } from "../lib/layoutTokens.js";
@@ -359,29 +359,27 @@ export function CalendarToolbar({
   onToday,
   viewMode = "week",
   onViewChange,
-  onOpenExchange,
-  onOpenAvailability,
   isMobile = false,
   className = "",
 }) {
   return (
-    <div className={`flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 ${className}`}>
+    <div className={`flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-3 ${className}`}>
       {/* CỤM ĐIỀU KHIỂN THỜI GIAN BÊN TRÁI */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
         {/* Nút Hôm nay */}
         <button
           type="button"
           onClick={onToday}
-          className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-[15px] font-medium text-[#0F172A] shadow-2xs transition-all hover:bg-slate-50 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#0F172A] cursor-pointer"
+          className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 sm:px-4 text-[14.5px] sm:text-[15px] font-medium text-[#0F172A] shadow-2xs transition-all hover:bg-slate-50 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#0F172A] cursor-pointer shrink-0"
         >
           Hôm nay
         </button>
 
         {/* Khối hiển thị khoảng ngày kèm nút Chuyển tuần (‹ ›) */}
-        <div className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white shadow-2xs">
-          <div className="flex items-center gap-2 px-3.5 text-slate-800">
+        <div className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white shadow-2xs shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 text-slate-800">
             <Calendar className="h-4 w-4 shrink-0 text-slate-500" />
-            <span className="text-[15px] font-medium tabular-nums text-slate-900">
+            <span className="text-[14px] sm:text-[15px] font-medium tabular-nums text-slate-900 whitespace-nowrap">
               {periodLabel || "Tuần hiện tại"}
             </span>
           </div>
@@ -394,7 +392,7 @@ export function CalendarToolbar({
             onClick={onPrev}
             title="Kỳ trước"
             aria-label="Kỳ trước"
-            className="flex h-full w-9 items-center justify-center text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 cursor-pointer"
+            className="flex h-full w-8 sm:w-9 items-center justify-center text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -407,7 +405,7 @@ export function CalendarToolbar({
             onClick={onNext}
             title="Kỳ sau"
             aria-label="Kỳ sau"
-            className="flex h-full w-9 items-center justify-center text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 cursor-pointer"
+            className="flex h-full w-8 sm:w-9 items-center justify-center text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -415,11 +413,11 @@ export function CalendarToolbar({
 
         {/* Nhóm nút Ngày / Tuần / Tháng (Chỉ hiển thị trên máy tính, điện thoại dùng danh sách theo ngày) */}
         {!isMobile && onViewChange && (
-          <div className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-[15px] font-medium">
+          <div className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-[14px] sm:text-[15px] font-medium shrink-0">
             <button
               type="button"
               onClick={() => onViewChange("day")}
-              className={`h-full rounded-lg px-3.5 transition-all cursor-pointer ${
+              className={`h-full rounded-lg px-2.5 sm:px-3 transition-all cursor-pointer ${
                 viewMode === "day"
                   ? "bg-[#CBE3F0] font-semibold text-[#0F172A] shadow-2xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -430,7 +428,7 @@ export function CalendarToolbar({
             <button
               type="button"
               onClick={() => onViewChange("week")}
-              className={`h-full rounded-lg px-3.5 transition-all cursor-pointer ${
+              className={`h-full rounded-lg px-2.5 sm:px-3 transition-all cursor-pointer ${
                 viewMode === "week"
                   ? "bg-[#CBE3F0] font-semibold text-[#0F172A] shadow-2xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -441,7 +439,7 @@ export function CalendarToolbar({
             <button
               type="button"
               onClick={() => onViewChange("month")}
-              className={`h-full rounded-lg px-3.5 transition-all cursor-pointer ${
+              className={`h-full rounded-lg px-2.5 sm:px-3 transition-all cursor-pointer ${
                 viewMode === "month"
                   ? "bg-[#CBE3F0] font-semibold text-[#0F172A] shadow-2xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -450,31 +448,6 @@ export function CalendarToolbar({
               Tháng
             </button>
           </div>
-        )}
-      </div>
-
-      {/* CỤM NÚT HÀNH ĐỘNG BÊN PHẢI */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        {onOpenExchange && (
-          <button
-            type="button"
-            onClick={onOpenExchange}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[15px] font-medium text-[#0F172A] shadow-2xs transition-all hover:bg-slate-50 hover:border-slate-300 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#0F172A] cursor-pointer"
-          >
-            <ArrowLeftRight className="h-4 w-4" />
-            <span>Yêu cầu đổi ca</span>
-          </button>
-        )}
-
-        {onOpenAvailability && (
-          <button
-            type="button"
-            onClick={onOpenAvailability}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-4 text-[15px] font-medium text-white shadow-2xs transition-all hover:bg-[#1E293B] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#0F172A] cursor-pointer"
-          >
-            <CalendarClock className="h-4 w-4" />
-            <span>Đăng ký rảnh/bận</span>
-          </button>
         )}
       </div>
     </div>

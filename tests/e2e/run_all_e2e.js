@@ -55,10 +55,15 @@ async function runE2E() {
     recordResult('Tổng quan', 'Đổi bộ lọc Ca làm việc sang "Sáng"', morningSelected);
 
     // c) Lọc theo Vai trò
-    await page.select('select[aria-label="Vai trò"]', 'Barista');
+    const hasPhaChe = await page.evaluate(() => {
+      const select = document.querySelector('select[aria-label="Vai trò"]');
+      return select && Array.from(select.options).some(o => o.value === 'Pha chế');
+    });
+    const targetRole = hasPhaChe ? 'Pha chế' : 'Barista';
+    await page.select('select[aria-label="Vai trò"]', targetRole);
     await sleep(400);
-    const baristaSelected = await page.$eval('select[aria-label="Vai trò"]', el => el.value === 'Barista');
-    recordResult('Tổng quan', 'Đổi bộ lọc Vai trò sang "Barista"', baristaSelected);
+    const roleSelected = await page.$eval('select[aria-label="Vai trò"]', (el, r) => el.value === r, targetRole);
+    recordResult('Tổng quan', `Đổi bộ lọc Vai trò sang "${targetRole}"`, roleSelected);
 
     // Reset bộ lọc
     await page.evaluate(() => {
@@ -390,7 +395,10 @@ async function runE2E() {
     await setControlledInputValue(page, 'input[name="name"]', testEmpName);
     await setControlledInputValue(page, 'input[name="phone"]', '0912345678');
     await setControlledInputValue(page, 'input[name="email"]', testEmpEmail);
-    await setControlledInputValue(page, 'input[name="password"]', 'password123');
+    const pwdInput = await page.$('input[name="password"]');
+    if (pwdInput) {
+      await setControlledInputValue(page, 'input[name="password"]', 'password123');
+    }
 
     // Submit form thêm nhân viên
     await page.evaluate(() => {
