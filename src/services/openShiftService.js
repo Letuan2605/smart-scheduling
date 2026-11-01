@@ -26,6 +26,8 @@ import {
   saveOpenShifts,
 } from "../mocks/openShiftMock.js";
 import { getCurrentUser } from "./authService.js";
+import { getEmployeeById } from "./employeeService.js";
+import { getMySchedule } from "./scheduleService.js";
 
 export {
   ROLES,
@@ -133,8 +135,100 @@ export async function cancelOpenShift(id) {
 export const acceptOpenShift = (id, data, expectedVersion) =>
   claimOpenShift(id, data, expectedVersion);
 
+/**
+ * Kiểm tra 4 điều kiện nhận ca trực mở:
+ * 1. Vai trò: employee.roles.includes(s.role)
+ * 2. Không trùng giờ: nhân viên không có ca trực cùng khung giờ trong ngày
+ * 3. Đủ nghỉ tối thiểu: giãn cách >= 12h giữa ca trước và ca sau
+ * 4. Chưa vượt giờ tối đa tuần: tổng giờ tuần của nhân viên + giờ ca mở <= 40h
+ * BACKEND: server kiểm tra lại + Optimistic Locking
+ */
+export async function checkOpenShiftEligibility(shift, empId) {
+  if (!shift) return { eligible: false, reason: "Không tìm thấy ca trực mở." };
+  if (shift.cancelled) return { eligible: false, reason: "Ca này đã bị hủy." };
+  if ((shift.claims?.length || 0) >= shift.needed) return { eligible: false, reason: "Ca này đã đủ người đăng ký." };
+
+  const emp = await getEmployeeById(empId);
+  if (!emp) return { eligible: false, reason: "Không tìm thấy thông tin nhân viên." };
+  const empRoles = emp.roles || [emp.role || "Phục vụ"];
+
+  // Điều kiện 1: Vai trò phù hợp
+  if (shift.role && !empRoles.includes(shift.role)) {
+    return { eligible: false, reason: `Vai trò của bạn (${empRoles.join(", ")}) không phù hợp với ca này (${shift.role}).` };
+  }
+
+  // Lấy lịch của nhân viên tuần này
+  const mySchedule = await getMySchedule({ employeeId: empId, currentUserId: empId });
+  const myShifts = mySchedule?.myShifts || [];
+  const totalWeeklyHours = mySchedule?.stats?.totalHours || myShifts.reduce((s, r) => s + (r.hours || 0), 0);
+
+  // Điều kiện 2: Không trùng giờ ca cùng ngày
+  const hasConflict = myShifts.some((m) => {
+    if (m.date !== shift.date) return false;
+    if (m.shiftCode === shift.shiftCode || m.shiftId === shift.shiftCode || m.shiftName === shift.shiftName) return true;
+    return shift.startTime < m.endTime && shift.endTime > m.startTime;
+  });
+  if (hasConflict) {
+    return { eligible: false, reason: "Trùng lịch với ca trực đã được phân công trong ngày." };
+  }
+
+  // Điều kiện 3: Đủ nghỉ tối thiểu (>= 12h)
+  const shiftStartMin = shift.startTime ? Number(shift.startTime.split(":")[0]) * 60 + Number(shift.startTime.split(":")[1]) : 360;
+  const shiftEndMin = shift.endTime ? Number(shift.endTime.split(":")[0]) * 60 + Number(shift.endTime.split(":")[1]) : 720;
+  const shiftDay = new Date(`${shift.date}T00:00:00`);
+
+  const violatesRest = myShifts.some((m) => {
+    const mDay = new Date(`${m.date}T00:00:00`);
+    const dayDiff = Math.round((shiftDay - mDay) / (1000 * 60 * 60 * 24));
+    const mStartMin = m.startTime ? Number(m.startTime.split(":")[0]) * 60 + Number(m.startTime.split(":")[1]) : 360;
+    const mEndMin = m.endTime ? Number(m.endTime.split(":")[0]) * 60 + Number(m.endTime.split(":")[1]) : 720;
+
+    if (dayDiff === 1) {
+      const rest = 24 * 60 - mEndMin + shiftStartMin;
+      if (rest < 12 * 60) return true;
+    }
+    if (dayDiff === -1) {
+      const rest = 24 * 60 - shiftEndMin + mStartMin;
+      if (rest < 12 * 60) return true;
+    }
+    return false;
+  });
+  if (violatesRest) {
+    return { eligible: false, reason: "Không đảm bảo thời gian nghỉ tối thiểu 12 giờ giữa 2 ca làm việc." };
+  }
+
+  // Điều kiện 4: Chưa vượt giờ tối đa tuần (<= 40h)
+  const shiftHours = (shiftEndMin - shiftStartMin) / 60;
+  if (totalWeeklyHours + shiftHours > 40) {
+    return {
+      eligible: false,
+      reason: `Vượt quá giới hạn giờ làm tối đa trong tuần (40 giờ/tuần). Hiện tại: ${totalWeeklyHours}h + ca mở: ${shiftHours}h = ${totalWeeklyHours + shiftHours}h.`,
+    };
+  }
+
+  return { eligible: true, reason: null };
+}
+
+/**
+ * Lấy danh sách ca trực mở phù hợp cho nhân viên (US19)
+ * Dùng filter + some theo 4 điều kiện
+ * // BACKEND: server kiểm tra lại + Optimistic Locking
+ */
+export async function getOpenShiftsForEmployee(empId) {
+  // BACKEND: server kiểm tra lại + Optimistic Locking
+  const openList = getSavedOpenShifts().filter((s) => !s.cancelled && (s.claims?.length || 0) < s.needed);
+  const results = [];
+  for (const s of openList) {
+    const check = await checkOpenShiftEligibility(s, empId);
+    if (check.eligible) {
+      results.push(s);
+    }
+  }
+  return results;
+}
+
 export async function claimOpenShift(shiftId, employee, expectedVersion) {
-  // BACKEND: Nhân viên nhận ca trực mở. Kiểm tra kỳ lương chưa chốt sổ, ca chưa diễn ra, nhân viên không trùng lịch/nghỉ việc, giải quyết race condition bằng Optimistic Locking (SELECT FOR UPDATE). Sau khi nhận thành công: ghi nhận claim, tự động cập nhật lịch làm việc (schedules), tạo dòng chấm công (attendance) kèm phụ cấp bonus, và gửi thông báo cho Manager và Staff.
+  // BACKEND: server kiểm tra lại + Optimistic Locking
   let actualShiftId = shiftId;
   let actualEmployee = employee;
   let actualVersion = expectedVersion;
@@ -145,17 +239,21 @@ export async function claimOpenShift(shiftId, employee, expectedVersion) {
       employeeId: shiftId.employeeId || shiftId.id,
       name: shiftId.name,
       phone: shiftId.phone,
-      roleTags: shiftId.roleTags,
+      roles: shiftId.roles || shiftId.roleTags,
     };
     actualVersion = shiftId.version ?? shiftId.expectedVersion;
   }
 
   const list = getSavedOpenShifts();
   const s = find(list, actualShiftId);
-
   const empId = actualEmployee?.employeeId || actualEmployee?.id || "NV001";
-  const err = validateClaim(s, actualEmployee, list);
-  if (err) throw businessError(err);
+
+  // Kiểm tra lại 4 điều kiện
+  const check = await checkOpenShiftEligibility(s, empId);
+  if (!check.eligible) {
+    throw businessError(`Bạn không thể nhận ca này: ${check.reason}`);
+  }
+
   if (actualVersion !== undefined && s.version !== actualVersion)
     throw businessError("Ca này vừa được cập nhật, vui lòng tải lại danh sách rồi nhận lại.");
 
@@ -199,5 +297,6 @@ export default {
   cancelOpenShift,
   acceptOpenShift,
   claimOpenShift,
+  getOpenShiftsForEmployee,
   subscribeOpenShift,
 };

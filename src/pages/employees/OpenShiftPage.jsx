@@ -22,11 +22,11 @@ import {
 import { useAuth } from "../../context/AuthContext.jsx";
 import {
   getOpenShifts,
+  getOpenShiftsForEmployee,
   claimOpenShift,
   subscribeOpenShift,
   dayLabel,
   fmtDate,
-  validateClaim,
 } from "../../services/openShiftService.js";
 import { useLiveData } from "../../lib/hooks.js";
 
@@ -78,13 +78,16 @@ export default function OpenShiftPage() {
   const currentEmployeeId = user?.employeeId || user?.id || "NV001";
 
   const userRoleTags = useMemo(() => {
+    if (user?.roles && Array.isArray(user.roles) && user.roles.length > 0) {
+      return user.roles;
+    }
     if (user?.roleTags && Array.isArray(user.roleTags) && user.roleTags.length > 0) {
       return user.roleTags;
     }
-    if (user?.roleTag) {
-      return [user.roleTag];
+    if (user?.roleTag || user?.role) {
+      return [user.roleTag || user.role];
     }
-    return ["Phục vụ", "Pha chế", "Thu ngân"];
+    return ["Phục vụ"];
   }, [user]);
 
   const actualEmployee = useMemo(
@@ -92,6 +95,7 @@ export default function OpenShiftPage() {
       employeeId: currentEmployeeId,
       name: user?.name || "Nhân viên",
       phone: user?.phone || "",
+      roles: userRoleTags,
       roleTags: userRoleTags,
       status: user?.status || "Đang làm việc",
     }),
@@ -99,6 +103,7 @@ export default function OpenShiftPage() {
   );
 
   const [shifts, setShifts] = useState([]);
+  const [eligibleShifts, setEligibleShifts] = useState([]);
   const [tab, setTab] = useState("open");
   const [keyword, setKeyword] = useState("");
   const [shiftFilter, setShiftFilter] = useState("all");
@@ -122,8 +127,12 @@ export default function OpenShiftPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const list = await getOpenShifts();
+      const [list, eligible] = await Promise.all([
+        getOpenShifts(),
+        getOpenShiftsForEmployee(currentEmployeeId).catch(() => []),
+      ]);
       setShifts(list || []);
+      setEligibleShifts(eligible || []);
     } catch (err) {
       setAlert({
         type: "error",
@@ -132,7 +141,7 @@ export default function OpenShiftPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentEmployeeId]);
 
   useEffect(() => {
     loadData();
@@ -161,17 +170,11 @@ export default function OpenShiftPage() {
   // Bộ đếm tab
   const tabCounts = useMemo(() => {
     const uncancelled = shifts.filter((s) => !s.cancelled);
-    const eligibleCount = uncancelled.filter(
-      (s) =>
-        (s.claims?.length || 0) < s.needed &&
-        !s.claims?.some((c) => c.employeeId === currentEmployeeId) &&
-        !validateClaim(s, actualEmployee, shifts)
-    ).length;
     const myCount = uncancelled.filter((s) =>
       s.claims?.some((c) => c.employeeId === currentEmployeeId)
     ).length;
-    return { open: eligibleCount, my_claims: myCount };
-  }, [shifts, currentEmployeeId, actualEmployee]);
+    return { open: eligibleShifts.length, my_claims: myCount };
+  }, [shifts, eligibleShifts, currentEmployeeId]);
 
   // Danh sách các vai trò có trong dữ liệu
   const availableRoles = useMemo(() => {
@@ -184,17 +187,12 @@ export default function OpenShiftPage() {
 
   // Lọc theo tab, keyword, shiftFilter, roleFilter
   const filteredShifts = useMemo(() => {
-    return shifts.filter((s) => {
-      if (s.cancelled) return false;
-      const claimedByMe = s.claims?.some((c) => c.employeeId === currentEmployeeId);
-      const isFull = (s.claims?.length || 0) >= s.needed;
+    const baseList = tab === "open"
+      ? eligibleShifts
+      : shifts.filter((s) => !s.cancelled && s.claims?.some((c) => c.employeeId === currentEmployeeId));
 
-      if (tab === "open") {
-        if (isFull || claimedByMe) return false;
-        if (validateClaim(s, actualEmployee, shifts)) return false;
-      } else if (tab === "my_claims") {
-        if (!claimedByMe) return false;
-      }
+    return baseList.filter((s) => {
+      if (s.cancelled) return false;
 
       if (shiftFilter !== "all" && s.shiftName !== shiftFilter) return false;
       if (roleFilter !== "all" && s.role !== roleFilter) return false;

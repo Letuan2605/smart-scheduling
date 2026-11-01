@@ -97,7 +97,8 @@ export const validateClaim = (shift, employee) => {
   const empId = employee?.employeeId || employee?.id;
   if (shift.claims?.some((c) => c.employeeId === empId)) return "Bạn đã nhận ca này rồi.";
   if (shift.role && employee) {
-    const empRoles = employee.roles || [employee.roleTag || employee.role].filter(Boolean);
+    const empRoles =
+      employee.roles || employee.roleTags || [employee.roleTag || employee.role].filter(Boolean);
     if (empRoles.length > 0 && !empRoles.includes(shift.role)) {
       return "Vai trò của bạn không phù hợp với ca trực này.";
     }
