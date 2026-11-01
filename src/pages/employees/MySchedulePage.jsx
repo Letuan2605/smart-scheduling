@@ -22,24 +22,23 @@ import {
   Clock,
   Calendar,
   Briefcase,
-  CheckCircle2,
   ArrowLeftRight,
   CalendarClock,
   RotateCw,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { getMySchedule, subscribeSchedule } from "../../services/scheduleService";
-import {
-  getTodayAttendanceStatus,
-  subscribeAttendance,
-} from "../../services/attendanceService";
+import { getTodayAttendanceStatus, subscribeAttendance } from "../../services/attendanceService";
+import { getExchangeRequests } from "../../services/shiftExchangeService";
+import { getLeaveRequests } from "../../services/leaveService";
+import { getNow } from "../../lib/dateUtils";
+import { buildWeekCells } from "../../lib/scheduleHelpers";
 import { Button } from "../../components/FormKit";
 import { StatusBadge } from "../../components/TableKit";
 import { PageHeader, StatStrip } from "../../components/PageKit";
 import { CalendarToolbar, WeekShiftGrid, ShiftModal } from "../../components/CalendarKit";
 import {
   getShiftColors,
-  calculateScheduleStats,
   NEXT_SHIFT_BAR,
 } from "../../lib/shiftColors";
 import STAFF_LAYOUT from "../../lib/layoutTokens";
@@ -96,7 +95,7 @@ export default function MySchedulePage() {
 
   const employeeId = user?.employeeId || user?.id || "NV001";
 
-  const [currentDate, setCurrentDate] = useState(() => new Date());
+  const [currentDate, setCurrentDate] = useState(() => getNow());
   const [scheduleData, setScheduleData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -161,7 +160,7 @@ export default function MySchedulePage() {
   // ĐIỀU HƯỚNG LỊCH (Đảm bảo hoạt động 100% trên cả Desktop và Mobile)
   // ---------------------------------------------------------------------------
   const handleToday = () => {
-    const today = new Date();
+    const today = getNow();
     setCurrentDate(today);
     if (!isMobile && calendarRef.current) {
       calendarRef.current.getApi()?.today();
@@ -266,21 +265,22 @@ export default function MySchedulePage() {
   }, [currentDate, viewMode, isMobile]);
 
   // ---------------------------------------------------------------------------
-  // TÍNH TOÁN SỐ LIỆU "TUẦN NÀY: X CA (YH)" DÙNG CHUNG HÀM calculateScheduleStats
+  // TÍNH TOÁN MA TRẬN LỊCH TUẦN BẰNG PURE HELPER buildWeekCells
   // ---------------------------------------------------------------------------
-  const weekStats = useMemo(() => {
-    return calculateScheduleStats(scheduleData?.myShifts);
-  }, [scheduleData?.myShifts]);
+  const weekMatrix = useMemo(() => {
+    return buildWeekCells(scheduleData?.myShifts || scheduleData?.shifts, employeeId);
+  }, [scheduleData?.myShifts, scheduleData?.shifts, employeeId]);
+
+  const weekStats = weekMatrix.stats;
 
   // ---------------------------------------------------------------------------
-  // TÍNH TOÁN THANH "CA TIẾP THEO" THEO CODE MẪU
-  // Nền trắng/xám rất nhạt, viền mảnh, KHÔNG dùng màu ca cho cả thanh và không viền trái dày.
-  // Chữ to, rõ, KHÔNG in đậm (font-normal).
+  // TÍNH TOÁN THANH "CA TIẾP THEO" DỰA VÀO getNow()
+  // Ca đang làm hoặc ca sắp tới sớm nhất; KHÔNG BAO GIỜ hiện ca đã hoàn thành
   // ---------------------------------------------------------------------------
   const nextShiftInfo = useMemo(() => {
     const myShifts = scheduleData?.myShifts || [];
     const published = scheduleData?.published !== false;
-    const now = new Date();
+    const now = getNow();
 
     if (myShifts.length === 0) {
       return { hasNext: false, published };
@@ -310,7 +310,7 @@ export default function MySchedulePage() {
     }
 
     if (!target) {
-      target = sorted[0];
+      return { hasNext: false, published };
     }
 
     const colors = getShiftColors(target);
@@ -332,7 +332,7 @@ export default function MySchedulePage() {
         countdownText = `còn ${diffMins} phút nữa`;
       }
     } else {
-      countdownText = "Đã hoàn thành";
+      return { hasNext: false, published };
     }
 
     const targetDateObj = new Date(`${target.date}T00:00:00`);
@@ -355,23 +355,51 @@ export default function MySchedulePage() {
   }, [scheduleData]);
 
   // ---------------------------------------------------------------------------
-  // DẢI 4 THẺ KPI CHỈ SỐ NHANH (STATSTRIP) CHUẨN DESIGN SYSTEM
+  // TẢI SỐ LƯỢNG YÊU CẦU ĐANG CHỜ DUYỆT (ĐỔI CA + NGHỈ PHÉP)
+  // ---------------------------------------------------------------------------
+  const [pendingCounts, setPendingCounts] = useState({ exchanges: 0, leaves: 0 });
+
+  useEffect(() => {
+    let active = true;
+    async function fetchPending() {
+      try {
+        const [exRes, lvRes] = await Promise.all([
+          getExchangeRequests({ employeeId }),
+          getLeaveRequests({ employeeId }),
+        ]);
+        if (!active) return;
+        const exList = Array.isArray(exRes) ? exRes : exRes?.data || [];
+        const lvList = Array.isArray(lvRes) ? lvRes : lvRes?.data || [];
+        const pendingEx = exList.filter(
+          (r) =>
+            (r.requesterId === employeeId || r.targetEmployeeId === employeeId || r.employeeId === employeeId) &&
+            (r.status === "pending" || r.status === "manager_pending" || r.status === "peer_pending")
+        ).length;
+        const pendingLv = lvList.filter(
+          (r) => (r.employeeId === employeeId || r.requesterId === employeeId) && r.status === "pending"
+        ).length;
+        setPendingCounts({ exchanges: pendingEx, leaves: pendingLv });
+      } catch (err) {
+        console.error("Lỗi tải thông tin chờ duyệt:", err);
+      }
+    }
+    fetchPending();
+    return () => {
+      active = false;
+    };
+  }, [employeeId]);
+
+  // ---------------------------------------------------------------------------
+  // DẢI 3 THẺ KPI DỮ LIỆU THẬT (STATSTRIP) CHUẨN DESIGN SYSTEM
   // ---------------------------------------------------------------------------
   const statItems = useMemo(() => {
-    const published = scheduleData?.published !== false;
-    const contractHours = scheduleData?.stats?.contractHours || 40;
-    const diffHours = (weekStats.totalHours || 0) - contractHours;
-    const approvedLeavesCount = scheduleData?.approvedLeaves?.length || 0;
-
     return [
       {
         key: "next-shift",
         label: "Ca tiếp theo",
         value: nextShiftInfo.hasNext
           ? `Ca ${nextShiftInfo.shiftName}`
-          : !published
-            ? "Chưa công bố"
-            : "Không có ca",
+          : "Không có ca",
         badge: nextShiftInfo.isOngoing
           ? "Đang diễn ra"
           : nextShiftInfo.hasNext
@@ -379,9 +407,7 @@ export default function MySchedulePage() {
             : null,
         note: nextShiftInfo.hasNext
           ? `${nextShiftInfo.dayName}, ${nextShiftInfo.dateVn}`
-          : !published
-            ? "Đang chờ quản lý ban hành"
-            : "Nghỉ ngơi tuần này",
+          : "Nghỉ ngơi tuần này",
         dot: nextShiftInfo.colors?.dot || "#0F172A",
         icon: <Clock className="w-4 h-4 text-[#0F172A]" />,
         footer: (
@@ -397,55 +423,38 @@ export default function MySchedulePage() {
       },
       {
         key: "week-shifts",
-        label: "Tổng ca tuần này",
+        label: "Tuần này",
         value: `${weekStats.shiftCount} ca`,
-        badge: published ? "Chính thức" : "Bản nháp",
-        note: published ? "Phân công cá nhân" : "Lịch chưa ban hành",
+        badge: `${weekStats.totalHours} giờ`,
+        note: "Lịch làm việc phân công",
         dot: "#2A9D8F",
         icon: <Calendar className="w-4 h-4 text-[#0F172A]" />,
         footer: (
           <>
-            <span>Trạng thái tuần:</span>
-            <span className={`font-semibold ${published ? "text-emerald-700" : "text-amber-700"}`}>
-              {published ? "Đã công bố" : "Chờ công bố"}
+            <span>Trạng thái:</span>
+            <span className="font-semibold text-emerald-700">
+              Đã áp dụng
             </span>
           </>
         ),
       },
       {
-        key: "work-hours",
-        label: "Giờ làm dự kiến",
-        value: `${weekStats.totalHours} giờ`,
-        badge: `${Math.round((weekStats.totalHours / contractHours) * 100)}%`,
-        note: `Định mức: ${contractHours}h/tuần`,
-        dot: "#2B9FCF",
+        key: "pending-requests",
+        label: "Đang chờ",
+        value: `${pendingCounts.exchanges + pendingCounts.leaves} yêu cầu`,
+        badge: `${pendingCounts.exchanges} đổi ca · ${pendingCounts.leaves} nghỉ`,
+        note: "Đơn đang xử lý",
+        dot: "#E76F51",
         icon: <Briefcase className="w-4 h-4 text-[#0F172A]" />,
         footer: (
           <>
-            <span>Chênh lệch định mức:</span>
-            <span className="font-semibold tabular-nums text-[#0F172A]">
-              {diffHours >= 0 ? `+${diffHours}h` : `${diffHours}h`}
-            </span>
-          </>
-        ),
-      },
-      {
-        key: "leaves",
-        label: "Nghỉ phép tuần này",
-        value: `${approvedLeavesCount} ngày`,
-        badge: approvedLeavesCount > 0 ? "Đã duyệt" : "Sẵn sàng",
-        note: approvedLeavesCount > 0 ? "Đơn đã được phê duyệt" : "Không có lịch nghỉ phép",
-        dot: "#5B5BC4",
-        icon: <CheckCircle2 className="w-4 h-4 text-[#0F172A]" />,
-        footer: (
-          <>
-            <span>Quyền lợi:</span>
-            <span className="font-semibold text-purple-700">Đã bảo lưu</span>
+            <span>Tiến độ:</span>
+            <span className="font-semibold text-amber-700">Chờ Quản lý xét duyệt</span>
           </>
         ),
       },
     ];
-  }, [scheduleData, nextShiftInfo, weekStats]);
+  }, [nextShiftInfo, weekStats, pendingCounts]);
 
   // Cuộn tới giờ phù hợp trong FullCalendar
   const computedScrollTime = useMemo(() => {
@@ -621,7 +630,7 @@ export default function MySchedulePage() {
         badge={
           scheduleData && (
             <StatusBadge tone={scheduleData.published !== false ? "success" : "neutral"}>
-              {scheduleData.published !== false ? "Đã công bố" : "Chưa công bố"}
+              {scheduleData.published !== false ? "Đã áp dụng" : "Chưa áp dụng"}
             </StatusBadge>
           )
         }
@@ -730,7 +739,7 @@ export default function MySchedulePage() {
             Tuần này: <span className="font-normal">{weekStats.shiftCount} ca ({weekStats.totalHours}h)</span>
           </span>
           <StatusBadge tone={scheduleData?.published !== false ? "success" : "neutral"}>
-            {scheduleData?.published !== false ? "Đã công bố" : "Chưa công bố"}
+            {scheduleData?.published !== false ? "Đã áp dụng" : "Chưa áp dụng"}
           </StatusBadge>
         </div>
       </div>
@@ -775,6 +784,7 @@ export default function MySchedulePage() {
               days={scheduleData?.days || []}
               shifts={scheduleData?.shiftsConfig || []}
               myShifts={scheduleData?.myShifts || []}
+              matrix={weekMatrix}
               approvedLeaves={scheduleData?.approvedLeaves || []}
               onShiftClick={handleShiftCardClick}
             />

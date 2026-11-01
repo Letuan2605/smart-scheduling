@@ -12,6 +12,7 @@ import { useAuth } from "../context/AuthContext";
 import { NotificationBell, Logo, MenuIcon } from "../components/NoticeKit";
 import AppShell from "../components/AppShell";
 import { getTodayAttendanceStatus, subscribeAttendance } from "../services/attendanceService";
+import { getNow } from "../lib/dateUtils";
 
 
 const ACTIVE_PILL = "bg-[#CBE3F0] font-medium text-[#0F172A] shadow-2xs";
@@ -30,9 +31,9 @@ const TIME_FMT = new Intl.DateTimeFormat("vi-VN", {
 });
 
 function LiveClock() {
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => getNow());
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
+    const t = setInterval(() => setNow(getNow()), 1000);
     return () => clearInterval(t);
   }, []);
   const dateStr = DATE_FMT.format(now);
@@ -241,14 +242,14 @@ export default function EmployeeLayout() {
           </svg>
           <input
             type="search"
-            placeholder="Tìm ca, đồng nghiệp..."
+            placeholder="Tìm ca của tôi..."
             className="h-9 w-full rounded-full border border-slate-200 bg-white pl-10 pr-4 text-[13.5px] outline-none placeholder:text-slate-400 focus:border-[#0F172A] focus:ring-2 focus:ring-[#0F172A]/10 transition-all shadow-2xs"
           />
         </div>
       }
       headerRight={
         <>
-          {attendanceStatus?.hasShift && (
+          {attendanceStatus?.showChip && (
             <Link
               to="/employees/attendance"
               title="Bấm để tới trang Chấm công"
