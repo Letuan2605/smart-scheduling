@@ -449,6 +449,7 @@ const mockAttendanceRows = [
   },
   {
     id: "ATT-021",
+    shift_id: "shift_2026-10-26_T7_afternoon_NV001",
     iso: "2026-10-31",
     date: "31/10/2026",
     employeeId: "NV001",
@@ -610,23 +611,67 @@ const staffCheckinState = {
   },
 };
 
-export function checkInStaffMock() {
+export function checkInStaffMock(data) {
   // BACKEND: Ghi nhận check-in của nhân viên kèm GPS/Wi-Fi
   staffCheckinState.isCheckedIn = true;
-  staffCheckinState.checkInTime = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-  return { success: true, ...staffCheckinState };
+  const timeStr = "11:50";
+  staffCheckinState.checkInTime = timeStr;
+  const targetShiftId = data?.shift_id || data?.shiftId;
+  const empId = data?.employeeId || "NV001";
+  const row = mockAttendanceRows.find(
+    (r) =>
+      (targetShiftId && (r.shift_id === targetShiftId || r.id === targetShiftId)) ||
+      (r.employeeId === empId && r.iso === "2026-10-31"),
+  );
+  if (row) {
+    row.checkIn = timeStr;
+    row.status = "In_Progress";
+  }
+  return { ok: true, success: true, serverTime: timeStr, ...staffCheckinState };
 }
 
-export function checkOutStaffMock() {
+export function checkOutStaffMock(data) {
   // BACKEND: Ghi nhận check-out của nhân viên
   staffCheckinState.isCheckedIn = false;
-  return { success: true };
+  const timeStr = "17:00";
+  const targetShiftId = data?.shift_id || data?.shiftId;
+  const empId = data?.employeeId || "NV001";
+  const row = mockAttendanceRows.find(
+    (r) =>
+      (targetShiftId && (r.shift_id === targetShiftId || r.id === targetShiftId)) ||
+      (r.employeeId === empId && r.iso === "2026-10-31"),
+  );
+  if (row) {
+    row.checkOut = timeStr;
+    row.status = "Completed";
+    row.actualMin = row.scheduledMin || 300;
+  }
+  return { ok: true, success: true, serverTime: timeStr, workedMinutes: 300 };
 }
 
 export function getStaffAttendanceStatus(empId) {
-  const records = empId
+  const rawList = empId
     ? mockAttendanceRows.filter((r) => r.employeeId === empId)
     : mockAttendanceRows;
+  const records = rawList.map((r) => ({
+    ...r,
+    shift_id: r.id,
+    check_in_at: r.checkIn ? `${r.iso}T${r.checkIn}:00` : null,
+    check_out_at: r.checkOut ? `${r.iso}T${r.checkOut}:00` : null,
+    late_minutes: r.lateMin || 0,
+    early_minutes: r.earlyMin || 0,
+    total_working_minutes: r.actualMin || 0,
+    shift: {
+      id: r.id,
+      shift_name: r.shiftName,
+      shiftName: r.shiftName,
+      start_time: r.scheduled?.split(" - ")[0] || "06:00",
+      end_time: r.scheduled?.split(" - ")[1] || "12:00",
+      startTime: r.scheduled?.split(" - ")[0] || "06:00",
+      endTime: r.scheduled?.split(" - ")[1] || "12:00",
+      date: r.iso,
+    },
+  }));
   return {
     ...staffCheckinState,
     records,
@@ -659,7 +704,10 @@ export function rejectExplanationMock(id, reason) {
 
 export const createMockCheckIn = (data) => checkInStaffMock(data);
 export const createMockCheckOut = (data) => checkOutStaffMock(data);
-export const getMockAttendance = () => getStaffAttendanceStatus();
+export const getMockAttendance = (params) => {
+  const empId = typeof params === "string" ? params : params?.employeeId;
+  return getStaffAttendanceStatus(empId);
+};
 export const getMockAttendanceConfig = () => ({
   allowedRadiusMeters: 100,
   officeCoords: { lat: 10.7769, lng: 106.7009 },

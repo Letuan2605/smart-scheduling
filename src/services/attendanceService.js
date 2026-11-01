@@ -64,25 +64,31 @@ export const getAttendanceConfig = async () => {
 };
 
 export const checkIn = async (data) => {
-  // BACKEND: Lưu bản ghi check-in vào bảng attendance_logs, đối soát vị trí GPS cửa hàng và đối soát khuôn mặt
+  // BACKEND: server kiểm tra giờ + GPS (chống giả mạo vị trí)
   const u = getCurrentUser();
   if (u && u.role === "staff" && u.employeeId && data?.employeeId && data.employeeId !== u.employeeId) {
     throw new Error("Không thể chấm công hộ nhân viên khác.");
   }
-  return createMockCheckIn(data);
+  const empId = data?.employeeId || u?.employeeId || u?.id || "NV001";
+  return createMockCheckIn({ ...data, employeeId: empId });
 };
 
 export const checkOut = async (data) => {
-  // BACKEND: Lưu bản ghi check-out vào bảng attendance_logs, tính số giờ làm thực tế và tiền phạt đi muộn/về sớm
+  // BACKEND: server kiểm tra giờ + GPS (chống giả mạo vị trí)
   const u = getCurrentUser();
   if (u && u.role === "staff" && u.employeeId && data?.employeeId && data.employeeId !== u.employeeId) {
     throw new Error("Không thể chấm công hộ nhân viên khác.");
   }
-  return createMockCheckOut(data);
+  const empId = data?.employeeId || u?.employeeId || u?.id || "NV001";
+  return createMockCheckOut({ ...data, employeeId: empId });
 };
 
 export const getAttendance = async (params) => {
-  return getMockAttendance(params);
+  const u = getCurrentUser();
+  const empId =
+    (u?.role === "staff" ? (u.employeeId || u.id) : params?.employeeId) ||
+    (typeof params === "string" ? params : params?.employeeId);
+  return getMockAttendance({ employeeId: empId });
 };
 
 // ---------- Manager (US25 (Đối soát) & US26 (Điều chỉnh)) ----------

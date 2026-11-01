@@ -43,6 +43,7 @@ import { Table } from "../../../components/TableKit";
 import { StatusBadge } from "../../../components/TableKit";
 import { getShiftColors } from "../../../lib/shiftColors.js";
 import STAFF_LAYOUT from "../../../lib/layoutTokens.js";
+import { getNow } from "../../../lib/dateUtils.js";
 
 import {
   TIME_TABS,
@@ -65,7 +66,7 @@ export default function AttendancePage() {
   const { user } = useAuth();
   const currentUid = user?.employeeId || user?.id;
 
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => getNow());
   const [shifts, setShifts] = useState([]);
   const [records, setRecords] = useState([]);
   const [myExplanations, setMyExplanations] = useState([]);
@@ -174,8 +175,9 @@ export default function AttendancePage() {
   const loadData = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
     try {
-      const todayIso = toIsoDate(new Date());
-      const mondayIso = toIsoDate(getMonday(new Date()));
+      const currentDate = getNow();
+      const todayIso = toIsoDate(currentDate);
+      const mondayIso = toIsoDate(getMonday(currentDate));
       const [schedRes, attRes, cfgRes] = await Promise.all([
         getMySchedule({ week_start: mondayIso, view: "official", employeeId: currentUid, currentUserId: currentUid }),
         getAttendance(),
@@ -225,7 +227,9 @@ export default function AttendancePage() {
   useEffect(() => {
     loadData(true);
     requestLocation();
-    const clockTimer = setInterval(() => setNow(new Date()), 1000);
+    const clockTimer = setInterval(() => {
+      setNow((prev) => new Date(prev.getTime() + 1000));
+    }, 1000);
     const unsub = subscribeAttendance(() => loadData(false));
     return () => {
       clearInterval(clockTimer);
@@ -246,7 +250,17 @@ export default function AttendancePage() {
   );
 
   const selectedShiftRecord = useMemo(
-    () => (selectedShift ? records.find((r) => String(r.shift_id || r.shift?.id) === String(selectedShift.id)) : null),
+    () =>
+      selectedShift
+        ? records.find(
+            (r) =>
+              String(r.shift_id || r.shift?.id) === String(selectedShift.id) ||
+              ((r.iso === selectedShift.date || r.date === selectedShift.date) &&
+                String(r.shift?.shift_name || r.shiftName || "")
+                  .toLowerCase()
+                  .includes(String(selectedShift.shiftName || "").toLowerCase())),
+          )
+        : null,
     [records, selectedShift],
   );
 
@@ -281,6 +295,7 @@ export default function AttendancePage() {
 
   const isCheckedIn = Boolean(selectedShiftRecord?.check_in_at);
   const isCheckedOut = Boolean(selectedShiftRecord?.check_out_at);
+  const isOutOfArea = locationStatus === "out_of_area";
 
   const buttonAction = useMemo(() => {
     if (!selectedShift) return { label: "Không có ca", disabled: true, mode: "none" };
@@ -291,16 +306,21 @@ export default function AttendancePage() {
       return { label: `Đã hoàn tất ca (${dur})`, disabled: true, mode: "done" };
     }
     if (isCheckedIn) {
-      return { label: "Check-out", disabled: false, mode: "checkout" };
+      return {
+        label: `Check-out ca ${selectedShift.shiftName.toLowerCase()} (${selectedShift.endTime})`,
+        disabled: isOutOfArea,
+        mode: "checkout",
+      };
     }
     return {
-      label: "Check-in",
-      disabled: !windowCheck.canCheckIn,
+      label: `Check-in ca ${selectedShift.shiftName.toLowerCase()} (${selectedShift.startTime})`,
+      disabled: !windowCheck.canCheckIn || isOutOfArea,
       mode: "checkin",
     };
-  }, [selectedShift, isCheckedIn, isCheckedOut, selectedShiftRecord, windowCheck]);
+  }, [selectedShift, isCheckedIn, isCheckedOut, selectedShiftRecord, windowCheck, isOutOfArea]);
 
   // Thực hiện Check-in / Check-out
+  // BACKEND: server kiểm tra giờ + GPS (chống giả mạo vị trí)
   const handleAction = async () => {
     if (buttonAction.disabled || busy || !selectedShift) return;
     setBusy(true);
@@ -1072,16 +1092,26 @@ export default function AttendancePage() {
                 <div className="space-y-2">
                   <div className="flex items-start gap-2.5 rounded-xl border border-[#D9E8F5] bg-[#F4F7F9] p-3 text-[13px] text-[#0F172A]">
                     <MapPin className="h-4 w-4 text-[#0F172A] shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                      <p className="font-semibold">
-                        {locationStatus === "checking"
-                          ? "Đang xác định vị trí…"
-                          : locationStatus === "in_area"
-                          ? `Đang ở trong khu vực cho phép ${locationDistance != null ? `(cách tiệm ${locationDistance} m)` : ""}`
-                          : locationStatus === "out_of_area"
-                          ? `Đang ở ngoài khu vực cho phép ${locationDistance != null ? `(cách tiệm ${locationDistance} m)` : ""}`
-                          : "Chưa bật quyền vị trí"}
-                      </p>
+                    <div className="space-y-1 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-semibold">
+                          {locationStatus === "checking"
+                            ? "Đang xác định vị trí…"
+                            : locationStatus === "in_area"
+                            ? `Đang ở trong khu vực cho phép ${locationDistance != null ? `(cách tiệm ${locationDistance} m)` : ""}`
+                            : locationStatus === "out_of_area"
+                            ? `Đang ở ngoài khu vực cho phép ${locationDistance != null ? `(cách tiệm ${locationDistance} m)` : ""}`
+                            : "Chưa bật quyền vị trí"}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={requestLocation}
+                          className="text-[12px] font-medium text-[#0F172A] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
+                          title="Lấy lại vị trí GPS"
+                        >
+                          <RefreshCw className="h-3 w-3" /> Lấy lại vị trí
+                        </button>
+                      </div>
                       {locationError && <p className="text-[12px] text-rose-600 leading-normal">{locationError}</p>}
                       <p className="text-[11.5px] text-slate-500">
                         Bán kính hợp lệ: {config.allowed_radius_meters || 200} m quanh cửa hàng.
@@ -1116,7 +1146,9 @@ export default function AttendancePage() {
                   </Button>
 
                   <p className="text-center text-[12px] text-slate-500">
-                    {buttonAction.mode === "checkin" && !windowCheck.canCheckIn
+                    {isOutOfArea
+                      ? "Bạn đang ở ngoài khu vực bán kính cho phép của cửa hàng."
+                      : buttonAction.mode === "checkin" && !windowCheck.canCheckIn
                       ? windowCheck.note
                       : buttonAction.mode === "checkin"
                       ? "Bấm để ghi nhận giờ vào ca của bạn."
