@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { getMySchedule } from "../../services/scheduleService.js";
+import { getOpenShifts } from "../../services/openShiftService.js";
 import {
   cancelLeaveRequest,
   getLeaveRequests,
@@ -255,6 +256,35 @@ function formatSubmittedAt(request) {
   return `${d}/${m}/${y} · ${time}`;
 }
 
+function getCancelEligibility(req, openShifts = []) {
+  const s = statusOf(req);
+  if (["cancelled", "rejected"].includes(s)) {
+    return { canCancel: false, reason: null };
+  }
+  if (s === "replacement_confirmed") {
+    return { canCancel: false, reason: "Không thể hủy vì đã có người thay thế" };
+  }
+  const reqDate = req.date || req.shift_date;
+  const linkedOpen = openShifts.find(
+    (os) => !os.cancelled && os.date === reqDate && (os.shiftName === req.shiftName || os.shiftId === req.shiftId || os.shiftCode === req.shiftId)
+  );
+  if (linkedOpen) {
+    const isFilled = linkedOpen.status === "filled" || (linkedOpen.claims && linkedOpen.claims.length > 0);
+    if (isFilled) {
+      return { canCancel: false, reason: "Không thể hủy vì đã có người nhận ca" };
+    }
+    return {
+      canCancel: true,
+      hasOpenShift: true,
+      reason: null,
+    };
+  }
+  if (["pending", "pending_approval", "approved", "replacement_pending"].includes(s)) {
+    return { canCancel: true, reason: null };
+  }
+  return { canCancel: false, reason: null };
+}
+
 function errorText(error) {
   return error?.response?.data?.message ?? error?.message ?? "Không thể thực hiện thao tác. Vui lòng thử lại.";
 }
@@ -273,6 +303,8 @@ export default function LeavePage() {
   const [reason, setReason] = useState("");
   const [formOpen, setFormOpen] = useState(Boolean(queryShiftId));
   const [detailRequest, setDetailRequest] = useState(null);
+  const [openShifts, setOpenShifts] = useState([]);
+  const [confirmCancelRequest, setConfirmCancelRequest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState("");
@@ -308,7 +340,7 @@ export default function LeavePage() {
         return isoDate(date);
       });
       const currentUid = user?.employeeId || user?.id;
-      const [scheduleResponses, leaveResponse] = await Promise.all([
+      const [scheduleResponses, leaveResponse, openShiftsRes] = await Promise.all([
         Promise.all(weekStarts.map((weekStart) => getMySchedule({
           week_start: weekStart,
           view: "official",
@@ -316,7 +348,9 @@ export default function LeavePage() {
           currentUserId: currentUid,
         }))),
         getLeaveRequests(),
+        getOpenShifts().catch(() => []),
       ]);
+      setOpenShifts(openShiftsRes || []);
       const now = new Date();
       const allShifts = scheduleResponses.flatMap(normalizeShifts).filter((shift) => {
         const shiftDate = shift.date || shift.isoDate;
@@ -589,32 +623,48 @@ export default function LeavePage() {
       align: "center",
       render: (req) => {
         const s = statusOf(req);
-        if (s === "pending" || s === "pending_approval") {
-          const isBusy = busyId === String(req.id);
+        if (["cancelled", "rejected"].includes(s)) {
           return (
             <div className="flex items-center justify-center">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={isBusy}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  cancelRequest(req);
-                }}
-              >
-                {isBusy ? "Đang hủy..." : "Hủy"}
-              </Button>
+              <span className="text-[13px] text-slate-400">—</span>
             </div>
           );
         }
+
+        const eligibility = getCancelEligibility(req, openShifts);
+        const isBusy = busyId === String(req.id);
+
+        if (!eligibility.canCancel) {
+          return (
+            <div className="flex items-center justify-center">
+              <span
+                title={eligibility.reason}
+                className="inline-block max-w-[140px] truncate text-[11.5px] text-slate-400 cursor-not-allowed italic"
+              >
+                {eligibility.reason}
+              </span>
+            </div>
+          );
+        }
+
         return (
           <div className="flex items-center justify-center">
-            <span className="text-[13px] text-slate-400">—</span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isBusy}
+              onClick={(e) => {
+                e.stopPropagation();
+                setConfirmCancelRequest(req);
+              }}
+            >
+              {isBusy ? "Đang hủy..." : "Hủy yêu cầu"}
+            </Button>
           </div>
         );
       },
     },
-  ], [shifts, busyId, cancelRequest]);
+  ], [shifts, busyId, openShifts]);
 
   return (
     <div className={STAFF_LAYOUT.blockGap}>
@@ -884,7 +934,9 @@ export default function LeavePage() {
         const dShift = shiftFromRequest(detailRequest, shifts);
         const dStatus = statusOf(detailRequest);
         const dRejectReason = dStatus === "rejected" ? (detailRequest.rejectReason || detailRequest.managerNote || detailRequest.response_reason || "") : "";
-        const canCancel = dStatus === "pending" || dStatus === "pending_approval";
+        const eligibility = getCancelEligibility(detailRequest, openShifts);
+        const canCancel = eligibility.canCancel;
+        const cannotCancelReason = eligibility.reason;
         const isBusy = busyId === String(detailRequest.id);
 
         return (
@@ -914,18 +966,20 @@ export default function LeavePage() {
             }
             footer={
               <>
+                {cannotCancelReason && (
+                  <span className="text-[12px] text-slate-400 italic mr-auto">
+                    {cannotCancelReason}
+                  </span>
+                )}
                 {canCancel && (
                   <Button
                     type="button"
                     variant="outline"
                     size="md"
                     disabled={isBusy}
-                    onClick={async () => {
-                      await cancelRequest(detailRequest);
-                      setDetailRequest(null);
-                    }}
+                    onClick={() => setConfirmCancelRequest(detailRequest)}
                   >
-                    {isBusy ? "Đang hủy..." : "Hủy đơn"}
+                    Hủy yêu cầu
                   </Button>
                 )}
                 <Button
@@ -1024,6 +1078,70 @@ export default function LeavePage() {
                     </span>
                   </div>
                 </div>
+              </div>
+            </div>
+          </Modal>
+        );
+      })()}
+
+      {/* MODAL XÁC NHẬN HỦY ĐƠN NGHỈ PHÉP (US23) */}
+      {confirmCancelRequest && (() => {
+        const dShift = shiftFromRequest(confirmCancelRequest, shifts);
+        const elig = getCancelEligibility(confirmCancelRequest, openShifts);
+        const isBusy = busyId === String(confirmCancelRequest.id);
+
+        return (
+          <Modal
+            open={Boolean(confirmCancelRequest)}
+            title="Xác nhận hủy yêu cầu nghỉ phép"
+            onClose={() => setConfirmCancelRequest(null)}
+            size="sm"
+          >
+            <div className="space-y-4">
+              <p className="text-[14px] text-slate-700 leading-relaxed">
+                Bạn có chắc chắn muốn hủy đơn xin nghỉ ca <b className="text-slate-900">{dShift.shiftName || "làm việc"}</b> ngày <b className="text-slate-900">{formatDate(dShift.date, true)}</b>?
+              </p>
+
+              {elig.hasOpenShift && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-[13px] text-amber-800 space-y-1">
+                  <p className="font-semibold text-amber-900 flex items-center gap-1.5">
+                    <AlertCircle size={15} className="text-amber-600 shrink-0" />
+                    Lưu ý về Chợ ca (Open Shift):
+                  </p>
+                  <p className="leading-relaxed text-amber-800">
+                    Ca này đang được mở trên Chợ ca. Khi bạn hủy yêu cầu nghỉ, ca mở trên Chợ ca cũng sẽ tự động bị hủy và ca trực gốc sẽ được khôi phục lại cho bạn.
+                  </p>
+                </div>
+              )}
+
+              <p className="text-[12.5px] text-slate-500 italic">
+                Sau khi xác nhận hủy, trạng thái đơn sẽ chuyển thành &ldquo;Đã hủy&rdquo;, ca trực gốc được khôi phục và hệ thống sẽ gửi thông báo cho Quản lý.
+              </p>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  onClick={() => setConfirmCancelRequest(null)}
+                >
+                  Đóng
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="md"
+                  disabled={isBusy}
+                  onClick={async () => {
+                    await cancelRequest(confirmCancelRequest);
+                    setConfirmCancelRequest(null);
+                    if (detailRequest?.id === confirmCancelRequest.id) {
+                      setDetailRequest(null);
+                    }
+                  }}
+                >
+                  {isBusy ? "Đang hủy..." : "Xác nhận hủy"}
+                </Button>
               </div>
             </div>
           </Modal>

@@ -10,6 +10,9 @@ import {
   initialLeaveRequests,
 } from "../mocks/leaveMock.js";
 import { getCurrentUser } from "./authService.js";
+import { getSavedOpenShifts, saveOpenShifts } from "./openShiftService.js";
+import { createNotification } from "./notificationService.js";
+import { restoreEmployeeShiftInSchedule } from "./scheduleService.js";
 
 const ALLOWED = {
   approve: ["pending"],
@@ -161,11 +164,56 @@ export async function createOpenShiftFromLeave(id) {
 }
 
 export async function cancelLeaveRequest(id) {
-  // BACKEND: Nhân viên hủy đơn xin nghỉ phép của mình khi ở trạng thái pending
+  // BACKEND: Nhân viên hủy đơn xin nghỉ phép (US23)
+  // Quy tắc:
+  // - Cho phép hủy khi trạng thái "Chờ duyệt", hoặc "Đã duyệt" NHƯNG chưa có người thay thế.
+  // - Nếu đã có người thay thế (replacement_confirmed): chặn hủy với lỗi "Không thể hủy vì đã có người thay thế".
+  // - Nếu Chợ ca liên kết đã có người nhận (filled): chặn hủy với lỗi "Không thể hủy vì đã có người nhận ca".
+  // - Nếu Chợ ca còn mở (open): hủy luôn ca trên Chợ ca.
+  // - Sau khi hủy: trạng thái đơn thành 'cancelled', ca trực gốc của nhân viên được khôi phục, gửi thông báo cho Manager.
   const list = getSavedLeaveRequests();
-  const nextList = list.filter((r) => r.id !== id);
-  saveLeaveRequests(nextList);
-  return { success: true, id };
+  const req = list.find((r) => r.id === id);
+  if (!req) throw businessError("Không tìm thấy đơn xin nghỉ.");
+
+  if (req.status === "replacement_confirmed") {
+    throw businessError("Không thể hủy vì đã có người thay thế");
+  }
+
+  // Kiểm tra Chợ ca (Open Shift)
+  const openShifts = getSavedOpenShifts();
+  const linkedOpenShift = openShifts.find(
+    (os) => !os.cancelled && os.date === req.date && (os.shiftName === req.shiftName || os.shiftId === req.shiftId)
+  );
+
+  if (linkedOpenShift) {
+    const isFilled = linkedOpenShift.status === "filled" || (linkedOpenShift.claims && linkedOpenShift.claims.length > 0);
+    if (isFilled) {
+      throw businessError("Không thể hủy vì đã có người nhận ca");
+    }
+    linkedOpenShift.cancelled = true;
+    linkedOpenShift.status = "cancelled";
+    saveOpenShifts(openShifts);
+  }
+
+  req.status = "cancelled";
+  req.cancelledAt = now();
+  saveLeaveRequests(list);
+
+  if (req.date && req.employeeId) {
+    restoreEmployeeShiftInSchedule(req.employeeId, req.date, req.shiftId || req.shiftName);
+  }
+
+  const empName = req.employeeName || req.name || "Nhân viên";
+  const shiftInfo = req.shiftName ? `ca ${req.shiftName} ngày ${req.date}` : `ngày ${req.date}`;
+  await createNotification({
+    title: "Đơn nghỉ phép đã hủy",
+    content: `${empName} đã hủy yêu cầu nghỉ phép ${shiftInfo}. Ca trực gốc đã được khôi phục.`,
+    type: "leave",
+    link: "/manager/leave",
+    recipientRole: "manager",
+  });
+
+  return { success: true, req };
 }
 
 export const resetMockLeaveData = () => ({ success: true });

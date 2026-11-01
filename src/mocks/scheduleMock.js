@@ -349,6 +349,37 @@ export function freeFutureShiftsForEmployee(empId) {
   return future;
 }
 
+export function restoreEmployeeShiftInSchedule(empId, shiftDate, shiftIdOrName) {
+  // BACKEND: Khôi phục ca trực gốc cho nhân viên khi hủy đơn nghỉ phép
+  const emp = mockEmployees.find((e) => e.id === empId);
+  if (!emp || !shiftDate) return false;
+
+  const targetDate = new Date(shiftDate);
+  const weekMonday = toISO(mondayOf(targetDate));
+  const saved = getSavedSchedules(weekMonday);
+  const weekDays = getWeekDays(targetDate);
+  const day = weekDays.find((d) => d.iso === shiftDate);
+  if (!day) return false;
+
+  const shiftCode =
+    String(shiftIdOrName || "").toLowerCase().includes("sáng") || shiftIdOrName === "morning"
+      ? "morning"
+      : String(shiftIdOrName || "").toLowerCase().includes("chiều") || shiftIdOrName === "afternoon"
+      ? "afternoon"
+      : "evening";
+
+  const key = `${shiftCode}_${day.id}`;
+  if (saved[key]) {
+    if (!Array.isArray(saved[key].assigned)) saved[key].assigned = [];
+    if (!saved[key].assigned.some((e) => e.id === empId)) {
+      saved[key].assigned.push(emp);
+    }
+    saveSchedules(saved, weekMonday);
+    return true;
+  }
+  return false;
+}
+
 export function confirmSchedule(weekMonday) {
   // BACKEND: Công bố lịch tuần vào bảng weekly_schedules (status = 'published')
   const key = weekMonday || toISO(mondayOf(getNow()));

@@ -20,6 +20,7 @@ export const STATUS_META = {
   replacement_pending: { label: "Chờ xác nhận", hex: "#8b5cf6" },
   replacement_confirmed: { label: "Đã có người thay", hex: "#10b981" },
   rejected: { label: "Đã từ chối", hex: "#f43f5e" },
+  cancelled: { label: "Đã hủy", hex: "#94a3b8" },
 };
 
 export const STATUS = {
@@ -28,6 +29,7 @@ export const STATUS = {
   replacement_pending: { label: "Chờ người thay xác nhận", hex: "#8b5cf6" },
   replacement_confirmed: { label: "Đã có người thay", hex: "#10b981" },
   rejected: { label: "Đã từ chối", hex: "#f43f5e" },
+  cancelled: { label: "Đã hủy", hex: "#94a3b8" },
 };
 
 import { STANDARD_ROLES } from "../../../services/shiftConfigService";
