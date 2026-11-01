@@ -39,8 +39,9 @@
 | 28 | Trợ lý ảo AI & Truy vấn dữ liệu (US23) | Manager | Phân tích câu hỏi tự nhiên, truy vấn CSDL lịch và quy chế, trả lời câu hỏi về xung đột lịch và nhân sự | LLM API, `schedules`, `employees`, `shift_configs` |
 | 29 | Cho nhân viên thôi việc & giải phóng ca tương lai (US06) | Manager | Transaction: Đổi trạng thái `employees.status = 'Nghỉ việc'`, khóa tài khoản `users.status = 'inactive'`, thu hồi token; tự động gỡ nhân viên khỏi toàn bộ các ca chính thức tương lai (`schedules.assigned` $\rightarrow$ unfilled / chưa có người), gửi thông báo cho Manager: "[Tên NV] đã nghỉ việc. Cần phân công lại N ca tương lai." Kích hoạt lại chỉ đổi `status = 'Đang làm việc'`, KHÔNG tự gán lại các ca cũ. | `employees`, `users`, `schedules`, `notifications` |
 | 30 | Hủy đơn xin nghỉ phép (US23) | Staff | Cho phép hủy khi đơn ở trạng thái `pending` hoặc (`approved` và chưa có người thay thế); nếu có Open Shift liên kết mà chưa ai nhận thì tự động hủy Open Shift; nếu Open Shift đã có người nhận hoặc đã có người thay thế thì chặn hủy; sau khi hủy khôi phục ca trực gốc cho nhân viên trong `schedules`, đổi trạng thái đơn sang `cancelled`, gửi thông báo cho Manager. | `leave_requests`, `open_shifts`, `schedules`, `notifications` |
+| 31 | Tính toán chỉ số tập trung (Giờ làm, Chấm công, Bảng lương) | Hệ thống | Server tính toán tự động số giờ theo lịch, giờ thực tế, phụ cấp ca đêm/lễ, thưởng ca mở và tổng chi phí lương từ schedules, attendance và employees; FE chỉ hiển thị | `schedules`, `attendance`, `employees`, `payrolls` |
 
 ---
 
-## TỔNG SỐ QUY TẮC BACKEND ĐÃ GHI NHẬN: 30 nhóm logic nghiệp vụ cốt lõi
+## TỔNG SỐ QUY TẮC BACKEND ĐÃ GHI NHẬN: 31 nhóm logic nghiệp vụ cốt lõi
 Toàn bộ mã thực thi chi tiết của các quy tắc này được lưu trữ trong `docs/backend_reference.js`.

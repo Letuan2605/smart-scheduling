@@ -39,13 +39,12 @@ const week0211Slots = {
   NV008: makeSlots(["0_Tối", "1_Sáng", "2_Chiều", "3_Chiều", "4_Tối", "5_Tối", "6_Chiều"]),
 };
 
-// Đăng ký khả năng làm việc tuần 09/11/2026 (có đúng 2 nhân viên chưa đăng ký: NV004 và NV008)
+// Đăng ký khả năng làm việc tuần 09/11/2026 (có đúng 2 nhân viên chưa đăng ký: NV007 và NV008, NV004 tạm nghỉ không tính)
 const week0911Slots = {
   NV001: makeSlots(["0_Sáng", "1_Sáng", "2_Chiều", "3_Sáng", "4_Sáng", "5_Chiều"]),
   NV002: makeSlots(["0_Sáng", "1_Chiều", "2_Sáng", "3_Sáng", "4_Sáng", "5_Sáng"]),
   NV003: makeSlots(["1_Chiều", "2_Chiều", "3_Tối", "4_Chiều", "5_Chiều"]),
   NV005: makeSlots(["0_Chiều", "1_Tối", "2_Sáng", "3_Chiều", "4_Tối", "5_Tối"]),
-  NV007: makeSlots(["0_Chiều", "1_Sáng", "2_Sáng", "3_Sáng", "4_Chiều", "5_Chiều"]),
 };
 
 // Kho lưu trữ đăng ký khả năng làm việc theo tuần (Single Source of Truth)
@@ -72,7 +71,8 @@ export function getMockWeeklyAvailability(weekMondayIso) {
     };
   });
 
-  const activeEmployees = mockEmployees.filter((e) => e.status !== "Nghỉ việc");
+  // Chỉ tính nhân viên đang làm việc (NV006 Nghỉ việc và NV004 Tạm nghỉ không tính vào đăng ký rảnh/bận)
+  const activeEmployees = mockEmployees.filter((e) => e.status === "Đang làm việc");
   const weekStore = savedAvailabilityStore[targetMondayIso] || {};
 
   let totalAvailable = 0;

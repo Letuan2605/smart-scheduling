@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Clock, CheckCircle2, TrendingUp, Moon } from "lucide-react";
+import { Clock, CheckCircle2, TrendingUp, Moon, Users } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
 import { Loading } from "../../../components/FormKit";
 import { ErrorMessage } from "../../../components/FormKit";
@@ -101,6 +101,20 @@ export default function WorkHoursPage() {
   const statItems = rangeError
     ? null
     : [
+        {
+          key: "employees",
+          icon: <Users size={16} strokeWidth={1.8} className="text-[#0F172A]" />,
+          dot: "#0F172A",
+          label: "Số nhân viên",
+          value: `${rows.length} người`,
+          note: "Đang làm việc",
+          footer: (
+            <>
+              <span>Tạm nghỉ:</span>
+              <span className="font-semibold text-slate-500 tabular-nums">0 công</span>
+            </>
+          ),
+        },
         {
           key: "sched",
           icon: <Clock size={16} strokeWidth={1.8} className="text-[#0F172A]" />,

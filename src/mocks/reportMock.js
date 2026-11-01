@@ -78,7 +78,7 @@ function rosterReport({ period, from, to, employeeId, roleTag }) {
   };
 }
 
-// ---- Tổng hợp giờ làm (US13) ----
+// ---- Tổng hợp giờ làm (US14) ----
 function hoursReport({ period, from, to, employeeId, roleTag }) {
   const s = buildSummary({ period, from, to, employeeId, roleTag });
   const byId = Object.fromEntries(mockEmployees.map((e) => [e.id, e]));
@@ -165,7 +165,7 @@ function attendanceReport({ period, from, to, employeeId, roleTag }) {
   };
 }
 
-// ---- Bảng lương (US24) ----
+// ---- Bảng lương (US27) ----
 // Cùng hàm tính (computePayroll), cùng dòng tổng (computeTotals) và cùng danh sách cột (PAYROLL_COLUMNS)
 // với trang Bảng lương, nên số liệu và tiêu đề cột ở hai nơi luôn giống nhau.
 function payrollReport({ period, from, to, employeeId, roleTag }) {
@@ -190,7 +190,7 @@ function payrollReport({ period, from, to, employeeId, roleTag }) {
   };
 }
 
-// ---- Dashboard (US25): số liệu các thẻ + dữ liệu đằng sau biểu đồ (không chứa hình) ----
+// ---- Dashboard (US28): số liệu các thẻ + dữ liệu đằng sau biểu đồ (không chứa hình) ----
 function dashboardReport({ period, from, to, roleTag }) {
   const d = buildDashboard({ period, from, to, roleTag });
   const c = d.cards || {

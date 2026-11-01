@@ -114,15 +114,15 @@ describe("1. Kiểm tra Nhân sự (Employees SSOT)", () => {
 });
 
 describe("2. Kiểm tra Khả năng làm việc (Availability SSOT)", () => {
-  it("Tuần 26/10 và 02/11 có dữ liệu slot viết tay riêng, NV006 ẩn", () => {
+  it("Tuần 26/10 và 02/11 có dữ liệu slot viết tay riêng, NV006 và NV004 tạm nghỉ không tính", () => {
     const avail2610 = getMockWeeklyAvailability("2026-10-26");
     const avail0211 = getMockWeeklyAvailability("2026-11-02");
 
-    assert.strictEqual(avail2610.employees.length, 7);
-    assert.strictEqual(avail0211.employees.length, 7);
+    assert.strictEqual(avail2610.employees.length, 6);
+    assert.strictEqual(avail0211.employees.length, 6);
 
     assert.strictEqual(avail2610.summary.registeredCount, 6);
-    assert.strictEqual(avail2610.summary.unregisteredCount, 1); // NV004 tạm nghỉ
+    assert.strictEqual(avail2610.summary.unregisteredCount, 0);
 
     // NV001 có đăng ký ở cả 2 tuần nhưng cấu hình slot khác nhau
     const nv1_w1 = getMockAvailability("NV001", "2026-10-26");
@@ -130,10 +130,12 @@ describe("2. Kiểm tra Khả năng làm việc (Availability SSOT)", () => {
     assert.notDeepStrictEqual(nv1_w1.slots, nv1_w2.slots, "Slot tuần 26/10 và 02/11 phải viết tay khác nhau");
   });
 
-  it("Tuần 09/11 có đúng 2 nhân viên chưa đăng ký", () => {
+  it("Tuần 09/11 có đúng 2 nhân viên chưa đăng ký là NV007 và NV008 (NV004 tạm nghỉ không tính)", () => {
     const avail0911 = getMockWeeklyAvailability("2026-11-09");
     assert.strictEqual(avail0911.summary.unregisteredCount, 2, "Tuần 09/11 phải có đúng 2 nhân viên chưa đăng ký");
-    assert.strictEqual(avail0911.summary.registeredCount, 5, "Tuần 09/11 phải có đúng 5 nhân viên đã đăng ký");
+    assert.strictEqual(avail0911.summary.registeredCount, 4, "Tuần 09/11 phải có đúng 4 nhân viên đã đăng ký");
+    const unregIds = avail0911.employees.filter((e) => !e.registered).map((e) => e.id);
+    assert.deepStrictEqual(unregIds.sort(), ["NV007", "NV008"].sort(), "2 người chưa đăng ký phải là NV007 và NV008");
   });
 
   it("Mọi ca được xếp trên lịch tuần 26/10 đều rơi vào slot rảnh (available)", () => {
@@ -177,17 +179,24 @@ describe("3. Kiểm tra Lịch làm việc & Ràng buộc (Schedule SSOT)", () =
     assert.strictEqual(count, 23, "Tổng số ca xếp phải là 23 ca");
   });
 
-  it("Đủ điều kiện số ca: Toàn thời gian 4-5 ca (<= 48h), Bán thời gian 2-3 ca", () => {
+  it("Đủ điều kiện số ca: Toàn thời gian 4-5 ca (<= 40h theo cấu hình và <= 48h luật định), Bán thời gian 2-3 ca", () => {
     const metrics = calculateSystemMetrics("2026-10-26");
     metrics.rows.forEach((r) => {
       if (r.contract === "Toàn thời gian") {
         assert(r.shiftCount >= 4 && r.shiftCount <= 5, `${r.name} (FT) phải có 4-5 ca, thực tế: ${r.shiftCount}`);
-        assert(r.scheduledHours <= 48, `${r.name} không được vượt trần 48h, thực tế: ${r.scheduledHours}h`);
+        assert(r.scheduledHours <= 40, `${r.name} không được vượt trần 40h cấu hình, thực tế: ${r.scheduledHours}h`);
+        assert(r.scheduledHours <= 48, `${r.name} không được vượt trần 48h luật định, thực tế: ${r.scheduledHours}h`);
       } else {
         assert(r.shiftCount >= 2 && r.shiftCount <= 3, `${r.name} (PT) phải có 2-3 ca, thực tế: ${r.shiftCount}`);
         assert(r.scheduledHours <= 30, `${r.name} không được vượt trần 30h, thực tế: ${r.scheduledHours}h`);
       }
     });
+  });
+
+  it("Ca mẫu chuẩn của quán: Sáng 6h (06-12), Chiều 5h (12-17), Tối 5h (17-22), 23 ca = đúng 125h xếp lịch", () => {
+    const metrics = calculateSystemMetrics("2026-10-26");
+    assert.strictEqual(metrics.totals.shiftCount, 23);
+    assert.strictEqual(metrics.totals.scheduledHours, 125.0);
   });
 
   it("Mỗi nhân viên nghỉ >= 2 ngày/tuần, số ngày làm liên tiếp <= 5", () => {
@@ -398,6 +407,13 @@ describe("6. Kiểm tra Nhất quán dữ liệu giữa 4 màn hình (Dashboard,
     // 4. Số lượng nhân viên quản lý
     assert.strictEqual(dash.cards.totalEmployees, 7);
     assert.strictEqual(metrics.totals.totalEmployees, 7);
+
+    // 5. Số nhân viên có dòng trên Giờ làm & Bảng lương = 6 (NV004 tạm nghỉ không tính)
+    assert.strictEqual(wh.rows.length, 6);
+    assert.strictEqual(payroll.rows.length, 6);
+    assert.strictEqual(payroll.totals.employeeCount, 6);
+    assert.strictEqual(metrics.totals.employeeCount, 6);
+    assert.strictEqual(metrics.totals.workingEmployeesCount, 6);
   });
 });
 

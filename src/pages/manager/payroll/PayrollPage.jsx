@@ -118,6 +118,20 @@ export default function PayrollPage() {
     hasData && !rangeError
       ? [
           {
+            key: "employees",
+            icon: <Icon d={I.users} />,
+            dot: "#0F172A",
+            label: "Số nhân viên",
+            value: `${totals.employeeCount} người`,
+            note: "Có dòng phát sinh lương",
+            footer: (
+              <>
+                <span>Tạm nghỉ:</span>
+                <span className="font-semibold text-slate-500 tabular-nums">0 công</span>
+              </>
+            ),
+          },
+          {
             key: "total",
             icon: <Icon d={I.wallet} />,
             dot: "#0F172A",

@@ -1,7 +1,8 @@
+// BACKEND: server tính, FE chỉ hiển thị
 // =============================================================================
 // File: src/lib/calcPayroll.js
 // Thư viện tính toán chuẩn hóa Giờ làm và Bảng lương (SSOT Calculation)
-// Hàm thuần túy dùng chung cho Dashboard, WorkHours, Payroll, Reports
+// Hàm thuần túy dùng chung cho Dashboard (US28), WorkHours (US14), Payroll (US27), Reports (US29)
 // =============================================================================
 
 import { mockEmployees } from "../services/employeeService.js";
@@ -9,7 +10,7 @@ import { getSavedSchedules } from "../services/scheduleService.js";
 import { getMockAttendanceRows } from "../services/attendanceService.js";
 
 /**
- * Tính toán số liệu giờ làm và lương chuẩn hóa cho toàn bộ nhân viên (US13, US28, US29)
+ * Tính toán số liệu giờ làm và lương chuẩn hóa cho toàn bộ nhân viên (US13, US14, US27, US28, US29)
  * Đảm bảo 100% nhất quán giữa Dashboard, Giờ làm, Bảng lương và Báo cáo
  */
 export function calculateSystemMetrics(targetWeekMonday = "2026-10-26") {
@@ -120,6 +121,7 @@ export function calculateSystemMetrics(targetWeekMonday = "2026-10-26") {
     absentCount: attendanceRows.filter((r) => r.status === "Absent").length,
     totalEmployees: activeEmployees.length, // 7 nhân viên (6 đang làm + 1 tạm nghỉ)
     workingEmployeesCount: workingEmployees.length, // 6 nhân viên có ca
+    employeeCount: workingEmployees.length, // 6 nhân viên có dòng trong bảng giờ làm/lương
   };
 
   return {
