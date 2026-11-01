@@ -5,7 +5,6 @@
 
 import {
   getExchangeRequests as mockGetExchangeRequests,
-  getExchangeCandidates as mockGetExchangeCandidates,
   createExchangeRequest as mockCreateExchangeRequest,
   peerRespondExchange as mockPeerRespondExchange,
   managerApproveExchange as mockManagerApproveExchange,
@@ -13,6 +12,8 @@ import {
   cancelExchangeRequest as mockCancelExchangeRequest,
 } from "../mocks/shiftExchangeMock.js";
 import { getCurrentUser } from "./authService.js";
+import { getEmployees } from "./employeeService.js";
+import { getSavedSchedules } from "./scheduleService.js";
 
 export const getExchangeRequests = (params) => {
   const all = mockGetExchangeRequests(params);
@@ -28,8 +29,63 @@ export const getExchangeRequests = (params) => {
   return all;
 };
 
-export const getExchangeCandidates = async (shift) => {
-  return mockGetExchangeCandidates(shift);
+export const getExchangeCandidates = async (shift, currentUserId) => {
+  const u = getCurrentUser();
+  const selfId = currentUserId || u?.employeeId || u?.id;
+  const employees = await getEmployees();
+  const workingEmployees = employees.filter((e) => e.status === "Đang làm việc" && e.id !== selfId);
+
+  const shiftRole = shift?.role || shift?.roleTag || shift?.shiftRole;
+  const shiftDate = shift?.date || shift?.isoDate;
+  const shiftId = shift?.shiftId || shift?.shiftCode;
+
+  const schedules = getSavedSchedules("2026-10-26");
+  const dayKeyMap = {
+    "2026-10-26": "T2",
+    "2026-10-27": "T3",
+    "2026-10-28": "T4",
+    "2026-10-29": "T5",
+    "2026-10-30": "T6",
+    "2026-10-31": "T7",
+    "2026-11-01": "CN",
+  };
+  const dayKey = dayKeyMap[shiftDate] || shift?.dayId;
+
+  return workingEmployees
+    .filter((emp) => {
+      // 1. Cùng vai trò ca (roles.includes)
+      const empRoles = emp.roles || [emp.role || "Phục vụ"];
+      if (shiftRole && !empRoles.includes(shiftRole)) return false;
+
+      // 2. Không trùng ca cùng ngày
+      if (dayKey && schedules) {
+        const hasShiftSameDay = ["morning", "afternoon", "evening"].some((code) => {
+          const slot = schedules[`${code}_${dayKey}`];
+          return slot?.assigned?.some((assignedEmp) => assignedEmp.id === emp.id);
+        });
+        if (hasShiftSameDay) return false;
+
+        // 3. Đủ nghỉ tối thiểu (>= 12h: ví dụ ca sáng thì tối hôm trước không có ca)
+        if (shiftId === "morning") {
+          const prevDays = { T3: "T2", T4: "T3", T5: "T4", T6: "T5", T7: "T6", CN: "T7" };
+          const prevDay = prevDays[dayKey];
+          if (prevDay) {
+            const eveningPrev = schedules[`evening_${prevDay}`];
+            if (eveningPrev?.assigned?.some((assignedEmp) => assignedEmp.id === emp.id)) return false;
+          }
+        }
+      }
+
+      return true;
+    })
+    .map((emp) => ({
+      // Chỉ lộ tên, vai trò, ca (không SĐT, lương, chấm công)
+      id: emp.id,
+      employeeId: emp.id,
+      name: emp.name,
+      roles: emp.roles || [emp.role || "Phục vụ"],
+      roleTag: emp.roleTag || emp.roles?.[0] || emp.role || "Phục vụ",
+    }));
 };
 
 export const createExchangeRequest = async (data) => {
