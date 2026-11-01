@@ -124,7 +124,12 @@ export function mockLogin(accountIdentifier = "", password = "") {
     throw err;
   }
 
-  const user = mockUsers.find((u) => u.email.toLowerCase() === cleanId);
+  const user = mockUsers.find(
+    (u) =>
+      u.email.toLowerCase() === cleanId ||
+      (u.employeeId && u.employeeId.toLowerCase() === cleanId) ||
+      (u.id && u.id.toLowerCase() === cleanId)
+  );
 
   if (!user) {
     const err = new Error("Tài khoản hoặc mật khẩu không đúng.");

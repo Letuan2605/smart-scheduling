@@ -77,11 +77,11 @@ export default function LoginPage() {
     const next = {};
     const cleanAccount = account.trim();
 
-    // Kiểm tra ô tài khoản: CHỈ chấp nhận email do Manager cấp
+    // Kiểm tra ô tài khoản: chấp nhận email hoặc mã nhân viên (NV001, etc.)
     if (!cleanAccount) {
-      next.account = "Vui lòng nhập email.";
-    } else if (!EMAIL_RE.test(cleanAccount)) {
-      next.account = "Email không đúng định dạng.";
+      next.account = "Vui lòng nhập email hoặc mã nhân viên.";
+    } else if (!EMAIL_RE.test(cleanAccount) && !/^nv\d{3}$/i.test(cleanAccount) && cleanAccount.toLowerCase() !== "manager") {
+      next.account = "Vui lòng nhập đúng định dạng email hoặc mã NV (ví dụ: NV001).";
     }
 
     // Kiểm tra ô mật khẩu
