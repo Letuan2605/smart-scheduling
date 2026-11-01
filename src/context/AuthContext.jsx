@@ -63,10 +63,15 @@ export function AuthProvider({ children }) {
     return data;
   };
 
-  // Đăng xuất: xóa toàn bộ phiên khỏi tab hiện tại
+  // Đăng xuất: xóa toàn bộ phiên khỏi tab hiện tại và dọn sạch dữ liệu form
   const logout = () => {
     serviceLogout();
     setUser(null);
+    try {
+      localStorage.removeItem("SMART_SCHEDULING_REMEMBERED_EMAIL");
+    } catch {
+      // Bỏ qua lỗi trình duyệt nếu có
+    }
   };
 
   // Cập nhật trạng thái sau khi đổi mật khẩu bắt buộc thành công (US02)

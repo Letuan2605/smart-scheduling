@@ -30,6 +30,7 @@ import { Logo } from "../../components/NoticeKit";
 
 const FONT = '"Be Vietnam Pro", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const REMEMBERED_EMAIL_KEY = "SMART_SCHEDULING_REMEMBERED_EMAIL";
 
 function Banner({ tone, children }) {
   const isError = tone === "error";
@@ -57,17 +58,34 @@ export default function LoginPage() {
   const expired = params.get("expired") === "1";
 
   const accountInputRef = useRef(null);
-  const [account, setAccount] = useState("");
+  const [account, setAccount] = useState(() => {
+    try {
+      return localStorage.getItem(REMEMBERED_EMAIL_KEY) || "";
+    } catch {
+      return "";
+    }
+  });
   const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(() => {
+    try {
+      return Boolean(localStorage.getItem(REMEMBERED_EMAIL_KEY));
+    } catch {
+      return false;
+    }
+  });
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  // Tự động focus vào ô tài khoản khi nạp trang
+  // Tự động focus vào ô tài khoản khi nạp trang (nếu đã có email thì focus mật khẩu)
   useEffect(() => {
-    accountInputRef.current?.focus();
+    if (account) {
+      document.getElementById("password")?.focus();
+    } else {
+      accountInputRef.current?.focus();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSubmit = async (e) => {
@@ -95,6 +113,14 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const data = await login(cleanAccount, password, rememberMe);
+
+      // Lưu tài khoản (chỉ lưu email vào localStorage, TUYỆT ĐỐI không lưu mật khẩu)
+      if (rememberMe) {
+        localStorage.setItem(REMEMBERED_EMAIL_KEY, cleanAccount);
+      } else {
+        localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+      }
+
       saveLogin(data, rememberMe);
 
       // Chuyển hướng: nếu vào từ route bảo vệ hợp lệ thì quay lại route đó, ngược lại về trang chính của vai trò
@@ -279,7 +305,7 @@ export default function LoginPage() {
                 )}
               </div>
 
-              {/* Ghi nhớ đăng nhập */}
+              {/* Ghi nhớ đăng nhập / Lưu tài khoản */}
               <div className="flex items-center justify-between pt-1">
                 <label className="flex items-center gap-2 cursor-pointer select-none">
                   <input
@@ -290,7 +316,7 @@ export default function LoginPage() {
                     className="h-4 w-4 rounded border-slate-300 text-[#0F172A] focus:ring-[#CBE3F0] accent-[#0F172A]"
                   />
                   <span className="text-[13px] text-slate-600">
-                    Ghi nhớ đăng nhập trên thiết bị này
+                    Lưu tài khoản trên thiết bị này
                   </span>
                 </label>
               </div>

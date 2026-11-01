@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { NotificationBell, MenuIcon } from "../components/NoticeKit";
 import { SidebarBrand } from "../components/SidebarBrand";
@@ -186,8 +186,14 @@ function findActiveGroupName(path) {
 export default function ManagerLayout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
 
   // Accordion state: chỉ 1 nhóm mở tại một thời điểm
   const [expandedGroup, setExpandedGroup] = useState(() => findActiveGroupName(pathname));
@@ -259,7 +265,7 @@ export default function ManagerLayout() {
       <div className="shrink-0 border-t border-slate-100 p-3 bg-white">
         <button
           type="button"
-          onClick={logout}
+          onClick={handleLogout}
           title="Đăng xuất"
           className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[14px] font-medium text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-600 ${
             collapsed ? "justify-center px-0" : ""

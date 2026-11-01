@@ -80,6 +80,7 @@ export function clearSession() {
     localStorage.removeItem("user");
     localStorage.removeItem("token");
     localStorage.removeItem("rememberMe");
+    localStorage.removeItem("SMART_SCHEDULING_REMEMBERED_EMAIL");
   }
 }
 
