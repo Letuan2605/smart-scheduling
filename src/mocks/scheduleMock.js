@@ -262,21 +262,66 @@ export function getShiftInfo(schedules, shiftDemands, days, selectedShiftKey) {
   };
 }
 
-const mockSchedulesState = {};
+const empById = (id) => mockEmployees.find((e) => e.id === id);
+
+function createInitialScheduleWeek() {
+  const dayKeys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+  const sched = {};
+  dayKeys.forEach((d) => {
+    sched[`morning_${d}`] = { shiftId: "morning", dayId: d, assigned: [] };
+    sched[`afternoon_${d}`] = { shiftId: "afternoon", dayId: d, assigned: [] };
+    sched[`evening_${d}`] = { shiftId: "evening", dayId: d, assigned: [] };
+  });
+
+  // T2: Sáng (NV001, NV002), Chiều (NV005, NV007)
+  sched.morning_T2.assigned = [empById("NV001"), empById("NV002")].filter(Boolean);
+  sched.afternoon_T2.assigned = [empById("NV005"), empById("NV007")].filter(Boolean);
+
+  // T3: Sáng (NV007, NV008), Chiều (NV003)
+  sched.morning_T3.assigned = [empById("NV007"), empById("NV008")].filter(Boolean);
+  sched.afternoon_T3.assigned = [empById("NV003")].filter(Boolean);
+
+  // T4: Sáng (NV002, NV005 - NV005 đi làm thay NV003 xin nghỉ), Chiều (NV001)
+  sched.morning_T4.assigned = [empById("NV002"), empById("NV005")].filter(Boolean);
+  sched.afternoon_T4.assigned = [empById("NV001")].filter(Boolean);
+
+  // T5: Sáng (NV007), Chiều (NV005, NV008), Tối (NV003)
+  sched.morning_T5.assigned = [empById("NV007")].filter(Boolean);
+  sched.afternoon_T5.assigned = [empById("NV005"), empById("NV008")].filter(Boolean);
+  sched.evening_T5.assigned = [empById("NV003")].filter(Boolean);
+
+  // T6: Sáng (NV001, NV002), Chiều (NV003), Tối (NV005)
+  sched.morning_T6.assigned = [empById("NV001"), empById("NV002")].filter(Boolean);
+  sched.afternoon_T6.assigned = [empById("NV003")].filter(Boolean);
+  sched.evening_T6.assigned = [empById("NV005")].filter(Boolean);
+
+  // T7: Sáng (NV002 - thiếu 1 Pha chế -> OS001), Chiều (NV001, NV007), Tối (NV005, NV008)
+  sched.morning_T7.assigned = [empById("NV002")].filter(Boolean);
+  sched.afternoon_T7.assigned = [empById("NV001"), empById("NV007")].filter(Boolean);
+  sched.evening_T7.assigned = [empById("NV005"), empById("NV008")].filter(Boolean);
+
+  // CN: Chiều thiếu 1 Thu ngân -> OS002
+  return sched;
+}
+
+const mockSchedulesState = {
+  "2026-10-26": {
+    schedules: createInitialScheduleWeek(),
+    confirmed: true,
+  },
+  "2026-11-02": {
+    schedules: createInitialScheduleWeek(),
+    confirmed: false,
+  },
+};
 
 export function getSavedSchedules(weekMonday) {
   const key = weekMonday || toISO(mondayOf(getNow()));
   if (!mockSchedulesState[key]) {
-    const dayKeys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-    const sched = {};
-    dayKeys.forEach((d) => {
-      sched[`morning_${d}`] = { shiftId: "morning", dayId: d, assigned: [mockEmployees[0], mockEmployees[1]] };
-      sched[`afternoon_${d}`] = { shiftId: "afternoon", dayId: d, assigned: [mockEmployees[2], mockEmployees[4]] };
-      sched[`evening_${d}`] = { shiftId: "evening", dayId: d, assigned: [mockEmployees[6]] };
-    });
+    const isDraft = key === "2026-11-02";
     mockSchedulesState[key] = {
-      schedules: sched,
-      confirmed: true,
+      schedules: createInitialScheduleWeek(),
+      confirmed: !isDraft,
     };
   }
   return mockSchedulesState[key].schedules;
@@ -392,74 +437,12 @@ export function confirmSchedule(weekMonday) {
 
 export function isScheduleConfirmed(weekMonday) {
   const key = weekMonday || toISO(mondayOf(getNow()));
-  return mockSchedulesState[key]?.confirmed ?? true;
+  if (mockSchedulesState[key] && typeof mockSchedulesState[key].confirmed === "boolean") {
+    return mockSchedulesState[key].confirmed;
+  }
+  if (key === "2026-11-02") return false;
+  return true;
 }
-
-export const mockMySchedule = {
-  weekStart: "2026-10-26",
-  weekLabel: "Tuần 26/10/2026 – 01/11/2026",
-  published: true,
-  days: [
-    { id: "T2", dayIndex: 0, dayName: "Thứ 2", iso: "2026-10-26", dateIso: "2026-10-26", dateVn: "26/10", label: "T2", isToday: false },
-    { id: "T3", dayIndex: 1, dayName: "Thứ 3", iso: "2026-10-27", dateIso: "2026-10-27", dateVn: "27/10", label: "T3", isToday: false },
-    { id: "T4", dayIndex: 2, dayName: "Thứ 4", iso: "2026-10-28", dateIso: "2026-10-28", dateVn: "28/10", label: "T4", isToday: false },
-    { id: "T5", dayIndex: 3, dayName: "Thứ 5", iso: "2026-10-29", dateIso: "2026-10-29", dateVn: "29/10", label: "T5", isToday: false },
-    { id: "T6", dayIndex: 4, dayName: "Thứ 6", iso: "2026-10-30", dateIso: "2026-10-30", dateVn: "30/10", label: "T6", isToday: false },
-    { id: "T7", dayIndex: 5, dayName: "Thứ 7", iso: "2026-10-31", dateIso: "2026-10-31", dateVn: "31/10", label: "T7", isToday: true },
-    { id: "CN", dayIndex: 6, dayName: "Chủ nhật", iso: "2026-11-01", dateIso: "2026-11-01", dateVn: "01/11", label: "CN", isToday: false },
-  ],
-  shifts: [
-    { id: "s1", date: "2026-10-26", dayId: "T2", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Pha chế", isMyShift: true },
-    { id: "s2", date: "2026-10-28", dayId: "T4", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Pha chế", isMyShift: true },
-    { id: "s3", date: "2026-10-30", dayId: "T6", shiftId: "afternoon", shiftName: "Chiều", startTime: "12:00", endTime: "17:00", hours: 5, role: "Pha chế", isMyShift: true },
-    { id: "s4", date: "2026-10-31", dayId: "T7", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Pha chế", isMyShift: true },
-  ],
-  myShifts: [
-    { id: "s1", date: "2026-10-26", dayId: "T2", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Pha chế" },
-    { id: "s2", date: "2026-10-28", dayId: "T4", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Pha chế" },
-    { id: "s3", date: "2026-10-30", dayId: "T6", shiftId: "afternoon", shiftName: "Chiều", startTime: "12:00", endTime: "17:00", hours: 5, role: "Pha chế" },
-    { id: "s4", date: "2026-10-31", dayId: "T7", shiftId: "morning", shiftName: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6, role: "Pha chế" },
-  ],
-  allCoworkerShifts: [],
-  openShifts: [],
-  approvedLeaves: [],
-  approvedLeaveDates: [],
-  calendarEvents: [],
-  stats: {
-    totalHours: 23,
-    contractHours: 40,
-    shiftCount: 4,
-    openShiftCount: 1,
-    nextShift: { date: "2026-10-31", shiftName: "Sáng", startTime: "06:00", endTime: "12:00" },
-    published: true,
-  },
-  todayShift: {
-    code: "morning",
-    name: "Sáng",
-    start: "06:00",
-    end: "12:00",
-    roleTag: "Pha chế",
-  },
-  todaySummary: {
-    todayDateIso: "2026-10-31",
-    todayShift: {
-      code: "morning",
-      name: "Sáng",
-      start: "06:00",
-      end: "12:00",
-    },
-    todayStatus: {
-      hasShift: true,
-      shiftName: "Sáng",
-      startTime: "06:00",
-      endTime: "12:00",
-      isCheckedIn: false,
-      label: "Sẵn sàng check-in ca Sáng (06:00)",
-      tone: "warning",
-      canCheckIn: true,
-    },
-  },
-};
 
 export const shiftTemplates = [
   { id: "TMP01", name: "Ca Sáng chuẩn", startTime: "06:00", endTime: "12:00", duration: 6 },
@@ -527,7 +510,6 @@ export default {
   generateInitialSchedules,
   mergeConfigConstraints,
   mergeConfigShifts,
-  mockMySchedule,
 };
 
 

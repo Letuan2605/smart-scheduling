@@ -16,6 +16,8 @@ import { resetUserPassword, createUserAccount } from "../mocks/authMock.js";
 
 let localEmployees = [...mockEmployees];
 
+export { mockEmployees };
+
 /**
  * Lắng nghe thay đổi dữ liệu nhân sự (No-op sau khi gỡ db.js)
  */

@@ -7,54 +7,52 @@ import { mockEmployees } from "./employeeMock.js";
 import { mockShiftConfigs } from "./shiftConfigMock.js";
 import { mondayOf, addDays, toISO, toVN, getNow } from "../lib/dateUtils.js";
 
-// Khởi tạo các slot rảnh/bận mẫu cho 7 nhân viên đang làm việc
-const defaultSlots = {
-  NV001: {
-    "0_Sáng": "available", "0_Chiều": "busy", "0_Tối": "available",
-    "1_Sáng": "available", "1_Chiều": "available", "1_Tối": "busy",
-    "2_Sáng": "busy", "2_Chiều": "available", "2_Tối": "available",
-    "3_Sáng": "available", "3_Chiều": "busy", "3_Tối": "available",
-    "4_Sáng": "available", "4_Chiều": "available", "4_Tối": "busy",
-    "5_Sáng": "busy", "5_Chiều": "available", "5_Tối": "available",
-    "6_Sáng": "available", "6_Chiều": "busy", "6_Tối": "busy",
-  },
-  NV002: {
-    "0_Sáng": "available", "0_Chiều": "available", "0_Tối": "busy",
-    "1_Sáng": "busy", "1_Chiều": "available", "1_Tối": "available",
-    "2_Sáng": "available", "2_Chiều": "busy", "2_Tối": "available",
-    "3_Sáng": "available", "3_Chiều": "available", "3_Tối": "busy",
-    "4_Sáng": "busy", "4_Chiều": "available", "4_Tối": "available",
-    "5_Sáng": "available", "5_Chiều": "busy", "5_Tối": "busy",
-    "6_Sáng": "available", "6_Chiều": "available", "6_Tối": "busy",
-  },
-  NV003: {
-    "0_Sáng": "busy", "0_Chiều": "available", "0_Tối": "available",
-    "1_Sáng": "available", "1_Chiều": "busy", "1_Tối": "available",
-    "2_Sáng": "available", "2_Chiều": "available", "2_Tối": "busy",
-    "3_Sáng": "busy", "3_Chiều": "available", "3_Tối": "available",
-    "4_Sáng": "available", "4_Chiều": "busy", "4_Tối": "available",
-    "5_Sáng": "available", "5_Chiều": "available", "5_Tối": "busy",
-    "6_Sáng": "busy", "6_Chiều": "available", "6_Tối": "available",
-  },
+const makeSlots = (availKeys = []) => {
+  const shifts = ["Sáng", "Chiều", "Tối"];
+  const res = {};
+  for (let d = 0; d < 7; d++) {
+    for (const s of shifts) {
+      const k = `${d}_${s}`;
+      res[k] = availKeys.includes(k) ? "available" : "busy";
+    }
+  }
+  return res;
 };
 
-const defaultEmpSlots = (empId) =>
-  defaultSlots[empId] || {
-    "0_Sáng": "available", "1_Chiều": "available", "2_Tối": "available",
-    "3_Sáng": "available", "4_Chiều": "available", "5_Tối": "busy",
-  };
+// Đăng ký khả năng làm việc tuần 26/10/2026 (6 nhân viên hoạt động đăng ký, NV004 Tạm nghỉ)
+const week2610Slots = {
+  NV001: makeSlots(["0_Sáng", "0_Chiều", "1_Sáng", "2_Sáng", "2_Chiều", "3_Chiều", "4_Sáng", "4_Chiều", "5_Chiều", "6_Sáng"]),
+  NV002: makeSlots(["0_Sáng", "0_Chiều", "1_Chiều", "2_Sáng", "2_Tối", "3_Sáng", "4_Sáng", "5_Sáng", "5_Chiều", "6_Chiều"]),
+  NV003: makeSlots(["0_Chiều", "1_Chiều", "1_Tối", "2_Sáng", "2_Chiều", "3_Tối", "4_Chiều", "5_Sáng"]),
+  NV005: makeSlots(["0_Chiều", "1_Sáng", "2_Sáng", "2_Chiều", "3_Chiều", "3_Tối", "4_Chiều", "4_Tối", "5_Chiều", "5_Tối", "6_Sáng"]),
+  NV007: makeSlots(["0_Sáng", "0_Chiều", "1_Sáng", "1_Chiều", "2_Chiều", "3_Sáng", "4_Sáng", "4_Chiều", "5_Chiều", "6_Sáng"]),
+  NV008: makeSlots(["0_Sáng", "1_Sáng", "2_Chiều", "3_Chiều", "4_Chiều", "5_Tối", "6_Tối"]),
+};
 
-const activeEmployeesList = mockEmployees.filter((e) => e.status !== "Nghỉ việc");
-const seededWeekRecords = {};
-activeEmployeesList.forEach((e) => {
-  seededWeekRecords[e.id] = defaultEmpSlots(e.id);
-});
+// Đăng ký khả năng làm việc tuần 02/11/2026 (viết tay khác tuần trước)
+const week0211Slots = {
+  NV001: makeSlots(["0_Sáng", "1_Sáng", "1_Chiều", "2_Chiều", "3_Sáng", "4_Sáng", "5_Chiều", "6_Chiều"]),
+  NV002: makeSlots(["0_Sáng", "1_Chiều", "2_Sáng", "3_Chiều", "4_Sáng", "5_Sáng", "6_Sáng"]),
+  NV003: makeSlots(["0_Chiều", "1_Chiều", "2_Chiều", "3_Tối", "4_Chiều", "5_Chiều", "6_Tối"]),
+  NV005: makeSlots(["0_Chiều", "1_Tối", "2_Sáng", "3_Chiều", "4_Tối", "5_Chiều", "5_Tối", "6_Sáng"]),
+  NV007: makeSlots(["0_Chiều", "1_Sáng", "2_Sáng", "3_Sáng", "4_Chiều", "5_Sáng", "6_Chiều"]),
+  NV008: makeSlots(["0_Tối", "1_Sáng", "2_Chiều", "3_Chiều", "4_Tối", "5_Tối", "6_Chiều"]),
+};
+
+// Đăng ký khả năng làm việc tuần 09/11/2026 (có đúng 2 nhân viên chưa đăng ký: NV004 và NV008)
+const week0911Slots = {
+  NV001: makeSlots(["0_Sáng", "1_Sáng", "2_Chiều", "3_Sáng", "4_Sáng", "5_Chiều"]),
+  NV002: makeSlots(["0_Sáng", "1_Chiều", "2_Sáng", "3_Sáng", "4_Sáng", "5_Sáng"]),
+  NV003: makeSlots(["1_Chiều", "2_Chiều", "3_Tối", "4_Chiều", "5_Chiều"]),
+  NV005: makeSlots(["0_Chiều", "1_Tối", "2_Sáng", "3_Chiều", "4_Tối", "5_Tối"]),
+  NV007: makeSlots(["0_Chiều", "1_Sáng", "2_Sáng", "3_Sáng", "4_Chiều", "5_Chiều"]),
+};
 
 // Kho lưu trữ đăng ký khả năng làm việc theo tuần (Single Source of Truth)
-// Chỉ có bản ghi đã lưu cho tuần 26/10 và 02/11; các tuần khác trả danh sách rỗng (Chưa đăng ký)
 const savedAvailabilityStore = {
-  "2026-10-26": { ...seededWeekRecords },
-  "2026-11-02": { ...seededWeekRecords },
+  "2026-10-26": week2610Slots,
+  "2026-11-02": week0211Slots,
+  "2026-11-09": week0911Slots,
 };
 
 export function getMockWeeklyAvailability(weekMondayIso) {

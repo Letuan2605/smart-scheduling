@@ -9,7 +9,6 @@ import {
   WEEKLY_PATTERN,
   addDays,
   buildSummary,
-  listShifts,
   mockEmployees,
   resolvePeriod,
   startOfDay,
@@ -171,7 +170,14 @@ function attendanceReport({ period, from, to, employeeId, roleTag }) {
 // với trang Bảng lương, nên số liệu và tiêu đề cột ở hai nơi luôn giống nhau.
 function payrollReport({ period, from, to, employeeId, roleTag }) {
   const range = resolvePeriod({ period, from, to });
-  const rows = computePayroll(listShifts({ period, from, to, employeeId, roleTag })).map((r) => ({ id: r.employeeId, ...r }));
+  const payrollData = computePayroll({ from: range.from || from || "2026-10-26" });
+  let rows = payrollData.map((r) => ({ id: r.employeeId, ...r }));
+  if (employeeId && employeeId !== "all") {
+    rows = rows.filter((r) => r.employeeId === employeeId);
+  }
+  if (roleTag && roleTag !== "all") {
+    rows = rows.filter((r) => r.roles?.includes(roleTag) || r.roleTag === roleTag);
+  }
   const footer = rows.length ? { name: "Tổng cộng", ...computeTotals(rows) } : null;
   return {
     title: "Bảng lương",
@@ -188,12 +194,12 @@ function payrollReport({ period, from, to, employeeId, roleTag }) {
 function dashboardReport({ period, from, to, roleTag }) {
   const d = buildDashboard({ period, from, to, roleTag });
   const c = d.cards || {
-    scheduledHours: d.sumHoursScheduled || 175,
-    actualHours: d.sumHoursActual || 174,
-    payrollCost: d.payrollCost || 7850000,
-    lateRate: 8,
-    absentRate: 4,
-    fillRate: 94.3,
+    scheduledHours: d.sumHoursScheduled || 0,
+    actualHours: d.sumHoursActual || 0,
+    payrollCost: d.payrollCost || 0,
+    lateRate: 0,
+    absentRate: 0,
+    fillRate: 0,
   };
   const metrics = [
     { id: "m1", metric: "Tổng giờ theo lịch", value: c.scheduledHours, unit: "giờ" },
@@ -258,7 +264,9 @@ function dashboardReport({ period, from, to, roleTag }) {
 
 // type: "roster" | "hours" | "attendance" | "payroll" | "dashboard"
 // params: { period, from, to, employeeId = "all", roleTag = "all" }
-export function buildReport(type, params = {}) {
+export function buildReport(typeOrParams, maybeParams = {}) {
+  const type = typeof typeOrParams === "string" ? typeOrParams : (typeOrParams?.type || "hours");
+  const params = typeof typeOrParams === "object" ? typeOrParams : maybeParams;
   const p = { period: "week", from: "", to: "", employeeId: "all", roleTag: "all", ...params };
   switch (type) {
     case "roster":

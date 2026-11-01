@@ -19,8 +19,11 @@ import {
   rejectExplanation as mockRejectExplanation,
   getAttendanceRecordHistory as mockGetAttendanceRecordHistory,
   adjustMockAttendance as mockAdjustMockAttendance,
+  getMockAttendanceRows,
 } from "../mocks/attendanceMock.js";
 import { getCurrentUser } from "./authService.js";
+
+export { getMockAttendanceRows };
 
 export const subscribeAttendance = () => {
   return () => {};

@@ -6,6 +6,8 @@
 import { mockEmployees } from "./employeeMock.js";
 import { STANDARD_ROLES } from "./shiftConfigMock.js";
 import { pad, toISO, toVN, startOfDay, mondayOf, addDays } from "../lib/dateUtils.js";
+import { calculateSystemMetrics } from "../lib/calcPayroll.js";
+import { getMockAttendanceRows } from "./attendanceMock.js";
 
 export { mockEmployees };
 export const mockRoleTags = STANDARD_ROLES;
@@ -51,80 +53,59 @@ export const fmtMin = (min) => {
   return `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
 };
 
-export function buildWorkHoursSummary() {
-  const activeEmployees = mockEmployees.filter((e) => e.status !== "Nghỉ việc");
-  const rows = activeEmployees.map((emp) => {
-    return {
-      id: emp.id,
-      employeeId: emp.id,
-      name: emp.name,
-      roleTag: emp.roleTag,
-      contract: emp.contract,
-      scheduledHours: 35,
-      actualHours: 34.5,
-      otHours: 2.5,
-      nightHours: 4,
-      holidayHours: 0,
-      shiftCount: 6,
-      lateMinutes: 15,
-      earlyMinutes: 0,
-      diffHours: -0.5,
-    };
-  });
+export function buildWorkHoursSummary(params = {}) {
+  const from = params.from || "2026-10-26";
+  const targetMon = toISO(mondayOf(new Date(from)));
+  const { rows } = calculateSystemMetrics(targetMon);
+
+  let filtered = rows;
+  if (params.roleTag && params.roleTag !== "all") {
+    filtered = filtered.filter((r) => r.roles?.includes(params.roleTag) || r.roleTag === params.roleTag);
+  }
+  if (params.employeeId && params.employeeId !== "all") {
+    filtered = filtered.filter((r) => r.employeeId === params.employeeId);
+  }
 
   return {
-    rows,
+    rows: filtered,
     totals: {
-      scheduledHours: rows.reduce((s, r) => s + r.scheduledHours, 0),
-      actualHours: rows.reduce((s, r) => s + r.actualHours, 0),
-      otHours: rows.reduce((s, r) => s + r.otHours, 0),
-      nightHours: rows.reduce((s, r) => s + (r.nightHours || 0), 0),
-      holidayHours: rows.reduce((s, r) => s + (r.holidayHours || 0), 0),
-      shiftCount: rows.reduce((s, r) => s + r.shiftCount, 0),
-      diffHours: rows.reduce((s, r) => s + r.diffHours, 0),
+      scheduledHours: Math.round(filtered.reduce((s, r) => s + r.scheduledHours, 0) * 10) / 10,
+      actualHours: Math.round(filtered.reduce((s, r) => s + r.actualHours, 0) * 10) / 10,
+      diffHours: Math.round(filtered.reduce((s, r) => s + r.diffHours, 0) * 10) / 10,
+      nightHours: Math.round(filtered.reduce((s, r) => s + (r.nightHours || 0), 0) * 10) / 10,
+      holidayHours: 0,
+      otHours: 0,
+      shiftCount: filtered.reduce((s, r) => s + r.shiftCount, 0),
     },
+    periodLabel: "Tuần 26/10/2026 - 01/11/2026",
   };
 }
 
 export function buildWorkHoursDetail(employeeId) {
   const emp = mockEmployees.find((e) => e.id === employeeId) || mockEmployees[0];
+  const attendanceRows = getMockAttendanceRows().filter((r) => r.employeeId === emp.id);
+  const shifts = attendanceRows.map((r, idx) => ({
+    id: r.id || `SH-${idx + 1}`,
+    date: r.iso,
+    shiftName: r.shiftName,
+    scheduled: r.scheduled,
+    scheduledHours: Math.round((r.scheduledMin / 60) * 10) / 10,
+    actualIn: r.checkIn,
+    actualOut: r.checkOut,
+    actualHours: Math.round((r.actualMin / 60) * 10) / 10,
+    lateMinutes: r.lateMin,
+    earlyMinutes: r.earlyMin,
+    otHours: 0,
+    status: r.status,
+  }));
   return {
     employee: emp,
-    shifts: [
-      {
-        id: "SH-001",
-        date: "2026-10-26",
-        shiftName: "Ca Sáng",
-        scheduled: "06:00 - 12:00",
-        scheduledHours: 6,
-        actualIn: "06:05",
-        actualOut: "12:00",
-        actualHours: 5.9,
-        lateMinutes: 5,
-        earlyMinutes: 0,
-        otHours: 0,
-        status: "Late",
-      },
-      {
-        id: "SH-002",
-        date: "2026-10-28",
-        shiftName: "Ca Chiều",
-        scheduled: "12:00 - 17:00",
-        scheduledHours: 5,
-        actualIn: "11:58",
-        actualOut: "17:00",
-        actualHours: 5.0,
-        lateMinutes: 0,
-        earlyMinutes: 0,
-        otHours: 0,
-        status: "On-Time",
-      },
-    ],
+    shifts,
     totals: {
-      scheduledHours: 11,
-      actualHours: 10.9,
+      scheduledHours: Math.round(shifts.reduce((s, r) => s + r.scheduledHours, 0) * 10) / 10,
+      actualHours: Math.round(shifts.reduce((s, r) => s + r.actualHours, 0) * 10) / 10,
       otHours: 0,
-      lateMinutes: 5,
+      lateMinutes: shifts.reduce((s, r) => s + r.lateMinutes, 0),
     },
   };
 }

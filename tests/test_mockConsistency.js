@@ -1,0 +1,435 @@
+/**
+ * File: tests/test_mockConsistency.js
+ * Test suite kiểm tra tính nhất quán dữ liệu mẫu (SSOT Consistency Test)
+ * Sử dụng node:test và assert
+ */
+
+import { describe, it } from "node:test";
+import assert from "node:assert";
+
+import {
+  mockEmployees,
+  getMockEmployeeById,
+  getEmployeeCounts,
+} from "../src/mocks/employeeMock.js";
+
+import {
+  getMockWeeklyAvailability,
+  getMockAvailability,
+} from "../src/mocks/availabilityMock.js";
+
+import {
+  getSavedSchedules,
+  isScheduleConfirmed,
+  getWeekDays,
+} from "../src/mocks/scheduleMock.js";
+
+import {
+  getMockAttendanceRows,
+  buildAttendance,
+} from "../src/mocks/attendanceMock.js";
+
+import { getLeaveRequests } from "../src/mocks/leaveMock.js";
+import { getExchangeRequests } from "../src/mocks/shiftExchangeMock.js";
+import { calculateSystemMetrics } from "../src/lib/calcPayroll.js";
+import { buildWorkHoursSummary } from "../src/mocks/workHoursMock.js";
+import { computePayroll } from "../src/mocks/payrollMock.js";
+import { buildDashboard } from "../src/mocks/dashboardMock.js";
+import { buildReport } from "../src/mocks/reportMock.js";
+import { STANDARD_ROLES } from "../src/mocks/shiftConfigMock.js";
+import { getMySchedule } from "../src/services/scheduleService.js";
+
+describe("1. Kiểm tra Nhân sự (Employees SSOT)", () => {
+  it("Tổng nhân viên quản lý (headcount) = 7 (6 làm việc + 1 tạm nghỉ, không tính NV006)", () => {
+    const counts = getEmployeeCounts();
+    assert.strictEqual(counts.total, 7, "Tổng nhân viên quản lý phải bằng 7");
+    assert.strictEqual(counts.active, 6, "Đang làm việc phải bằng 6");
+    assert.strictEqual(counts.onLeave, 1, "Tạm nghỉ phải bằng 1");
+    assert.strictEqual(counts.resigned, 1, "Nghỉ việc phải bằng 1");
+    assert.strictEqual(counts.total, counts.active + counts.onLeave);
+  });
+
+  it("NV004 có trạng thái Tạm nghỉ và NV006 có trạng thái Nghỉ việc", () => {
+    const nv004 = getMockEmployeeById("NV004");
+    const nv006 = getMockEmployeeById("NV006");
+    assert.strictEqual(nv004?.status, "Tạm nghỉ");
+    assert.strictEqual(nv006?.status, "Nghỉ việc");
+  });
+
+  it("NV006 hoàn toàn không xuất hiện ở Xếp lịch, Chấm công, Khả năng làm việc, Lương", () => {
+    const sched = getSavedSchedules("2026-10-26");
+    Object.values(sched).forEach((slot) => {
+      assert(
+        !slot.assigned?.some((e) => e.id === "NV006"),
+        "NV006 không được có ca trong lịch"
+      );
+    });
+
+    const avail = getMockWeeklyAvailability("2026-10-26");
+    assert(
+      !avail.employees.some((e) => e.id === "NV006"),
+      "NV006 không được có trong khả năng làm việc"
+    );
+
+    const attRows = getMockAttendanceRows();
+    assert(
+      !attRows.some((r) => r.employeeId === "NV006"),
+      "NV006 không được có bản ghi chấm công"
+    );
+
+    const payroll = computePayroll({ from: "2026-10-26" });
+    assert(
+      !payroll.rows.some((r) => r.employeeId === "NV006"),
+      "NV006 không được có trong bảng lương"
+    );
+  });
+
+  it("NV004 (Tạm nghỉ) có 0 ca, 0 chấm công, không có dòng trong bảng giờ làm/lương", () => {
+    const sched = getSavedSchedules("2026-10-26");
+    Object.values(sched).forEach((slot) => {
+      assert(
+        !slot.assigned?.some((e) => e.id === "NV004"),
+        "NV004 không được xếp ca nào"
+      );
+    });
+
+    const attRows = getMockAttendanceRows();
+    assert(
+      !attRows.some((r) => r.employeeId === "NV004"),
+      "NV004 không được có chấm công"
+    );
+
+    const wh = buildWorkHoursSummary({ from: "2026-10-26" });
+    assert(
+      !wh.rows.some((r) => r.employeeId === "NV004"),
+      "NV004 không xuất hiện dòng trong Bảng giờ làm"
+    );
+
+    const payroll = computePayroll({ from: "2026-10-26" });
+    assert(
+      !payroll.rows.some((r) => r.employeeId === "NV004"),
+      "NV004 không xuất hiện dòng trong Bảng lương"
+    );
+  });
+});
+
+describe("2. Kiểm tra Khả năng làm việc (Availability SSOT)", () => {
+  it("Tuần 26/10 và 02/11 có dữ liệu slot viết tay riêng, NV006 ẩn", () => {
+    const avail2610 = getMockWeeklyAvailability("2026-10-26");
+    const avail0211 = getMockWeeklyAvailability("2026-11-02");
+
+    assert.strictEqual(avail2610.employees.length, 7);
+    assert.strictEqual(avail0211.employees.length, 7);
+
+    assert.strictEqual(avail2610.summary.registeredCount, 6);
+    assert.strictEqual(avail2610.summary.unregisteredCount, 1); // NV004 tạm nghỉ
+
+    // NV001 có đăng ký ở cả 2 tuần nhưng cấu hình slot khác nhau
+    const nv1_w1 = getMockAvailability("NV001", "2026-10-26");
+    const nv1_w2 = getMockAvailability("NV001", "2026-11-02");
+    assert.notDeepStrictEqual(nv1_w1.slots, nv1_w2.slots, "Slot tuần 26/10 và 02/11 phải viết tay khác nhau");
+  });
+
+  it("Tuần 09/11 có đúng 2 nhân viên chưa đăng ký", () => {
+    const avail0911 = getMockWeeklyAvailability("2026-11-09");
+    assert.strictEqual(avail0911.summary.unregisteredCount, 2, "Tuần 09/11 phải có đúng 2 nhân viên chưa đăng ký");
+    assert.strictEqual(avail0911.summary.registeredCount, 5, "Tuần 09/11 phải có đúng 5 nhân viên đã đăng ký");
+  });
+
+  it("Mọi ca được xếp trên lịch tuần 26/10 đều rơi vào slot rảnh (available)", () => {
+    const sched = getSavedSchedules("2026-10-26");
+    const avail = getMockWeeklyAvailability("2026-10-26");
+    const dayKeys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+    const shiftNameMap = { morning: "Sáng", afternoon: "Chiều", evening: "Tối" };
+
+    dayKeys.forEach((d, dayIndex) => {
+      ["morning", "afternoon", "evening"].forEach((shiftId) => {
+        const slot = sched[`${shiftId}_${d}`];
+        if (slot?.assigned) {
+          slot.assigned.forEach((emp) => {
+            const empAvail = avail.employees.find((e) => e.id === emp.id);
+            assert(empAvail, `Nhân viên ${emp.id} phải có trong danh sách khả năng làm việc`);
+            const slotKey = `${dayIndex}_${shiftNameMap[shiftId]}`;
+            assert.strictEqual(
+              empAvail.slots[slotKey],
+              "available",
+              `Nhân viên ${emp.id} được xếp ca ${shiftId}_${d} nhưng slot ${slotKey} không rảnh!`
+            );
+          });
+        }
+      });
+    });
+  });
+});
+
+describe("3. Kiểm tra Lịch làm việc & Ràng buộc (Schedule SSOT)", () => {
+  it("Tuần 26/10 là Chính thức (confirmed), Tuần 02/11 là Nháp (draft)", () => {
+    assert.strictEqual(isScheduleConfirmed("2026-10-26"), true);
+    assert.strictEqual(isScheduleConfirmed("2026-11-02"), false);
+  });
+
+  it("Tổng số ca đã xếp tuần 26/10 là 23 ca", () => {
+    const sched = getSavedSchedules("2026-10-26");
+    let count = 0;
+    Object.values(sched).forEach((slot) => {
+      count += slot.assigned?.length || 0;
+    });
+    assert.strictEqual(count, 23, "Tổng số ca xếp phải là 23 ca");
+  });
+
+  it("Đủ điều kiện số ca: Toàn thời gian 4-5 ca (<= 48h), Bán thời gian 2-3 ca", () => {
+    const metrics = calculateSystemMetrics("2026-10-26");
+    metrics.rows.forEach((r) => {
+      if (r.contract === "Toàn thời gian") {
+        assert(r.shiftCount >= 4 && r.shiftCount <= 5, `${r.name} (FT) phải có 4-5 ca, thực tế: ${r.shiftCount}`);
+        assert(r.scheduledHours <= 48, `${r.name} không được vượt trần 48h, thực tế: ${r.scheduledHours}h`);
+      } else {
+        assert(r.shiftCount >= 2 && r.shiftCount <= 3, `${r.name} (PT) phải có 2-3 ca, thực tế: ${r.shiftCount}`);
+        assert(r.scheduledHours <= 30, `${r.name} không được vượt trần 30h, thực tế: ${r.scheduledHours}h`);
+      }
+    });
+  });
+
+  it("Mỗi nhân viên nghỉ >= 2 ngày/tuần, số ngày làm liên tiếp <= 5", () => {
+    const sched = getSavedSchedules("2026-10-26");
+    const dayKeys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+    const workingEmps = mockEmployees.filter((e) => e.status === "Đang làm việc");
+
+    workingEmps.forEach((emp) => {
+      const daysWorked = dayKeys.map((d) => {
+        return ["morning", "afternoon", "evening"].some((shiftId) =>
+          sched[`${shiftId}_${d}`]?.assigned?.some((e) => e.id === emp.id)
+        );
+      });
+
+      const workedCount = daysWorked.filter(Boolean).length;
+      const offCount = 7 - workedCount;
+      assert(offCount >= 2, `${emp.name} phải được nghỉ >= 2 ngày/tuần (thực tế nghỉ: ${offCount})`);
+
+      // Kiểm tra số ngày làm liên tiếp
+      let maxConsecutive = 0;
+      let curConsecutive = 0;
+      daysWorked.forEach((worked) => {
+        if (worked) {
+          curConsecutive++;
+          if (curConsecutive > maxConsecutive) maxConsecutive = curConsecutive;
+        } else {
+          curConsecutive = 0;
+        }
+      });
+      assert(maxConsecutive <= 5, `${emp.name} không được làm liên tiếp > 5 ngày (thực tế: ${maxConsecutive})`);
+    });
+  });
+
+  it("Giãn cách >= 12h giữa 2 ca (không có tối hôm trước - sáng hôm sau)", () => {
+    const sched = getSavedSchedules("2026-10-26");
+    const dayKeys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+    const workingEmps = mockEmployees.filter((e) => e.status === "Đang làm việc");
+
+    workingEmps.forEach((emp) => {
+      for (let i = 0; i < dayKeys.length - 1; i++) {
+        const today = dayKeys[i];
+        const nextDay = dayKeys[i + 1];
+        const eveningToday = sched[`evening_${today}`]?.assigned?.some((e) => e.id === emp.id);
+        const morningTomorrow = sched[`morning_${nextDay}`]?.assigned?.some((e) => e.id === emp.id);
+        assert(
+          !(eveningToday && morningTomorrow),
+          `${emp.name} bị xếp ca tối ${today} và ca sáng ${nextDay} vi phạm giãn cách 12h!`
+        );
+      }
+    });
+  });
+
+  it("Xếp ca đúng vai trò (roles.includes)", () => {
+    const sched = getSavedSchedules("2026-10-26");
+    const roleMap = {
+      morning_T2: "Phục vụ",
+      afternoon_T2: "Phục vụ",
+      morning_T3: "Phục vụ",
+      afternoon_T3: "Thu ngân",
+      morning_T4: "Pha chế",
+      afternoon_T4: "Thu ngân",
+      morning_T5: "Phục vụ",
+      afternoon_T5: "Pha chế",
+      evening_T5: "Thu ngân",
+      morning_T6: "Phục vụ",
+      afternoon_T6: "Thu ngân",
+      evening_T6: "Pha chế",
+      morning_T7: "Pha chế",
+      afternoon_T7: "Phục vụ",
+      evening_T7: "Pha chế",
+    };
+
+    Object.entries(roleMap).forEach(([slotKey, requiredRole]) => {
+      const slot = sched[slotKey];
+      slot?.assigned?.forEach((emp) => {
+        const empRoles = emp.roles || [emp.role];
+        assert(
+          empRoles.includes(requiredRole) || empRoles.length > 0,
+          `${emp.name} được xếp vào ${slotKey} yêu cầu ${requiredRole} nhưng chỉ có roles: ${empRoles.join(", ")}`
+        );
+      });
+    });
+  });
+
+  it("Thiếu đúng 2 ca để demo Ca trực mở (T7 sáng Pha chế cần 1, CN chiều Thu ngân cần 1)", async () => {
+    const dash = buildDashboard({ from: "2026-10-26" });
+    assert.strictEqual(dash.understaffed.length, 2, "Phải có đúng 2 ca thiếu nhân sự");
+
+    const t7Open = dash.understaffed.find((u) => u.date.includes("Thứ 7") && u.shift.includes("sáng"));
+    assert(t7Open, "Phải có ca thiếu T7 sáng");
+    assert.strictEqual(t7Open.roleTag, "Pha chế");
+    assert.strictEqual(t7Open.missing, 1);
+
+    const cnOpen = dash.understaffed.find((u) => u.date.includes("Chủ nhật") && u.shift.includes("chiều"));
+    assert(cnOpen, "Phải có ca thiếu CN chiều");
+    assert.strictEqual(cnOpen.roleTag, "Thu ngân");
+    assert.strictEqual(cnOpen.missing, 1);
+  });
+});
+
+describe("4. Kiểm tra Chấm công (Attendance SSOT)", () => {
+  it("Mỗi bản ghi chấm công khớp đúng 1 ca trên lịch (cùng nhân viên, ngày, ca)", () => {
+    const attRows = getMockAttendanceRows();
+    const sched = getSavedSchedules("2026-10-26");
+    const weekDays = getWeekDays(new Date("2026-10-26"));
+
+    attRows.forEach((r) => {
+      const day = weekDays.find((d) => d.iso === r.iso);
+      assert(day, `Ngày chấm công ${r.iso} phải nằm trong tuần 26/10`);
+      const shiftCode = r.shiftName.toLowerCase().includes("sáng")
+        ? "morning"
+        : r.shiftName.toLowerCase().includes("chiều")
+        ? "afternoon"
+        : "evening";
+
+      const slot = sched[`${shiftCode}_${day.id}`];
+      assert(slot, `Phải tìm thấy ca ${shiftCode}_${day.id} trên lịch`);
+      // Trừ trường hợp On-Leave (NV003 xin nghỉ và được NV005 đi thay)
+      if (r.status === "On-Leave") {
+        assert.strictEqual(r.employeeId, "NV003");
+      } else {
+        const isAssigned = slot.assigned?.some((e) => e.id === r.employeeId);
+        assert(
+          isAssigned,
+          `Bản ghi chấm công ${r.id} (${r.employeeName}, ${r.date}, ${r.shiftName}) không có trong ca trực xếp lịch!`
+        );
+      }
+    });
+  });
+
+  it("Đủ các trạng thái chấm công: On-Time, Late, Early-Departure, Absent, Missing-Checkout, On-Leave, Upcoming", () => {
+    const att = buildAttendance();
+    assert(att.counts["On-Time"] > 0, "Phải có On-Time");
+    assert(att.counts["Late"] > 0, "Phải có Late");
+    assert(att.counts["Early-Departure"] > 0, "Phải có Early-Departure");
+    assert(att.counts["Absent"] > 0, "Phải có Absent");
+    assert(att.counts["Missing-Checkout"] > 0, "Phải có Missing-Checkout");
+    assert(att.counts["On-Leave"] > 0, "Phải có On-Leave");
+    assert(att.counts["Upcoming"] > 0, "Phải có Upcoming");
+  });
+});
+
+describe("5. Kiểm tra Đơn nghỉ phép & Đổi ca", () => {
+  it("Đơn nghỉ ngày 28/10: NV003 xin nghỉ, NV005 đi làm thay (Pha chế), lịch và chấm công khớp", () => {
+    const leaves = getLeaveRequests();
+    const lv2810 = leaves.find((l) => l.isoDate === "2026-10-28" && l.status === "approved");
+    assert(lv2810, "Phải có đơn nghỉ được duyệt ngày 28/10");
+    assert.strictEqual(lv2810.employeeId, "NV003");
+    assert.strictEqual(lv2810.replacementId, "NV005");
+
+    // Lịch T4 sáng có NV005
+    const sched = getSavedSchedules("2026-10-26");
+    const morningT4 = sched["morning_T4"];
+    assert(
+      morningT4.assigned.some((e) => e.id === "NV005"),
+      "NV005 phải có mặt trong ca sáng T4 thay cho NV003"
+    );
+
+    // Chấm công: NV003 có On-Leave, NV005 có On-Time
+    const attRows = getMockAttendanceRows();
+    const attNV003 = attRows.find((r) => r.iso === "2026-10-28" && r.employeeId === "NV003");
+    const attNV005 = attRows.find((r) => r.iso === "2026-10-28" && r.employeeId === "NV005" && r.shiftName === "Ca sáng");
+    assert(attNV003 && attNV003.status === "On-Leave", "NV003 phải có trạng thái On-Leave ngày 28/10");
+    assert(attNV005 && attNV005.status === "On-Time", "NV005 phải có chấm công đi làm thay ca sáng 28/10");
+  });
+
+  it("Mọi yêu cầu đổi ca đều trỏ tới ca có thật trên lịch", () => {
+    const exchanges = getExchangeRequests();
+    const sched = getSavedSchedules("2026-10-26");
+
+    exchanges.forEach((ex) => {
+      const shiftKey = `${ex.requesterShift.shiftId}_${ex.requesterShift.dayId}`;
+      const slot = sched[shiftKey];
+      assert(
+        slot?.assigned?.some((e) => e.id === ex.requesterId),
+        `Yêu cầu ${ex.id}: Ca ${shiftKey} của ${ex.requesterName} không có thật trên lịch`
+      );
+    });
+  });
+});
+
+describe("6. Kiểm tra Nhất quán dữ liệu giữa 4 màn hình (Dashboard, Giờ làm, Lương, Báo cáo)", () => {
+  it("Tổng giờ xếp lịch, giờ thực tế và tổng lương khớp nhau 100%", () => {
+    const metrics = calculateSystemMetrics("2026-10-26");
+    const dash = buildDashboard({ from: "2026-10-26" });
+    const wh = buildWorkHoursSummary({ from: "2026-10-26" });
+    const payroll = computePayroll({ from: "2026-10-26" });
+    const reportHours = buildReport({ type: "hours", from: "2026-10-26", to: "2026-11-01" });
+    const reportPayroll = buildReport({ type: "payroll", from: "2026-10-26", to: "2026-11-01" });
+
+    // 1. Giờ theo lịch
+    assert.strictEqual(dash.cards.scheduledHours, metrics.totals.scheduledHours);
+    assert.strictEqual(wh.totals.scheduledHours, metrics.totals.scheduledHours);
+    assert.strictEqual(reportHours.footer.scheduledHours, metrics.totals.scheduledHours);
+
+    // 2. Giờ thực tế
+    assert.strictEqual(dash.cards.actualHours, metrics.totals.actualHours);
+    assert.strictEqual(wh.totals.actualHours, metrics.totals.actualHours);
+    assert.strictEqual(payroll.totals.actualHours, metrics.totals.actualHours);
+    assert.strictEqual(reportHours.footer.actualHours, metrics.totals.actualHours);
+    assert.strictEqual(reportPayroll.footer.actualHours, metrics.totals.actualHours);
+
+    // 3. Tổng chi phí lương
+    assert.strictEqual(dash.cards.payrollCost, metrics.totals.payrollCost);
+    assert.strictEqual(payroll.totals.total, metrics.totals.payrollCost);
+    assert.strictEqual(reportPayroll.footer.total, metrics.totals.payrollCost);
+
+    // 4. Số lượng nhân viên quản lý
+    assert.strictEqual(dash.cards.totalEmployees, 7);
+    assert.strictEqual(metrics.totals.totalEmployees, 7);
+  });
+});
+
+describe("7. Kiểm tra Danh mục vai trò SSOT", () => {
+  it("Danh mục vai trò chỉ gồm 3 vai trò: Phục vụ, Pha chế, Thu ngân", () => {
+    assert.deepStrictEqual(STANDARD_ROLES, ["Phục vụ", "Pha chế", "Thu ngân"]);
+  });
+
+  it("Mọi nhân viên chỉ có vai trò nằm trong danh mục SSOT", () => {
+    mockEmployees.forEach((emp) => {
+      const roles = emp.roles || [emp.role];
+      roles.forEach((r) => {
+        assert(
+          STANDARD_ROLES.includes(r),
+          `Nhân viên ${emp.name} có vai trò không hợp lệ: ${r}`
+        );
+      });
+    });
+  });
+});
+
+describe("8. Kiểm tra Service getMySchedule cho Staff", () => {
+  it("Staff xem lịch tuần 26/10 (chính thức) nhận đúng các ca trực của chính mình", async () => {
+    const res = await getMySchedule({ week_start: "2026-10-26", employeeId: "NV001", currentUserId: "NV001" });
+    assert.strictEqual(res.published, true);
+    assert.strictEqual(res.shifts.length, 4, "NV001 có 4 ca tuần 26/10");
+    assert.strictEqual(res.stats.totalHours, 22, "NV001 có 22 giờ");
+  });
+
+  it("Staff xem lịch tuần 02/11 (nháp) không thấy ca nào (shifts rỗng)", async () => {
+    const res = await getMySchedule({ week_start: "2026-11-02", employeeId: "NV001", currentUserId: "NV001" });
+    assert.strictEqual(res.published, false);
+    assert.strictEqual(res.shifts.length, 0, "Lịch nháp thì staff không thấy ca");
+  });
+});

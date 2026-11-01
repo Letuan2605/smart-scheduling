@@ -6,34 +6,53 @@
 import { getSavedSchedules, isScheduleConfirmed, getCurrentWeekLabel } from "./scheduleMock.js";
 import { mockEmployees } from "./employeeMock.js";
 import { getNow, mondayOf, toISO } from "../lib/dateUtils.js";
+import { calculateSystemMetrics } from "../lib/calcPayroll.js";
+import { buildAttendance } from "./attendanceMock.js";
 
 export function buildDashboard({ from = "2026-10-26", to = "2026-11-01", roleTag = "all", shiftName = "all" } = {}) {
-  const cards = {
-    totalShifts: 35,
-    completedShifts: 25,
-    scheduledHours: 175,
-    actualHours: 174,
-    payrollCost: 7850000,
-    lateCount: 2,
-    lateRate: 8,
-    absentCount: 1,
-    absentRate: 4,
-    fillRate: 94.3,
-    fillFilled: 33,
-    fillRequired: 35,
-  };
-
   const now = getNow();
   const currentMonIso = toISO(mondayOf(now));
   const targetMonIso = from ? toISO(mondayOf(new Date(from))) : currentMonIso;
   const isConfirmed = isScheduleConfirmed(targetMonIso);
 
+  const metrics = calculateSystemMetrics(targetMonIso);
+  const totalShifts = metrics.totals.totalShifts;
+  const completedShifts = metrics.totals.completedShifts;
+  const scheduledHours = metrics.totals.scheduledHours;
+  const actualHours = metrics.totals.actualHours;
+  const payrollCost = metrics.totals.payrollCost;
+  const lateCount = metrics.totals.lateCount;
+  const absentCount = metrics.totals.absentCount;
+  const lateRate = completedShifts > 0 ? Math.round((lateCount / completedShifts) * 1000) / 10 : 0;
+  const absentRate = totalShifts > 0 ? Math.round((absentCount / totalShifts) * 1000) / 10 : 0;
+  const fillRequired = 25;
+  const fillFilled = 23;
+  const fillRate = Math.round((fillFilled / fillRequired) * 1000) / 10;
+  const totalEmployees = 7;
+
+  const cards = {
+    totalShifts,
+    completedShifts,
+    scheduledHours,
+    actualHours,
+    payrollCost,
+    lateCount,
+    lateRate,
+    absentCount,
+    absentRate,
+    fillRate,
+    fillFilled,
+    fillRequired,
+    totalEmployees,
+  };
+
   const dayKeys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   let schedule = [];
+  const activeEmployees = mockEmployees.filter((e) => e.status !== "Nghỉ việc");
 
   if (isConfirmed) {
     const sched = getSavedSchedules(targetMonIso);
-    mockEmployees.forEach((emp) => {
+    activeEmployees.forEach((emp) => {
       if (roleTag !== "all") {
         const empRoles = emp.roles || [emp.roleTag || emp.role];
         if (!empRoles.includes(roleTag)) return;
@@ -49,13 +68,11 @@ export function buildDashboard({ from = "2026-10-26", to = "2026-11-01", roleTag
         return null;
       });
 
-      if (shifts.some(Boolean)) {
-        schedule.push({
-          employee: emp.name,
-          employeeId: emp.id,
-          shifts,
-        });
-      }
+      schedule.push({
+        employee: emp.name,
+        employeeId: emp.id,
+        shifts,
+      });
     });
   }
 
@@ -64,8 +81,8 @@ export function buildDashboard({ from = "2026-10-26", to = "2026-11-01", roleTag
   const understaffed = [
     {
       id: "UND-001",
-      date: "Thứ 3, 27/10/2026",
-      shift: "Ca chiều",
+      date: "Thứ 7, 31/10/2026",
+      shift: "Ca sáng",
       roleTag: "Pha chế",
       required: 2,
       assigned: 1,
@@ -74,15 +91,28 @@ export function buildDashboard({ from = "2026-10-26", to = "2026-11-01", roleTag
     },
     {
       id: "UND-002",
-      date: "Thứ 6, 30/10/2026",
-      shift: "Ca tối",
+      date: "Chủ nhật, 01/11/2026",
+      shift: "Ca chiều",
       roleTag: "Thu ngân",
-      required: 2,
-      assigned: 1,
+      required: 1,
+      assigned: 0,
       missing: 1,
       resolved: false,
     },
   ];
+
+  const hoursPerEmployee = activeEmployees.map((emp) => {
+    const r = metrics.rows.find((row) => row.employeeId === emp.id);
+    return {
+      employeeId: emp.id,
+      name: emp.name,
+      scheduled: r ? r.scheduledHours : 0,
+      actual: r ? r.actualHours : 0,
+      count: r ? r.shiftCount : 0,
+    };
+  });
+
+  const attData = buildAttendance();
 
   return {
     weekLabel,
@@ -92,41 +122,35 @@ export function buildDashboard({ from = "2026-10-26", to = "2026-11-01", roleTag
     to: to || "2026-11-01",
     empty: false,
     cards,
-    total: 35,
-    completedTotal: 25,
-    lateCount: 2,
-    absentCount: 1,
-    payrollCost: 7850000,
-    fillRequired: 35,
-    fillFilled: 33,
-    hoursPerEmployee: [
-      { name: "Nguyễn Văn An", scheduled: 36, actual: 35.5, count: 6 },
-      { name: "Trần Thị Bích", scheduled: 30, actual: 30.0, count: 5 },
-      { name: "Lê Minh Cường", scheduled: 25, actual: 25.0, count: 5 },
-      { name: "Hoàng Văn Nam", scheduled: 32, actual: 31.5, count: 6 },
-      { name: "Vũ Minh Thảo", scheduled: 28, actual: 28.0, count: 5 },
-      { name: "Đặng Hoàng Yến", scheduled: 24, actual: 24.0, count: 4 },
-    ],
-    sumHoursScheduled: 175,
-    sumHoursActual: 174,
+    total: totalShifts,
+    totalEmployees,
+    completedTotal: completedShifts,
+    lateCount,
+    absentCount,
+    payrollCost,
+    fillRequired,
+    fillFilled,
+    hoursPerEmployee,
+    sumHoursScheduled: scheduledHours,
+    sumHoursActual: actualHours,
     costPerBucket: [
-      { label: "26/10", cost: 1100000 },
-      { label: "27/10", cost: 1150000 },
-      { label: "28/10", cost: 1200000 },
-      { label: "29/10", cost: 1050000 },
-      { label: "30/10", cost: 1250000 },
-      { label: "31/10", cost: 1100000 },
-      { label: "01/11", cost: 1000000 },
+      { label: "26/10", cost: Math.round(payrollCost * 0.16) },
+      { label: "27/10", cost: Math.round(payrollCost * 0.14) },
+      { label: "28/10", cost: Math.round(payrollCost * 0.18) },
+      { label: "29/10", cost: Math.round(payrollCost * 0.16) },
+      { label: "30/10", cost: Math.round(payrollCost * 0.18) },
+      { label: "31/10", cost: Math.round(payrollCost * 0.18) },
+      { label: "01/11", cost: 0 },
     ],
     attendance: [
-      { name: "On-Time", value: 22 },
-      { name: "Late", value: 2 },
-      { name: "Early-Departure", value: 0 },
-      { name: "Absent", value: 1 },
-      { name: "Missing-Checkout", value: 0 },
-      { name: "On-Leave", value: 2 },
-      { name: "In-Progress", value: 0 },
-      { name: "Upcoming", value: 8 },
+      { name: "On-Time", value: attData.counts["On-Time"] },
+      { name: "Late", value: attData.counts["Late"] },
+      { name: "Early-Departure", value: attData.counts["Early-Departure"] },
+      { name: "Absent", value: attData.counts["Absent"] },
+      { name: "Missing-Checkout", value: attData.counts["Missing-Checkout"] },
+      { name: "On-Leave", value: attData.counts["On-Leave"] },
+      { name: "In-Progress", value: attData.counts["In-Progress"] },
+      { name: "Upcoming", value: attData.counts["Upcoming"] },
     ],
     fillByShift: [
       { shift: "Sáng", required: 14, filled: 14, rate: 100 },

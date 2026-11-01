@@ -59,7 +59,7 @@ export const mockEmployees = [
     role: "Phục vụ",
     contract: "Bán thời gian",
     hourlyWage: 25000,
-    status: "Nghỉ phép",
+    status: "Tạm nghỉ",
     email: "phamthidung@gmail.com",
     avatar: "",
     account: { email: "phamthidung@gmail.com", status: "active" },
@@ -137,9 +137,9 @@ export function getMockEmployeeById(id) {
 export const getEmployeeById = getMockEmployeeById;
 
 export function getEmployeeCounts() {
-  const total = mockEmployees.length;
+  const total = mockEmployees.filter((e) => e.status !== "Nghỉ việc").length;
   const active = mockEmployees.filter((e) => e.status === "Đang làm việc").length;
-  const onLeave = mockEmployees.filter((e) => e.status === "Nghỉ phép").length;
+  const onLeave = mockEmployees.filter((e) => e.status === "Tạm nghỉ" || e.status === "Nghỉ phép").length;
   const resigned = mockEmployees.filter((e) => e.status === "Nghỉ việc").length;
   return { total, active, onLeave, resigned };
 }

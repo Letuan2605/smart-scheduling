@@ -4,6 +4,7 @@
  */
 
 import { mockEmployees } from "./employeeMock.js";
+import { calculateSystemMetrics } from "../lib/calcPayroll.js";
 
 export const PAYROLL_COLUMNS = [
   { key: "name", label: "Nhân viên", width: 26 },
@@ -18,52 +19,31 @@ export const PAYROLL_COLUMNS = [
   { key: "total", label: "Tổng lương", align: "right", format: "money", width: 18 },
 ];
 
-export function computePayroll() {
-  const activeEmployees = mockEmployees.filter((e) => e.status !== "Nghỉ việc");
-  const rows = activeEmployees.map((e) => {
-    const hours = e.contract === "Toàn thời gian" ? 35 : 20;
-    const base = hours * e.hourlyWage;
-    const night = 4 * (e.hourlyWage * 0.2);
-    const bonus = e.id === "NV001" ? 50000 : 0;
-    const total = base + night + bonus;
-
-    return {
-      id: e.id,
-      employeeId: e.id,
-      name: e.name,
-      contract: e.contract,
-      hourlyWage: e.hourlyWage,
-      actualHours: hours,
-      nightHours: 4,
-      holidayHours: 0,
-      basePay: base,
-      surcharge: night,
-      openShiftBonus: bonus,
-      total,
-      netSalary: total,
-      shiftCount: 6,
-    };
-  });
+export function computePayroll(params = {}) {
+  const from = params?.from || "2026-10-26";
+  const { rows, totals } = calculateSystemMetrics(from);
 
   // Tương thích đa năng: vừa là mảng vừa có thuộc tính rows/totals
-  rows.rows = rows;
-  rows.totals = computeTotals(rows);
-  rows.isLocked = false;
-  return rows;
+  const result = [...rows];
+  result.rows = result;
+  result.totals = totals;
+  result.isLocked = false;
+  return result;
 }
 
 export function computeTotals(rows = []) {
   const rowList = Array.isArray(rows) ? rows : (rows?.rows || []);
   return {
-    actualHours: rowList.reduce((s, r) => s + (r.actualHours || 0), 0),
-    nightHours: rowList.reduce((s, r) => s + (r.nightHours || 0), 0),
-    holidayHours: rowList.reduce((s, r) => s + (r.holidayHours || 0), 0),
+    actualHours: Math.round(rowList.reduce((s, r) => s + (r.actualHours || 0), 0) * 10) / 10,
+    nightHours: Math.round(rowList.reduce((s, r) => s + (r.nightHours || 0), 0) * 10) / 10,
+    holidayHours: Math.round(rowList.reduce((s, r) => s + (r.holidayHours || 0), 0) * 10) / 10,
     basePay: rowList.reduce((s, r) => s + (r.basePay || 0), 0),
     surcharge: rowList.reduce((s, r) => s + (r.surcharge || 0), 0),
     openShiftBonus: rowList.reduce((s, r) => s + (r.openShiftBonus || 0), 0),
     total: rowList.reduce((s, r) => s + (r.total || 0), 0),
+    payrollCost: rowList.reduce((s, r) => s + (r.total || 0), 0),
     employeeCount: rowList.length,
-    shiftCount: rowList.reduce((s, r) => s + (r.shiftCount || 6), 0),
+    shiftCount: rowList.reduce((s, r) => s + (r.shiftCount || 4), 0),
   };
 }
 
