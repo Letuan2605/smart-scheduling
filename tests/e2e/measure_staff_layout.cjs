@@ -200,6 +200,81 @@ async function run() {
     }
   }
 
+  // =========================================================================
+  // KIỂM TRA ĐỒNG BỘ BRAND BLOCK SIDEBAR (STAFF VS MANAGER)
+  // =========================================================================
+  console.log("\n=== KIỂM TRA BRAND BLOCK SIDEBAR (STAFF VS MANAGER) ===");
+  try {
+    // 1. Lấy thông số Brand Block phía Staff
+    await pageCur.goto(`${PORT_CUR}/employees/schedule`, { waitUntil: "networkidle0" });
+    await new Promise((r) => setTimeout(r, 400));
+    const staffBrand = await pageCur.evaluate(() => {
+      const logoBox = document.querySelector('[data-testid="brand-logo-box"]');
+      const textBlock = document.querySelector('[data-testid="brand-text-block"]');
+      if (!logoBox || !textBlock) return null;
+      const lRect = logoBox.getBoundingClientRect();
+      const tRect = textBlock.getBoundingClientRect();
+      return {
+        logoWidth: Math.round(lRect.width),
+        logoHeight: Math.round(lRect.height),
+        textHeight: Math.round(tRect.height),
+      };
+    });
+
+    // 2. Chuyển sang quyền Manager và lấy thông số Brand Block
+    await pageCur.goto(`${PORT_CUR}/login`, { waitUntil: "domcontentloaded" });
+    await pageCur.evaluate(() => {
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          id: "QL001",
+          name: "Trần Quản Lý",
+          email: "tranmanager@gmail.com",
+          role: "manager",
+          status: "Đang làm việc",
+        })
+      );
+      localStorage.setItem("token", "mock-manager-token-QL001");
+    });
+    await pageCur.goto(`${PORT_CUR}/manager/dashboard`, { waitUntil: "networkidle0" });
+    await new Promise((r) => setTimeout(r, 400));
+    const managerBrand = await pageCur.evaluate(() => {
+      const logoBox = document.querySelector('[data-testid="brand-logo-box"]');
+      const textBlock = document.querySelector('[data-testid="brand-text-block"]');
+      if (!logoBox || !textBlock) return null;
+      const lRect = logoBox.getBoundingClientRect();
+      const tRect = textBlock.getBoundingClientRect();
+      return {
+        logoWidth: Math.round(lRect.width),
+        logoHeight: Math.round(lRect.height),
+        textHeight: Math.round(tRect.height),
+      };
+    });
+
+    if (!staffBrand || !managerBrand) {
+      console.error("❌ Không tìm thấy phần tử brand block trên Staff hoặc Manager!");
+      totalDiffs += 1;
+    } else {
+      const diffLogoW = Math.abs(staffBrand.logoWidth - managerBrand.logoWidth);
+      const diffLogoH = Math.abs(staffBrand.logoHeight - managerBrand.logoHeight);
+      const diffTextH = Math.abs(staffBrand.textHeight - managerBrand.textHeight);
+
+      console.log(`- Ô logo Staff:   ${staffBrand.logoWidth}x${staffBrand.logoHeight}px`);
+      console.log(`- Ô logo Manager: ${managerBrand.logoWidth}x${managerBrand.logoHeight}px`);
+      console.log(`- Chiều cao chữ:  Staff=${staffBrand.textHeight}px vs Manager=${managerBrand.textHeight}px`);
+
+      if (diffLogoW <= 1 && diffLogoH <= 1 && diffTextH <= 1 && staffBrand.logoWidth === 44 && staffBrand.logoHeight === 44) {
+        console.log("✔ Ô logo (44x44px) và khối chữ đồng bộ tuyệt đối giữa Staff và Manager (lệch <= 1px).");
+      } else {
+        console.error(`❌ Lệch kích thước Brand Block: ΔLogoW=${diffLogoW}px, ΔLogoH=${diffLogoH}px, ΔTextH=${diffTextH}px`);
+        totalDiffs += 1;
+      }
+    }
+  } catch (err) {
+    console.error("Lỗi khi kiểm tra Brand Block:", err.message);
+    totalDiffs += 1;
+  }
+
   await browser.close();
 
   console.log("\n=== TỔNG KẾT ĐO LAYOUT STAFF ===");

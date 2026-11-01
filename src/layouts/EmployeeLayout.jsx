@@ -9,7 +9,8 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { NotificationBell, Logo, MenuIcon } from "../components/NoticeKit";
+import { NotificationBell, MenuIcon } from "../components/NoticeKit";
+import { SidebarBrand } from "../components/SidebarBrand";
 import AppShell from "../components/AppShell";
 import { getTodayAttendanceStatus, subscribeAttendance } from "../services/attendanceService";
 import { getNow, isDemoNowActive, isDemoGpsActive, clearDemoNow } from "../lib/dateUtils";
@@ -124,11 +125,13 @@ export default function EmployeeLayout() {
   // Nội dung thanh bên (Sidebar)
   const sidebarContent = (
     <div className="flex h-full flex-col min-h-0">
-      {/* Đầu sidebar: Logo + Nhãn Staff + Nút đóng trên Mobile */}
-      <div className={`flex h-[72px] shrink-0 items-center justify-between px-5 ${collapsed ? "md:justify-center md:px-0" : ""}`}>
-        <Link to="/employees/schedule" className="outline-none">
-          <Logo compact={collapsed} role="Staff" />
-        </Link>
+      {/* Đầu sidebar: Brand Block Staff + Nút đóng trên Mobile */}
+      <div className={`flex h-[72px] shrink-0 items-center justify-between border-b border-slate-100 px-4 ${collapsed ? "md:justify-center md:px-0" : ""}`}>
+        <SidebarBrand
+          subtitle="CỔNG NHÂN VIÊN"
+          collapsed={collapsed}
+          to="/employees/schedule"
+        />
         <IconButton label="Đóng menu" onClick={() => setMobileOpen(false)} className="md:hidden">
           <svg {...svgProps} className="h-5 w-5">
             <path d="M18 6 6 18M6 6l12 12" />

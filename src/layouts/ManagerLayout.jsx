@@ -7,9 +7,10 @@
  */
 
 import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { NotificationBell, Logo, MenuIcon } from "../components/NoticeKit";
+import { NotificationBell, MenuIcon } from "../components/NoticeKit";
+import { SidebarBrand } from "../components/SidebarBrand";
 import AppShell from "../components/AppShell";
 import { MENU_GROUPS } from "../lib/menuConfig";
 import { getNow, isDemoNowActive, isDemoGpsActive, clearDemoNow } from "../lib/dateUtils";
@@ -200,10 +201,13 @@ export default function ManagerLayout() {
   // Nội dung thanh bên (Sidebar)
   const sidebarContent = (
     <div className="flex h-full flex-col min-h-0">
-      <div className={`flex h-[72px] shrink-0 items-center justify-between px-5 transition-all ${collapsed ? "md:justify-center md:px-0" : ""}`}>
-        <Link to="/manager/dashboard" aria-label="Smart Scheduling - Trang tổng quan" className="outline-none">
-          <Logo compact={collapsed} role="Quản lý" />
-        </Link>
+      {/* Đầu sidebar: Brand Block Manager + Nút đóng trên Mobile */}
+      <div className={`flex h-[72px] shrink-0 items-center justify-between border-b border-slate-100 px-4 transition-all ${collapsed ? "md:justify-center md:px-0" : ""}`}>
+        <SidebarBrand
+          subtitle="CỔNG QUẢN LÝ"
+          collapsed={collapsed}
+          to="/manager/dashboard"
+        />
         <IconButton label="Đóng menu" onClick={() => setMobileOpen(false)} className="md:hidden">
           <svg {...svgProps} className="h-5 w-5">
             <path d="M18 6 6 18M6 6l12 12" />

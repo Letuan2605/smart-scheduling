@@ -43,8 +43,10 @@ export function getNotificationIcon(type) {
 }
 
 // =============================================================================
-// 1. LOGO
+// 1. LOGO & SIDEBAR BRAND
 // =============================================================================
+
+export { SidebarBrand } from "./SidebarBrand.jsx";
 
 export function Logo({ compact = false, role = "" }) {
   return (
