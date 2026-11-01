@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Modal } from "../../../components/FormKit";
 import { StatusPill } from "../../../components/TableKit";
 import { STATUS_META, shiftText } from "./exchangeShared";
+import { validateNote } from "../../../lib/validators";
 
 const outlineBtn = "h-10 rounded-lg border border-slate-200 bg-white px-4 text-[14px] font-medium text-slate-800 hover:bg-slate-50";
 
@@ -94,11 +95,22 @@ export function ExchangeDetailModal({ req, onClose, onApprove, onReject }) {
 // Hộp thoại từ chối. Dùng key={req?.id} ở nơi gọi để ô lý do được xóa sạch mỗi lần mở.
 export function RejectModal({ req, onClose, onConfirm }) {
   const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const check = validateNote(reason, { required: true, maxLength: 200, label: "Lý do từ chối" });
+    if (!check.valid) {
+      setError(check.error);
+      return;
+    }
+    onConfirm(check.value);
+  };
 
   return (
     <Modal open={!!req} title="Từ chối yêu cầu đổi ca" onClose={onClose}>
       {req && (
-        <div className="space-y-4 text-[14px]">
+        <form onSubmit={handleSubmit} className="space-y-4 text-[14px]">
           <p className="text-[13px] leading-relaxed text-slate-600">
             Bạn đang từ chối yêu cầu <b>{req.id}</b> giữa <b>{req.requesterName}</b> và <b>{req.targetEmployeeName}</b>.
           </p>
@@ -107,18 +119,26 @@ export function RejectModal({ req, onClose, onConfirm }) {
             <textarea
               rows={3}
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value);
+                if (error) setError("");
+              }}
               placeholder="Ví dụ: không đảm bảo định biên ca tối, trùng lịch đào tạo..."
-              className="w-full rounded-lg border border-slate-200 p-3 text-[14px] outline-none placeholder:text-slate-400 focus:border-slate-400 focus:ring-4 focus:ring-slate-100"
+              className={`w-full rounded-lg border p-3 text-[14px] outline-none transition placeholder:text-slate-400 ${
+                error
+                  ? "border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
+                  : "border-slate-200 focus:border-slate-400 focus:ring-4 focus:ring-slate-100"
+              }`}
             />
           </label>
+          {error && <p className="text-[12px] text-rose-600 font-medium">{error}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={onClose} className={outlineBtn}>Hủy bỏ</button>
-            <button type="button" onClick={() => onConfirm(reason)} className="h-10 rounded-lg bg-rose-600 px-4 text-[14px] font-medium text-white hover:bg-rose-700">
+            <button type="submit" className="h-10 rounded-lg bg-rose-600 px-4 text-[14px] font-medium text-white hover:bg-rose-700 cursor-pointer">
               Xác nhận từ chối
             </button>
           </div>
-        </div>
+        </form>
       )}
     </Modal>
   );

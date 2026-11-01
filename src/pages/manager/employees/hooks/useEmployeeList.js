@@ -8,7 +8,14 @@ import {
   resetPassword,
   subscribeEmployees,
 } from "../../../../services/employeeService";
-import { stripAccents, generateTempPassword } from "../../../../lib/formatters";
+import { generateTempPassword } from "../../../../lib/formatters";
+import { matchesSearch } from "../../../../lib/searchUtils";
+import {
+  validateName,
+  validatePhone,
+  validateEmail,
+  validateHourlyWage,
+} from "../../../../lib/validators";
 
 /**
  * Hook quản lý danh sách và nghiệp vụ CRUD nhân viên (US03 / US04 / US05)
@@ -54,18 +61,24 @@ export function useEmployeeList() {
     return () => clearTimeout(t);
   }, [notice]);
 
-  const keyword = stripAccents(search);
   const baseFiltered = useMemo(
     () =>
       employees.filter(
         (e) =>
-          (!keyword ||
-            stripAccents(e.name).includes(keyword) ||
-            String(e.id || "").toLowerCase().includes(keyword)) &&
+          matchesSearch(search, [
+            e.id,
+            e.name,
+            ...(Array.isArray(e.roles) ? e.roles : [e.role]),
+            e.phone,
+            e.email,
+            e.account?.email,
+            e.contract,
+            e.status,
+          ]) &&
           (!roleFilter || (e.roles ? e.roles.includes(roleFilter) : e.role === roleFilter)) &&
           (!contractFilter || e.contract === contractFilter)
       ),
-    [employees, keyword, roleFilter, contractFilter]
+    [employees, search, roleFilter, contractFilter]
   );
 
   const rows = useMemo(
@@ -161,26 +174,32 @@ export function useEmployeeList() {
   const handleUpdate = async (e) => {
     e.preventDefault();
     const hasAccount = !!selected.account;
-    if (!form.name?.trim()) return setError("Vui lòng nhập họ và tên.");
-    if (!form.phone?.trim()) return setError("Vui lòng nhập số điện thoại.");
+    const nameCheck = validateName(form.name);
+    if (!nameCheck.valid) return setError(nameCheck.error);
+    const phoneCheck = validatePhone(form.phone);
+    if (!phoneCheck.valid) return setError(phoneCheck.error);
     const roles = form.roles || (form.role ? [form.role] : []);
     if (roles.length === 0) return setError("Nhân viên phải có ít nhất một Role_Tag");
-    if (hasAccount && !form.email?.trim()) return setError("Vui lòng nhập email đăng nhập.");
-    if (hasAccount && isEmailTaken(form.email, selected.id))
-      return setError("Email đã được sử dụng.");
+    if (hasAccount) {
+      const emailCheck = validateEmail(form.email);
+      if (!emailCheck.valid) return setError(emailCheck.error);
+      if (isEmailTaken(form.email, selected.id))
+        return setError("Email đã được sử dụng.");
+    }
 
-    const updatedWage = form.hourlyWage ? Number(form.hourlyWage) : selected.hourlyWage || 28000;
+    const wageCheck = form.hourlyWage ? validateHourlyWage(form.hourlyWage) : { valid: true, value: selected.hourlyWage || 28000 };
+    if (!wageCheck.valid) return setError(wageCheck.error);
 
     try {
       await updateEmployee(selected.id, {
         ...selected,
-        name: form.name.trim(),
-        phone: form.phone.trim(),
+        name: nameCheck.value,
+        phone: phoneCheck.value,
         birthDate: form.birthDate,
         contract: form.contract,
         roles,
         role: roles[0] || "Phục vụ",
-        hourlyWage: updatedWage,
+        hourlyWage: wageCheck.value,
         status: form.status || selected.status,
         email: hasAccount ? form.email.trim() : selected.email,
       });
@@ -193,7 +212,8 @@ export function useEmployeeList() {
 
   const handleCreateAccount = async (e) => {
     e.preventDefault();
-    if (!form.email?.trim()) return setError("Vui lòng nhập email đăng nhập.");
+    const emailCheck = validateEmail(form.email);
+    if (!emailCheck.valid) return setError(emailCheck.error);
     if (isEmailTaken(form.email)) return setError("Email này đã được dùng cho tài khoản khác.");
 
     const tempPassword = generateTempPassword(10);

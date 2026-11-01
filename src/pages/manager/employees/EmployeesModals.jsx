@@ -8,9 +8,15 @@
 import { useEffect, useState } from "react";
 import { Copy, Check, AlertTriangle, AlertCircle } from "lucide-react";
 import { Modal, Button } from "../../../components/FormKit";
-import { EmployeeFields, Field, FormError, fieldClass } from "./employeeShared";
+import { EmployeeFields, Field, FormError, fieldClass, getFieldClass } from "./employeeShared";
 import { generateTempPassword } from "../../../lib/formatters";
 import { getFutureShiftsForEmployee } from "../../../services/scheduleService";
+import {
+  validateName,
+  validatePhone,
+  validateEmail,
+  validateHourlyWage,
+} from "../../../lib/validators";
 
 const emptyAddForm = {
   id: "",
@@ -31,6 +37,8 @@ const emptyAddForm = {
 export function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, onCreate }) {
   const [form, setForm] = useState(emptyAddForm);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -41,51 +49,108 @@ export function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, onCreate
         role: "Phục vụ",
       });
       setError("");
+      setFieldErrors({});
+      setSubmitting(false);
     }
   }, [open, nextId]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
     setForm((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => ({ ...prev, [name]: "" }));
+    }
   };
 
-  const handleSubmit = (e) => {
+  const handleBlur = (e) => {
+    const { name, value } = e.target;
+    if (name === "name") {
+      const res = validateName(value);
+      setFieldErrors((prev) => ({ ...prev, name: res.valid ? "" : res.error }));
+    } else if (name === "phone") {
+      const res = validatePhone(value);
+      setFieldErrors((prev) => ({ ...prev, phone: res.valid ? "" : res.error }));
+    } else if (name === "email" && form.createAccount) {
+      const res = validateEmail(value);
+      if (!res.valid) {
+        setFieldErrors((prev) => ({ ...prev, email: res.error }));
+      } else if (isEmailTaken(value)) {
+        setFieldErrors((prev) => ({ ...prev, email: "Email này đã được dùng cho tài khoản khác." }));
+      } else {
+        setFieldErrors((prev) => ({ ...prev, email: "" }));
+      }
+    } else if (name === "hourlyWage" && value) {
+      const res = validateHourlyWage(value);
+      setFieldErrors((prev) => ({ ...prev, hourlyWage: res.valid ? "" : res.error }));
+    }
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const { createAccount, email } = form;
 
-    if (!form.name.trim()) return setError("Vui lòng nhập họ và tên.");
-    if (!form.phone.trim()) return setError("Vui lòng nhập số điện thoại.");
-    if (!form.roles || form.roles.length === 0) return setError("Nhân viên phải có ít nhất một Role_Tag");
-    if (createAccount && !email.trim()) return setError("Vui lòng nhập email đăng nhập.");
-    if (createAccount && isEmailTaken(email)) return setError("Email này đã được dùng cho tài khoản khác.");
+    const nameCheck = validateName(form.name);
+    const phoneCheck = validatePhone(form.phone);
+    const roles = form.roles || (form.role ? [form.role] : []);
+    const wageCheck = form.hourlyWage ? validateHourlyWage(form.hourlyWage) : { valid: true, value: 28000 };
 
+    let emailCheck = { valid: true };
+    if (createAccount) {
+      emailCheck = validateEmail(email);
+      if (emailCheck.valid && isEmailTaken(email)) {
+        emailCheck = { valid: false, error: "Email này đã được dùng cho tài khoản khác." };
+      }
+    }
+
+    const errors = {};
+    if (!nameCheck.valid) errors.name = nameCheck.error;
+    if (!phoneCheck.valid) errors.phone = phoneCheck.error;
+    if (roles.length === 0) errors.roles = "Nhân viên phải có ít nhất một Role_Tag";
+    if (!wageCheck.valid) errors.hourlyWage = wageCheck.error;
+    if (!emailCheck.valid) errors.email = emailCheck.error;
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError("Vui lòng kiểm tra lại các trường thông tin bên dưới.");
+      return;
+    }
+
+    setSubmitting(true);
     let tempPassword = null;
     if (createAccount) {
       tempPassword = generateTempPassword(10);
     }
 
-    onCreate({
-      id: form.id,
-      name: form.name.trim(),
-      phone: form.phone.trim(),
-      birthDate: form.birthDate,
-      roles: form.roles,
-      role: form.roles[0],
-      contract: form.contract,
-      hourlyWage: Number(form.hourlyWage) || 28000,
-      status: "Đang làm việc",
-      account: createAccount
-        ? {
-            email: email.trim(),
-            password: tempPassword,
-            status: "active",
-            mustChangePassword: true,
-            tempPassword,
-          }
-        : null,
-    });
-    onClose();
+    try {
+      await onCreate({
+        id: form.id,
+        name: nameCheck.value,
+        phone: phoneCheck.value,
+        birthDate: form.birthDate,
+        roles: form.roles,
+        role: form.roles[0],
+        contract: form.contract,
+        hourlyWage: wageCheck.value,
+        status: "Đang làm việc",
+        account: createAccount
+          ? {
+              email: email.trim(),
+              password: tempPassword,
+              status: "active",
+              mustChangePassword: true,
+              tempPassword,
+            }
+          : null,
+      });
+      onClose();
+    } catch (err) {
+      setError(err?.message || "Lỗi khi thêm nhân viên.");
+    } finally {
+      setSubmitting(false);
+    }
   };
+
+  const hasFormErrors = Object.values(fieldErrors).some(Boolean);
 
   return (
     <Modal open={open} title="Thêm nhân viên" onClose={onClose}>
@@ -93,7 +158,12 @@ export function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, onCreate
         <FormError message={error} />
 
         <h4 className="mb-3 text-[14px] font-semibold text-slate-900">Thông tin nhân viên</h4>
-        <EmployeeFields form={form} onChange={handleChange} />
+        <EmployeeFields
+          form={form}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          errors={fieldErrors}
+        />
 
         <div className="mt-6 border-t border-slate-200 pt-5">
           <h4 className="text-[14px] font-semibold text-slate-900">Tài khoản đăng nhập</h4>
@@ -114,15 +184,16 @@ export function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, onCreate
 
           {form.createAccount && (
             <div className="space-y-4">
-              <Field label="Email đăng nhập *">
+              <Field label="Email đăng nhập *" error={fieldErrors.email}>
                 <input
                   type="email"
                   name="email"
                   autoComplete="off"
                   value={form.email}
                   onChange={handleChange}
+                  onBlur={handleBlur}
                   placeholder="nhanvien@gmail.com"
-                  className={fieldClass}
+                  className={getFieldClass(Boolean(fieldErrors.email))}
                 />
               </Field>
               <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 text-[13px] text-sky-900 leading-relaxed">
@@ -136,10 +207,10 @@ export function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, onCreate
         </div>
 
         <div className="mt-6 flex justify-end gap-2">
-          <Button type="button" variant="outline" size="lg" onClick={onClose}>
+          <Button type="button" variant="outline" size="lg" onClick={onClose} disabled={submitting}>
             Hủy
           </Button>
-          <Button type="submit" disabled={!form.roles || form.roles.length === 0}>
+          <Button type="submit" disabled={!form.roles || form.roles.length === 0 || hasFormErrors} loading={submitting}>
             Thêm nhân viên
           </Button>
         </div>

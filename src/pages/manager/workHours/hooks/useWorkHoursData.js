@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { getEmployeeOptions, getWorkHoursSummary, subscribeWorkHours, getEmployeeById } from "../../../../services/workHoursService";
 import { round1 } from "../workHoursData";
-import { stripAccents } from "../../../../lib/formatters";
+import { matchesSearch } from "../../../../lib/searchUtils";
 
 /**
  * Hook quản lý trạng thái, dữ liệu và bộ lọc của Tổng hợp giờ làm việc (US14)
@@ -150,13 +150,15 @@ export function useWorkHoursData() {
       };
     });
 
-    if (searchTerm.trim()) {
-      const q = stripAccents(searchTerm);
-      list = list.filter(
-        (r) =>
-          stripAccents(r.name).includes(q) ||
-          String(r.employeeId || "").toLowerCase().includes(q) ||
-          stripAccents(r.roleTag).includes(q)
+    if (searchTerm) {
+      list = list.filter((r) =>
+        matchesSearch(searchTerm, [
+          r.name,
+          r.employeeId,
+          r.roleTag,
+          ...(Array.isArray(r.roles) ? r.roles : []),
+          r.contract,
+        ])
       );
     }
 

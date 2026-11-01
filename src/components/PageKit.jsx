@@ -915,7 +915,7 @@ export function Pagination({
   );
 }
 
-export { StatusPill, StatusBadge, Avatar, initialsOf } from "./TableKit.jsx";
+export { StatusPill, StatusBadge, Avatar, initialsOf, EmptyState } from "./TableKit.jsx";
 export { NoticeBar } from "./NoticeKit.jsx";
 export { WeekGrid } from "./CalendarKit.jsx";
 export default {

@@ -8,6 +8,7 @@ import { Plus } from "lucide-react";
 import { employeeRoster } from "../../../services/scheduleService";
 import { Button } from "../../../components/FormKit";
 import { PageCard, Pagination } from "../../../components/PageKit";
+import { EmptyState } from "../../../components/TableKit";
 import LeaveDetailModal from "./components/LeaveDetailModal";
 import RejectLeaveModal from "./components/RejectLeaveModal";
 import CreateLeaveModal from "./components/CreateLeaveModal";
@@ -86,9 +87,12 @@ export default function LeavePage() {
 
         {/* BẢNG */}
         {rows.length === 0 ? (
-          <p className="py-10 text-center text-[15px] text-slate-500">
-            Không có đơn xin nghỉ phù hợp với bộ lọc hiện tại.
-          </p>
+          <EmptyState
+            title="Không tìm thấy kết quả phù hợp"
+            description="Thử thay đổi từ khóa hoặc bộ lọc"
+            onClear={() => handleFilterChange({ status: "all", role: "all", type: "all", q: "" })}
+            canClear={filters.status !== "all" || filters.role !== "all" || filters.type !== "all" || Boolean(filters.q)}
+          />
         ) : (
           <LeaveTable rows={pageRows} onOpen={openDetail} onApprove={approve} onReject={setRejecting} />
         )}

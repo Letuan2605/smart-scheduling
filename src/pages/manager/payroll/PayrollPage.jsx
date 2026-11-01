@@ -10,7 +10,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { Loading } from "../../../components/FormKit";
 import { ErrorMessage } from "../../../components/FormKit";
 import { Button } from "../../../components/FormKit";
-import { Table } from "../../../components/TableKit";
+import { Table, EmptyState } from "../../../components/TableKit";
 import { Modal } from "../../../components/FormKit";
 import { StatusBadge } from "../../../components/TableKit";
 import {
@@ -399,7 +399,12 @@ export default function PayrollPage() {
           (data.rows.length === 0 ? (
             <p className="py-10 text-center text-[15px] text-slate-500">Chưa có dữ liệu chấm công trong kỳ lương đã chọn.</p>
           ) : rows.length === 0 ? (
-            <p className="py-10 text-center text-[15px] text-slate-500">Không có nhân viên phù hợp với bộ lọc hiện tại.</p>
+            <EmptyState
+              title="Không tìm thấy kết quả phù hợp"
+              description="Thử thay đổi từ khóa hoặc bộ lọc"
+              onClear={resetFilters}
+              canClear={Boolean(canClear)}
+            />
           ) : (
             <>
               <Table variant="clean" minWidth={1000} columns={columns} rows={pageRows} footer={footer} onRowClick={(r) => setDetailId(r.employeeId)} />

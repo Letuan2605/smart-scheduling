@@ -4,6 +4,7 @@ import { Button } from "../../../components/FormKit";
 import { Field, inputClass } from "../../../components/PageKit";
 import { MAX_NEEDED, MAX_NOTE, ROLES, dayLabel, getEditRule, validateOpenShift } from "../../../services/openShiftService";
 import { dayOptions } from "./openShiftData";
+import { validateBonus, validateNote } from "../../../lib/validators";
 
 // Hai hộp thoại của trang Ca trực mở: mở/sửa ca và xác nhận hủy ca.
 
@@ -29,6 +30,11 @@ export function OpenShiftFormModal({ shift, shifts, catalog, prefill, onClose, o
 
   const submit = (e) => {
     e.preventDefault();
+    const bonusCheck = validateBonus(form.bonus);
+    if (!bonusCheck.valid) return setError(bonusCheck.error);
+    const noteCheck = validateNote(form.note, { required: false, maxLength: 200, label: "Ghi chú" });
+    if (!noteCheck.valid) return setError(noteCheck.error);
+
     const payload = {
       ...(shift && { id: shift.id }),
       date: form.date,
@@ -38,8 +44,8 @@ export function OpenShiftFormModal({ shift, shifts, catalog, prefill, onClose, o
       endTime: picked?.endTime,
       role: form.role,
       needed: Number(form.needed),
-      bonus: form.bonus === "" ? 0 : Number(form.bonus),
-      note: (form.note ?? "").trim(),
+      bonus: bonusCheck.value,
+      note: noteCheck.value,
     };
     const err = picked ? validateOpenShift(payload, shifts) : "Vui lòng chọn ca.";
     return err ? setError(err) : onSubmit(payload);

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Button, Modal } from "../../../components/FormKit";
 import { changePassword } from "../../../services/authService";
+import { validatePassword } from "../../../lib/validators";
 
 export function CancelEditModal({ open, onClose, onConfirm }) {
   return (
@@ -60,11 +61,9 @@ export function ChangePasswordModal({ open, onClose, onSuccess }) {
       setCurrentError("Vui lòng nhập mật khẩu hiện tại.");
       hasErr = true;
     }
-    if (!newPass) {
-      setNewError("Vui lòng nhập mật khẩu mới.");
-      hasErr = true;
-    } else if (newPass.length < 8 || !/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(newPass)) {
-      setNewError("Mật khẩu mới phải có tối thiểu 8 ký tự, bao gồm cả chữ và số.");
+    const passCheck = validatePassword(newPass);
+    if (!passCheck.valid) {
+      setNewError(passCheck.error);
       hasErr = true;
     } else if (newPass === currentPass) {
       setNewError("Mật khẩu mới phải khác mật khẩu hiện tại.");

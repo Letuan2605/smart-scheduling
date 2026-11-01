@@ -350,3 +350,36 @@ export function TablePagination({
     />
   );
 }
+
+// ---------- TRẠNG THÁI RỖNG CHUẨN (EMPTY STATE) ----------
+export function EmptyState({
+  title = "Không tìm thấy kết quả phù hợp",
+  description = "Thử thay đổi từ khóa hoặc bộ lọc",
+  onClear,
+  canClear = false,
+  className = "",
+}) {
+  return (
+    <div className={`rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-10 text-center ${className}`}>
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400 mb-3">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+      </div>
+      <p className="text-[15px] font-semibold text-slate-800">{title}</p>
+      {description && <p className="mt-1 text-[13.5px] text-slate-500">{description}</p>}
+      {canClear && onClear && (
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={onClear}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBE3F0] bg-white px-3.5 py-1.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
+          >
+            Xóa bộ lọc
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

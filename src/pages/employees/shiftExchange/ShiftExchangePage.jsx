@@ -26,17 +26,17 @@ import {
 } from "../../../services/shiftExchangeService.js";
 import { PageHeader, PageCard, SearchInput } from "../../../components/PageKit.jsx";
 import { StatusTabs } from "../../../components/PageKit";
-import { Table, Avatar, StatusBadge } from "../../../components/TableKit";
+import { Table, Avatar, StatusBadge, EmptyState } from "../../../components/TableKit";
 import { Button } from "../../../components/FormKit";
 import { getShiftColors } from "../../../lib/shiftColors.js";
 import STAFF_LAYOUT from "../../../lib/layoutTokens.js";
 import { getNow } from "../../../lib/dateUtils.js";
+import { matchesSearch } from "../../../lib/searchUtils.js";
 
 import {
   STATUS_LABELS,
   STATUS_TONES,
   requestStatus,
-  stripAccents,
   mondayOf,
   formatDate,
   formatShiftName,
@@ -389,14 +389,20 @@ export default function ShiftExchangePage() {
     }
 
     if (searchQuery.trim()) {
-      const q = stripAccents(searchQuery);
       list = list.filter((r) => {
-        const sName = stripAccents(r.sender_name || r.requesterName || "");
-        const rName = stripAccents(r.recipient_name || r.targetEmployeeName || "");
-        const msg = stripAccents(r.note || r.reason || "");
         const shift = shiftFromRequest(r);
-        const shiftName = stripAccents(shift.shiftName || shift.name || "");
-        return sName.includes(q) || rName.includes(q) || msg.includes(q) || shiftName.includes(q);
+        return matchesSearch(searchQuery, [
+          r.sender_name,
+          r.requesterName,
+          r.recipient_name,
+          r.targetEmployeeName,
+          r.note,
+          r.reason,
+          shift?.shiftName,
+          shift?.name,
+          shift?.roleTag,
+          shift?.date,
+        ]);
       });
     }
 
@@ -722,24 +728,15 @@ export default function ShiftExchangePage() {
             Đang tải danh sách đổi ca...
           </div>
         ) : filteredRequests.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/40 p-10 text-center">
-            <p className="text-[14.5px] font-semibold text-slate-700">
-              {searchQuery
-                ? "Không có kết quả phù hợp"
-                : activeTab === "received"
-                ? "Tuyệt vời! Bạn không có yêu cầu đổi ca nào cần xử lý lúc này."
-                : activeTab === "sent"
-                ? "Bạn chưa gửi yêu cầu đổi ca nào."
-                : activeTab === "history"
-                ? "Chưa có lịch sử đổi ca đã hoàn tất."
-                : "Không có yêu cầu đổi ca nào phù hợp với bộ lọc hiện tại."}
-            </p>
-            <p className="mt-1 text-[13px] text-slate-500 font-normal">
-              {activeTab === "sent"
-                ? "Hãy chọn ca của bạn để gửi đề nghị đổi ca cho đồng nghiệp."
-                : "Mọi thay đổi sẽ tự động hiển thị ngay khi có cập nhật mới."}
-            </p>
-          </div>
+          <EmptyState
+            title="Không tìm thấy kết quả phù hợp"
+            description="Thử thay đổi từ khóa hoặc bộ lọc"
+            onClear={() => {
+              setActiveTab("all");
+              setSearchQuery("");
+            }}
+            canClear={activeTab !== "all" || Boolean(searchQuery)}
+          />
         ) : (
           <Table
             variant="clean"

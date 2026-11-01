@@ -28,14 +28,14 @@ import {
   Alert,
 } from "../../../components/PageKit.jsx";
 import { StatusTabs } from "../../../components/PageKit";
-import { Table, StatusBadge } from "../../../components/TableKit";
+import { Table, StatusBadge, EmptyState } from "../../../components/TableKit";
 import { Button } from "../../../components/FormKit";
 import { getShiftColors } from "../../../lib/shiftColors.js";
 import STAFF_LAYOUT from "../../../lib/layoutTokens.js";
+import { matchesSearch } from "../../../lib/searchUtils.js";
 
 import {
   TABS,
-  stripAccents,
   getShiftDurationHours,
 } from "./openShiftsHelpers";
 import {
@@ -168,9 +168,18 @@ export default function OpenShiftsPage() {
       if (roleFilter !== "all" && s.role !== roleFilter) return false;
 
       if (keyword.trim()) {
-        const q = stripAccents(keyword);
-        const text = stripAccents(`${s.id} ${s.shiftName} ${s.role} ${s.date} ${dayLabel(s.date)} ${s.note || ""}`);
-        if (!text.includes(q)) return false;
+        if (
+          !matchesSearch(keyword, [
+            s.id,
+            s.shiftName,
+            s.role,
+            s.date,
+            dayLabel(s.date),
+            s.note,
+          ])
+        ) {
+          return false;
+        }
       }
       return true;
     });
@@ -462,20 +471,16 @@ export default function OpenShiftsPage() {
             Đang tải danh sách ca trực mở...
           </div>
         ) : sortedShifts.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/40 p-10 text-center">
-            <p className="text-[14.5px] font-semibold text-slate-700">
-              {keyword || shiftFilter !== "all" || roleFilter !== "all"
-                ? "Không có kết quả phù hợp"
-                : tab === "my_claims"
-                ? "Bạn chưa đăng ký nhận ca trực mở nào."
-                : "Hiện chưa có ca trống phù hợp với bạn."}
-            </p>
-            <p className="mt-1 text-[13px] text-slate-500 font-normal">
-              {tab === "my_claims"
-                ? "Các ca bạn đăng ký nhận thành công sẽ xuất hiện tại đây."
-                : "Hệ thống sẽ tự động cập nhật khi có ca trực mở mới phù hợp với bạn."}
-            </p>
-          </div>
+          <EmptyState
+            title="Không tìm thấy kết quả phù hợp"
+            description="Thử thay đổi từ khóa hoặc bộ lọc"
+            onClear={() => {
+              setKeyword("");
+              setShiftFilter("all");
+              setRoleFilter("all");
+            }}
+            canClear={Boolean(keyword || shiftFilter !== "all" || roleFilter !== "all")}
+          />
         ) : (
           <Table
             variant="clean"

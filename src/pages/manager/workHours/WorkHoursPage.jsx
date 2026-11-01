@@ -4,7 +4,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { Loading } from "../../../components/FormKit";
 import { ErrorMessage } from "../../../components/FormKit";
 import { PERIOD_OPTIONS } from "../../../components/PageKit";
-import { Table } from "../../../components/TableKit";
+import { Table, EmptyState } from "../../../components/TableKit";
 import {
   PageCard,
   StatStrip,
@@ -239,7 +239,12 @@ export default function WorkHoursPage() {
 
       {!loading && !error && !rangeError &&
         (rows.length === 0 ? (
-          <p className="py-12 text-center text-[15px] text-slate-500">Không tìm thấy nhân viên phù hợp với bộ lọc</p>
+          <EmptyState
+            title="Không tìm thấy kết quả phù hợp"
+            description="Thử thay đổi từ khóa hoặc bộ lọc"
+            onClear={resetFilters}
+            canClear={Boolean(canClear)}
+          />
         ) : (
           <>
             <Table variant="clean" minWidth={960} columns={columns} rows={pageRows} footer={footer} onRowClick={setDetailEmployee} />

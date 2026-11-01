@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Eye, EyeOff, X } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, X } from "lucide-react";
 import { STATUSES } from "./employeeData";
 import { STANDARD_ROLES } from "../../../services/shiftConfigService";
 
@@ -11,12 +11,25 @@ export const CONTRACTS = ["Toàn thời gian", "Bán thời gian"];
 export const fieldClass =
   "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[14px] text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-400 focus:ring-4 focus:ring-slate-100";
 
-export function Field({ label, helper, children, className = "" }) {
+export const getFieldClass = (hasError) =>
+  `w-full rounded-lg border bg-white px-3 py-2 text-[14px] text-slate-900 outline-none placeholder:text-slate-400 transition ${
+    hasError
+      ? "border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
+      : "border-slate-200 focus:border-slate-400 focus:ring-4 focus:ring-slate-100"
+  }`;
+
+export function Field({ label, helper, error, children, className = "" }) {
   return (
     <div className={className}>
       <label className="mb-1 block text-[13px] font-medium text-slate-600">{label}</label>
       {children}
-      {helper && <p className="mt-1 text-[12px] text-slate-500">{helper}</p>}
+      {error && (
+        <p className="mt-1 flex items-center gap-1 text-[12px] text-rose-600 font-medium">
+          <AlertCircle size={13} className="shrink-0" />
+          <span>{error}</span>
+        </p>
+      )}
+      {!error && helper && <p className="mt-1 text-[12px] text-slate-500">{helper}</p>}
     </div>
   );
 }
@@ -24,17 +37,18 @@ export function Field({ label, helper, children, className = "" }) {
 export function FormError({ message }) {
   if (!message) return null;
   return (
-    <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-[14px] text-rose-800">
-      {message}
-    </p>
+    <div role="alert" className="mb-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-[14px] text-rose-800">
+      <AlertCircle size={16} className="shrink-0 text-rose-600" />
+      <span>{message}</span>
+    </div>
   );
 }
 
-export function PasswordInput(props) {
+export function PasswordInput({ error, ...props }) {
   const [visible, setVisible] = useState(false);
   return (
     <div className="relative">
-      <input {...props} type={visible ? "text" : "password"} className={`${fieldClass} pr-10`} />
+      <input {...props} type={visible ? "text" : "password"} className={`${getFieldClass(Boolean(error))} pr-10`} />
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
@@ -48,7 +62,7 @@ export function PasswordInput(props) {
 }
 
 // Nhóm ô "Thông tin nhân viên" (dùng cho cả form thêm và form sửa)
-export function EmployeeFields({ form, onChange }) {
+export function EmployeeFields({ form, onChange, onBlur, errors = {} }) {
   const currentRoles = Array.isArray(form.roles)
     ? form.roles
     : (form.role ? [form.role] : ["Phục vụ"]);
@@ -73,22 +87,43 @@ export function EmployeeFields({ form, onChange }) {
       <Field label="Mã nhân viên">
         <input value={form.id || ""} disabled className={`${fieldClass} bg-slate-50 text-slate-500`} />
       </Field>
-      <Field label="Họ và tên *">
-        <input name="name" value={form.name || ""} onChange={onChange} placeholder="Nguyễn Văn A" className={fieldClass} />
+      <Field label="Họ và tên *" error={errors.name}>
+        <input
+          name="name"
+          value={form.name || ""}
+          onChange={onChange}
+          onBlur={onBlur}
+          placeholder="Nguyễn Văn A"
+          className={getFieldClass(Boolean(errors.name))}
+        />
       </Field>
-      <Field label="Số điện thoại *">
-        <input name="phone" value={form.phone || ""} onChange={onChange} placeholder="0905xxxxxx" className={fieldClass} />
+      <Field label="Số điện thoại *" error={errors.phone}>
+        <input
+          name="phone"
+          value={form.phone || ""}
+          onChange={onChange}
+          onBlur={onBlur}
+          placeholder="0912345678"
+          className={getFieldClass(Boolean(errors.phone))}
+        />
       </Field>
-      <Field label="Ngày sinh">
-        <input type="date" name="birthDate" value={form.birthDate || ""} onChange={onChange} className={fieldClass} />
+      <Field label="Ngày sinh" error={errors.birthDate}>
+        <input
+          type="date"
+          name="birthDate"
+          value={form.birthDate || ""}
+          onChange={onChange}
+          onBlur={onBlur}
+          className={getFieldClass(Boolean(errors.birthDate))}
+        />
       </Field>
       <Field label="Loại hợp đồng">
         <select name="contract" value={form.contract || "Toàn thời gian"} onChange={onChange} className={fieldClass}>
           {CONTRACTS.map((c) => <option key={c}>{c}</option>)}
         </select>
       </Field>
-      <Field label="Vai trò (Role_Tag) *">
-        <div className={`min-h-[42px] rounded-lg border bg-white p-2 flex flex-wrap items-center gap-1.5 ${currentRoles.length === 0 ? "border-rose-400 ring-2 ring-rose-100" : "border-slate-200"}`}>
+      <Field label="Vai trò (Role_Tag) *" error={errors.roles}>
+        <div className={`min-h-[42px] rounded-lg border bg-white p-2 flex flex-wrap items-center gap-1.5 ${currentRoles.length === 0 || errors.roles ? "border-rose-400 ring-2 ring-rose-100" : "border-slate-200"}`}>
           {currentRoles.map((r) => (
             <span
               key={r}
@@ -99,7 +134,7 @@ export function EmployeeFields({ form, onChange }) {
                 type="button"
                 onClick={() => handleRemoveRole(r)}
                 aria-label={`Xóa vai trò ${r}`}
-                className="rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                className="rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
               >
                 <X size={14} />
               </button>
@@ -119,22 +154,18 @@ export function EmployeeFields({ form, onChange }) {
             </select>
           )}
         </div>
-        {currentRoles.length === 0 && (
-          <p className="mt-1 text-[12px] font-medium text-rose-600">
-            Nhân viên phải có ít nhất một Role_Tag
-          </p>
-        )}
       </Field>
-      <Field label="Lương theo giờ (VNĐ)">
+      <Field label="Lương theo giờ (VNĐ)" error={errors.hourlyWage}>
         <input
           type="number"
           name="hourlyWage"
           value={form.hourlyWage ?? ""}
           onChange={onChange}
+          onBlur={onBlur}
           placeholder="Ví dụ: 30000"
           min="0"
           step="1000"
-          className={fieldClass}
+          className={getFieldClass(Boolean(errors.hourlyWage))}
         />
       </Field>
       <Field label="Trạng thái">

@@ -12,11 +12,12 @@ import {
   subscribeShiftExchange,
 } from "../../../services/shiftExchangeService";
 import { PageCard, Pagination } from "../../../components/PageKit";
+import { EmptyState } from "../../../components/TableKit";
 import { ExchangeDetailModal, RejectModal } from "./ExchangeModals";
 import ExchangeToolbar from "./ExchangeToolbar";
 import ExchangeTable from "./ExchangeTable";
 import { DEFAULT_FILTERS, NOTICE_STYLE, PAGE_SIZES, TABS, inTab } from "./exchangeShared";
-import { stripAccents } from "../../../lib/formatters";
+import { matchesSearch } from "../../../lib/searchUtils";
 
 export default function ShiftExchangePage() {
   const [requests, setRequests] = useState(getExchangeRequests);
@@ -98,18 +99,27 @@ export default function ShiftExchangePage() {
           return false;
         }
       }
-      // Tìm kiếm theo từ khóa (hỗ trợ có dấu và không dấu, mã yêu cầu, mã NV)
-      if (filters.q) {
-        const query = stripAccents(filters.q);
-        const reqName = stripAccents(r.requesterName || r.sender_name);
-        const tgtName = stripAccents(r.targetEmployeeName || r.targetName || r.recipient_name);
-        const id = String(r.id || "").toLowerCase();
-        const reqId = String(r.requesterId || r.sender_id || "").toLowerCase();
-        const tgtId = String(r.targetEmployeeId || r.recipient_id || "").toLowerCase();
-        const reason = stripAccents(r.reason || r.note);
-        if (!reqName.includes(query) && !tgtName.includes(query) && !id.includes(query) && !reqId.includes(query) && !tgtId.includes(query) && !reason.includes(query)) {
-          return false;
-        }
+      // Tìm kiếm theo từ khóa (hỗ trợ có dấu và không dấu, mã yêu cầu, mã NV, tên, lý do, ca)
+      if (
+        filters.q &&
+        !matchesSearch(filters.q, [
+          r.id,
+          r.requesterName,
+          r.sender_name,
+          r.targetEmployeeName,
+          r.targetName,
+          r.recipient_name,
+          r.requesterId,
+          r.sender_id,
+          r.targetEmployeeId,
+          r.recipient_id,
+          r.reason,
+          r.note,
+          r.requesterRole,
+          r.targetEmployeeRole,
+        ])
+      ) {
+        return false;
       }
       return true;
     });
@@ -141,9 +151,12 @@ export default function ShiftExchangePage() {
 
         {/* BẢNG */}
         {rows.length === 0 ? (
-          <p className="py-10 text-center text-[15px] text-slate-500">
-            Không có yêu cầu đổi ca phù hợp với bộ lọc hiện tại.
-          </p>
+          <EmptyState
+            title="Không tìm thấy kết quả phù hợp"
+            description="Thử thay đổi từ khóa hoặc bộ lọc"
+            onClear={() => handleFilterChange(DEFAULT_FILTERS)}
+            canClear={JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS)}
+          />
         ) : (
           <ExchangeTable
             rows={pageRows}

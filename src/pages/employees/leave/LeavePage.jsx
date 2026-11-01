@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
-  CalendarDays,
   CheckCircle2,
   LoaderCircle,
   Plus,
@@ -24,17 +23,18 @@ import {
 } from "../../../services/leaveService.js";
 import { PageHeader, PageCard, SearchInput } from "../../../components/PageKit.jsx";
 import { StatusTabs } from "../../../components/PageKit";
-import { Table, StatusBadge } from "../../../components/TableKit";
+import { Table, StatusBadge, EmptyState } from "../../../components/TableKit";
 import { Button } from "../../../components/FormKit";
 import { getShiftColors } from "../../../lib/shiftColors.js";
 import STAFF_LAYOUT from "../../../lib/layoutTokens.js";
 import { getNow } from "../../../lib/dateUtils.js";
+import { matchesSearch } from "../../../lib/searchUtils.js";
+import { validateLeaveReason, validateNote } from "../../../lib/validators.js";
 
 import {
   STATUS_LABELS,
   STATUS_TONES,
   statusOf,
-  stripAccents,
   isoDate,
   mondayOf,
   normalizeShifts,
@@ -199,8 +199,14 @@ export default function LeavePage() {
       setFormError("Ca này đã có đơn xin nghỉ trước đó hoặc đang chờ duyệt.");
       return;
     }
-    if (!reason.trim()) {
-      setFormError("Vui lòng nhập lý do nghỉ.");
+    const reasonCheck = validateLeaveReason(reason);
+    if (!reasonCheck.valid) {
+      setFormError(reasonCheck.error);
+      return;
+    }
+    const noteCheck = validateNote(note, { required: false, maxLength: 200, label: "Ghi chú" });
+    if (!noteCheck.valid) {
+      setFormError(noteCheck.error);
       return;
     }
 
@@ -224,8 +230,8 @@ export default function LeavePage() {
         roleTag: selectedShift.roleTag,
         leaveType,
         leaveTypeName: leaveType === "annual" ? "Nghỉ phép năm (Có lương)" : leaveType === "sick" ? "Nghỉ ốm đau / Bệnh" : "Nghỉ việc riêng đột xuất",
-        reason: reason.trim(),
-        note: note.trim(),
+        reason: reasonCheck.value,
+        note: noteCheck.value,
       });
       await loadData({ silent: true });
       setFeedback({ type: "success", text: "Đã gửi yêu cầu nghỉ thành công." });
@@ -284,22 +290,16 @@ export default function LeavePage() {
     }
 
     if (searchQuery.trim()) {
-      const q = stripAccents(searchQuery);
       list = list.filter((r) => {
         const shift = shiftFromRequest(r, shifts);
-        const dateStr = stripAccents(shift.date ?? "");
-        const formattedDateStr = stripAccents(formatDate(shift.date, true));
-        const shiftNameStr = stripAccents(shift.shiftName ?? "");
-        const reasonStr = stripAccents(r.reason ?? r.note ?? "");
-        const statusLabel = STATUS_LABELS[statusOf(r)] ?? "";
-        const statusStr = stripAccents(statusLabel);
-        return (
-          dateStr.includes(q) ||
-          formattedDateStr.includes(q) ||
-          shiftNameStr.includes(q) ||
-          reasonStr.includes(q) ||
-          statusStr.includes(q)
-        );
+        return matchesSearch(searchQuery, [
+          shift.date,
+          formatDate(shift.date, true),
+          shift.shiftName,
+          r.reason,
+          r.note,
+          STATUS_LABELS[statusOf(r)],
+        ]);
       });
     }
 
@@ -530,26 +530,15 @@ export default function LeavePage() {
               <LoaderCircle className="h-5 w-5 animate-spin" /> Đang tải yêu cầu nghỉ...
             </div>
           ) : filteredRequests.length === 0 ? (
-            <div className="grid min-h-60 place-items-center rounded-2xl border border-dashed border-slate-200 bg-white px-5 py-10 text-center">
-              <div>
-                <CalendarDays className="mx-auto h-9 w-9 text-slate-300" />
-                <p className="mt-3 font-semibold text-slate-700 text-[15px]">
-                  {searchQuery ? "Không có kết quả phù hợp" : "Bạn chưa có đơn xin nghỉ nào"}
-                </p>
-                <p className="mt-1 text-[13px] text-slate-500">
-                  {searchQuery
-                    ? "Thử tìm kiếm bằng từ khóa hoặc bộ lọc khác."
-                    : "Bấm “Tạo đơn xin nghỉ” để chọn ca và nhập lý do."}
-                </p>
-                {!searchQuery && (
-                  <div className="mt-4 flex justify-center">
-                    <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />} onClick={openForm}>
-                      Tạo đơn xin nghỉ
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </div>
+            <EmptyState
+              title="Không tìm thấy kết quả phù hợp"
+              description="Thử thay đổi từ khóa hoặc bộ lọc"
+              onClear={() => {
+                setActiveTab("all");
+                setSearchQuery("");
+              }}
+              canClear={activeTab !== "all" || Boolean(searchQuery)}
+            />
           ) : (
             <Table
               columns={columns}

@@ -3,6 +3,7 @@ import { Modal } from "../../../../components/FormKit";
 import { Button } from "../../../../components/FormKit";
 import { Field, inputClass } from "../../../../components/PageKit";
 import { LEAVE_TYPES, roleLabel } from "../leaveShared";
+import { validateDate, validateLeaveReason } from "../../../../lib/validators";
 
 const SHIFTS = { "Ca sáng": "06:00 - 12:00", "Ca chiều": "12:00 - 17:00", "Ca tối": "17:00 - 22:00" };
 const DAYS = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
@@ -14,15 +15,21 @@ const EMPTY = { isoDate: "", shiftName: "Ca sáng", leaveType: "emergency", reas
 export default function CreateLeaveModal({ employees, onClose, onSubmit }) {
   const [form, setForm] = useState({ ...EMPTY, employeeId: employees[0]?.id });
   const [error, setError] = useState("");
-  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  const set = (key) => (e) => {
+    setForm({ ...form, [key]: e.target.value });
+    setError("");
+  };
 
   const submit = (e) => {
     e.preventDefault();
-    if (!form.isoDate) return setError("Vui lòng chọn ngày xin nghỉ.");
-    if (!form.reason.trim()) return setError("Vui lòng nhập lý do xin nghỉ.");
+    const dateCheck = validateDate(form.isoDate, { canBePast: false, label: "Ngày xin nghỉ" });
+    if (!dateCheck.valid) return setError(dateCheck.error);
+    const reasonCheck = validateLeaveReason(form.reason);
+    if (!reasonCheck.valid) return setError(reasonCheck.error);
+
     onSubmit({
       ...form,
-      reason: form.reason.trim(),
+      reason: reasonCheck.value,
       shiftDate: dateLabel(form.isoDate),
       shiftTime: SHIFTS[form.shiftName],
       leaveTypeName: LEAVE_TYPES[form.leaveType],

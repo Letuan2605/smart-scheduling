@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { getPayrollSummary, subscribePayroll, computeTotals } from "../../../../services/payrollService";
 import { currentMonth, monthRange } from "../payrollData";
 import { getNow, startOfDay, addDays, toISO, toVN } from "../../../../lib/dateUtils";
-import { stripAccents } from "../../../../lib/formatters";
+import { matchesSearch } from "../../../../lib/searchUtils";
 
 
 /**
@@ -151,20 +151,23 @@ export function usePayrollData() {
   }, [query, rangeError, refreshKey]);
 
   const calculated = !!data;
-  const keyword = stripAccents(search);
-
   const rows = useMemo(
     () =>
       (calculated ? data.rows : [])
         .filter(
           (r) =>
             (contract === "all" || r.contract === contract) &&
-            (!keyword ||
-              stripAccents(r.name).includes(keyword) ||
-              String(r.employeeId || "").toLowerCase().includes(keyword))
+            matchesSearch(search, [
+              r.name,
+              r.employeeId,
+              r.contract,
+              r.role,
+              r.roleTag,
+              ...(Array.isArray(r.roles) ? r.roles : []),
+            ])
         )
         .map((r) => ({ ...r, id: r.employeeId })),
-    [data, calculated, contract, keyword]
+    [data, calculated, contract, search]
   );
 
   const totals = useMemo(() => computeTotals(rows), [rows]);

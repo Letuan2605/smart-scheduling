@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "../../../components/FormKit";
 import { PageCard, Pagination, SearchInput, StatusTabs, Toolbar, Alert, inputClass } from "../../../components/PageKit";
+import { EmptyState } from "../../../components/TableKit";
 import EmployeeModalsContainer from "./EmployeesModals";
 import EmployeeTable from "./components/EmployeeTable";
 import { ROLES, CONTRACTS } from "./employeeShared";
@@ -143,7 +144,15 @@ export default function EmployeeListPage() {
 
         {/* BẢNG */}
         {rows.length === 0 ? (
-          <p className="py-10 text-center text-[15px] text-slate-500">Không có nhân viên phù hợp với bộ lọc hiện tại.</p>
+          <EmptyState
+            title="Không tìm thấy kết quả phù hợp"
+            description="Thử thay đổi từ khóa hoặc bộ lọc"
+            onClear={() => {
+              resetFilters();
+              resetPage();
+            }}
+            canClear={Boolean(canClear)}
+          />
         ) : (
           <EmployeeTable
             pageRows={pageRows}

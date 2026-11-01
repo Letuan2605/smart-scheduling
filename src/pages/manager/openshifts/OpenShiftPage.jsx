@@ -7,7 +7,7 @@
 import { Plus } from "lucide-react";
 import { Button } from "../../../components/FormKit";
 import { PageCard, Pagination, SearchInput, StatusTabs, Toolbar, inputClass } from "../../../components/PageKit";
-import { RowActions, StatusPill } from "../../../components/TableKit";
+import { RowActions, StatusPill, EmptyState } from "../../../components/TableKit";
 import { formatMoney } from "../../../lib/formatters";
 
 import { ROLES, dayLabel, statusOf, weekdayOf, fmtDate } from "../../../services/openShiftService";
@@ -115,9 +115,12 @@ export default function OpenShiftPage() {
         ) : loading ? (
           <p className="py-10 text-center text-[15px] text-slate-500">Đang tải ca trực mở...</p>
         ) : rows.length === 0 ? (
-          <p className="py-10 text-center text-[15px] text-slate-500">
-            {shifts.length === 0 ? "Chưa có ca trực mở nào. Bấm “Mở ca trực” để tạo." : "Không có ca trực mở phù hợp với bộ lọc hiện tại."}
-          </p>
+          <EmptyState
+            title="Không tìm thấy kết quả phù hợp"
+            description="Thử thay đổi từ khóa hoặc bộ lọc"
+            onClear={resetFilters}
+            canClear={Boolean(canClear)}
+          />
         ) : (
           <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full min-w-[960px] border-collapse text-[14px]">

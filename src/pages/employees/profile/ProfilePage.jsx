@@ -31,8 +31,8 @@ import STAFF_LAYOUT from "../../../lib/layoutTokens.js";
 import {
   MAX_AVATAR_SIZE,
   normalizeProfile,
-  validateVietnamesePhone,
 } from "./profileHelpers";
+import { validatePhone, validateAddress } from "../../../lib/validators";
 import { CancelEditModal, ChangePasswordModal } from "./ProfileModals";
 
 export default function ProfilePage() {
@@ -52,6 +52,7 @@ export default function ProfilePage() {
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState("");
   const [phoneError, setPhoneError] = useState("");
+  const [addressError, setAddressError] = useState("");
   const [avatarError, setAvatarError] = useState("");
 
   const [feedback, setFeedback] = useState(null);
@@ -148,22 +149,28 @@ export default function ProfilePage() {
   const handleSave = async (e) => {
     if (e) e.preventDefault();
     setPhoneError("");
+    setAddressError("");
     setAvatarError("");
-    const phoneCheck = validateVietnamesePhone(phone);
+    const phoneCheck = validatePhone(phone);
     if (!phoneCheck.valid) {
       setPhoneError(phoneCheck.error);
+      return;
+    }
+    const addressCheck = validateAddress(address, { required: false, maxLength: 200 });
+    if (!addressCheck.valid) {
+      setAddressError(addressCheck.error);
       return;
     }
 
     setSaving(true);
     try {
-      const updates = { phone: phoneCheck.value, address: address.trim(), avatar: avatarFile, avatar_url: avatarPreview };
+      const updates = { phone: phoneCheck.value, address: addressCheck.value, avatar: avatarFile, avatar_url: avatarPreview };
       const res = await updateMyProfile(updates, user);
       const updated = normalizeProfile(res, user);
       const empId = user?.employeeId || user?.id;
       if (empId) {
         try {
-          await updateEmployee(empId, { phone: phoneCheck.value, address: address.trim(), avatar: avatarPreview });
+          await updateEmployee(empId, { phone: phoneCheck.value, address: addressCheck.value, avatar: avatarPreview });
         } catch { /* ignore */ }
       }
       setProfile(updated);
@@ -401,15 +408,25 @@ export default function ProfilePage() {
                       </span>
                     </div>
                   ) : (
-                    <div className="relative">
-                      <MapPin className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                      <textarea
-                        rows={3}
-                        value={address}
-                        onChange={(e) => setAddress(e.target.value)}
-                        placeholder="Nhập địa chỉ cư trú của bạn..."
-                        className="w-full resize-none rounded-xl border border-[#CBE3F0] bg-white pl-9 pr-3 py-2.5 text-[14px] text-slate-900 outline-none transition focus:border-[#0F172A] focus:ring-2 focus:ring-[#0F172A]/15 leading-relaxed"
-                      />
+                    <div>
+                      <div className="relative">
+                        <MapPin className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                        <textarea
+                          rows={3}
+                          value={address}
+                          onChange={(e) => {
+                            setAddress(e.target.value);
+                            if (addressError) setAddressError("");
+                          }}
+                          placeholder="Nhập địa chỉ cư trú của bạn..."
+                          className={`w-full resize-none rounded-xl border bg-white pl-9 pr-3 py-2.5 text-[14px] text-slate-900 outline-none transition leading-relaxed ${
+                            addressError
+                              ? "border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-200"
+                              : "border-[#CBE3F0] focus:border-[#0F172A] focus:ring-2 focus:ring-[#0F172A]/15"
+                          }`}
+                        />
+                      </div>
+                      {addressError && <p className="mt-1 text-[12.5px] text-rose-600 font-medium">{addressError}</p>}
                     </div>
                   )}
                 </div>

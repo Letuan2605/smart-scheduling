@@ -16,7 +16,7 @@ import {
 } from "../../../../services/leaveService";
 import { employeeRoster } from "../../../../services/scheduleService";
 import { DEFAULT_FILTERS, PAGE_SIZES } from "../leaveShared";
-import { stripAccents } from "../../../../lib/formatters";
+import { matchesSearch } from "../../../../lib/searchUtils";
 
 const loadSaved = () => {
   try {
@@ -177,16 +177,23 @@ export function useLeaveRequests() {
   };
 
   const baseFiltered = useMemo(() => {
-    const q = stripAccents(filters.q);
     return requests.filter(
       (r) =>
         (filters.role === "all" ||
           (r.roles ? r.roles.includes(filters.role) : (r.roleTag === filters.role || r.employeeRole === filters.role))) &&
         (filters.type === "all" || r.leaveType === filters.type) &&
-        (!q ||
-          [r.employeeName, r.id, r.employeeId, r.reason, r.shiftName].some((v) =>
-            stripAccents(v).includes(q)
-          ))
+        matchesSearch(filters.q, [
+          r.employeeName,
+          r.id,
+          r.employeeId,
+          r.reason,
+          r.shiftName,
+          r.roleTag,
+          r.employeeRole,
+          ...(Array.isArray(r.roles) ? r.roles : []),
+          r.date,
+          r.leaveType,
+        ])
     );
   }, [requests, filters.q, filters.role, filters.type]);
 
