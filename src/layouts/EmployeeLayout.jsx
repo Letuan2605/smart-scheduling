@@ -12,7 +12,7 @@ import { useAuth } from "../context/AuthContext";
 import { NotificationBell, Logo, MenuIcon } from "../components/NoticeKit";
 import AppShell from "../components/AppShell";
 import { getTodayAttendanceStatus, subscribeAttendance } from "../services/attendanceService";
-import { getNow } from "../lib/dateUtils";
+import { getNow, isDemoNowActive, isDemoGpsActive, clearDemoNow } from "../lib/dateUtils";
 
 
 const ACTIVE_PILL = "bg-[#CBE3F0] font-medium text-[#0F172A] shadow-2xs";
@@ -212,6 +212,23 @@ export default function EmployeeLayout() {
             </svg>
           </IconButton>
           <LiveClock />
+          {/* BACKEND: bỏ cờ demo, dùng giờ máy chủ */}
+          {isDemoNowActive() && (
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-[11.5px] font-medium text-amber-900">
+              <span>Giờ demo{isDemoGpsActive() ? " · GPS demo" : ""}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  clearDemoNow();
+                  window.location.href = window.location.pathname;
+                }}
+                className="underline hover:text-amber-950 font-semibold cursor-pointer ml-0.5"
+                title="Thoát giờ demo"
+              >
+                Thoát giờ demo
+              </button>
+            </span>
+          )}
         </>
       }
       headerSearch={

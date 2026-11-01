@@ -339,7 +339,7 @@ export default function AttendancePage() {
         return {
           ...col,
           render: (r) => (
-            <span className="inline-flex items-center gap-1.5 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 flex-nowrap">
               {col.render(r)}
               {r.hasExplanation && (
                 <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-800 border border-sky-200 whitespace-nowrap">

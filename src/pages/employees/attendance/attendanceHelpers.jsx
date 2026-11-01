@@ -17,9 +17,9 @@ export const STATUS_MAP = {
   late: { label: "Đi trễ", tone: "warning" },
   early_departure: { label: "Về sớm", tone: "warning" },
   absent: { label: "Vắng mặt", tone: "danger" },
-  missing_checkout: { label: "Missing-Checkout", tone: "danger" },
-  missing_check_out: { label: "Missing-Checkout", tone: "danger" },
-  on_leave: { label: "Nghỉ phép", tone: "neutral" },
+  missing_checkout: { label: "Thiếu giờ ra", tone: "danger" },
+  missing_check_out: { label: "Thiếu giờ ra", tone: "danger" },
+  on_leave: { label: "Nghỉ phép", tone: "info" },
   upcoming: { label: "Chưa diễn ra", tone: "neutral" },
   in_progress: { label: "Đang diễn ra", tone: "info" },
   checked_in: { label: "Đang diễn ra", tone: "info" },
@@ -44,24 +44,40 @@ export function getMonday(date) {
 }
 
 /**
- * Định dạng giờ phút hiển thị
+ * Định dạng giờ phút hiển thị HH:mm
  */
 export function formatClock(val) {
   if (!val) return "--:--";
-  const str = String(val);
-  const match = str.match(/(?:T|\s)?(\d{2}:\d{2}(?::\d{2})?)/);
-  if (match) return match[1].slice(0, 8);
+  const str = String(val).trim();
+  const match = str.match(/(\d{2}:\d{2})/);
+  if (match) return match[1];
   const d = new Date(val);
-  return Number.isNaN(d.getTime()) ? str : d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  if (!Number.isNaN(d.getTime())) {
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return `${hh}:${mm}`;
+  }
+  return str.slice(0, 5);
 }
 
 /**
- * Định dạng ngày hiển thị tiếng Việt
+ * Định dạng ngày hiển thị dd/MM/yyyy
  */
 export function formatDate(val) {
-  const d = new Date(String(val).slice(0, 10) + "T00:00:00");
-  if (Number.isNaN(d.getTime())) return String(val || "—");
-  return d.toLocaleDateString("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+  if (!val) return "—";
+  const str = String(val).slice(0, 10);
+  const parts = str.split("-");
+  if (parts.length === 3) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  const d = new Date(val);
+  if (!Number.isNaN(d.getTime())) {
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
+  return String(val);
 }
 
 /**

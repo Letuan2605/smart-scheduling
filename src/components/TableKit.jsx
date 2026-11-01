@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Pagination } from "./PageKit.jsx";
+import { getAttendanceStatusInfo } from "../lib/statusLabels.js";
 
 // ---------- initialsOf ----------
 export const initialsOf = (name = "") => {
@@ -54,23 +55,35 @@ const TONES = {
   blue: { bg: "bg-blue-50 text-blue-700", dot: "bg-blue-500" },
 };
 
-export function StatusPill({ hex = "#94a3b8", tone, children, className = "" }) {
-  const toneCfg = tone ? TONES[tone] || TONES.neutral : null;
-  const styleObj = !tone && hex ? { backgroundColor: `${hex}1a`, color: "#1e293b" } : undefined;
-  const dotColor = !tone && hex ? { backgroundColor: hex } : undefined;
+export function StatusPill({ hex = "#94a3b8", tone, status, fixed = false, children, className = "" }) {
+  let displayLabel = children;
+  let effectiveTone = tone;
+  let effectiveHex = hex;
+
+  if (status) {
+    const info = getAttendanceStatusInfo(status);
+    displayLabel = children || info.label;
+    effectiveTone = tone || info.tone;
+    effectiveHex = hex || info.hex;
+  }
+
+  const toneCfg = effectiveTone ? TONES[effectiveTone] || TONES.neutral : null;
+  const styleObj = !effectiveTone && effectiveHex ? { backgroundColor: `${effectiveHex}1a`, color: "#1e293b" } : undefined;
+  const dotColor = !effectiveTone && effectiveHex ? { backgroundColor: effectiveHex } : undefined;
+  const fixedClasses = fixed ? "min-w-[125px] h-7 justify-center px-3" : "px-2.5 py-0.5";
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-medium ${
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full text-[12px] font-medium ${
         toneCfg ? toneCfg.bg : ""
-      } ${className}`}
+      } ${fixedClasses} ${className}`}
       style={styleObj}
     >
       <span
         className={`h-1.5 w-1.5 shrink-0 rounded-full ${toneCfg ? toneCfg.dot : ""}`}
         style={dotColor}
       />
-      {children}
+      <span>{displayLabel}</span>
     </span>
   );
 }

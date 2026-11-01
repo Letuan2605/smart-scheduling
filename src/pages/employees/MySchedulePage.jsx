@@ -475,7 +475,7 @@ export default function MySchedulePage() {
     const d = headerInfo.date;
     const dayName = VI_DAYS[d.getDay()];
     const dateStr = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
-    const isToday = toISO(d) === toISO(new Date());
+    const isToday = toISO(d) === toISO(getNow());
 
     return (
       <div className={`flex flex-col items-center justify-center py-1.5 ${isToday ? "text-[#0F172A]" : "text-slate-800"}`}>
@@ -577,7 +577,7 @@ export default function MySchedulePage() {
       const iso = toISO(curDate);
       const dayName = VI_DAYS[curDate.getDay()];
       const dateVn = `${String(curDate.getDate()).padStart(2, "0")}/${String(curDate.getMonth() + 1).padStart(2, "0")}`;
-      const isToday = iso === toISO(new Date());
+      const isToday = iso === toISO(getNow());
 
       const shiftsForDay = myShifts.filter((s) => s.date === iso);
       const leavesForDay = approvedLeaves.filter((l) => l.isoDate === iso);

@@ -39,11 +39,11 @@ import { checkLocationWithinRadius } from "../../../lib/geoUtils";
 import { PageCard, PageHeader, StatStrip } from "../../../components/PageKit";
 import { Button } from "../../../components/FormKit";
 import { StatusTabs } from "../../../components/PageKit";
-import { Table } from "../../../components/TableKit";
-import { StatusBadge } from "../../../components/TableKit";
+import { Table, StatusBadge } from "../../../components/TableKit";
 import { getShiftColors } from "../../../lib/shiftColors.js";
 import STAFF_LAYOUT from "../../../lib/layoutTokens.js";
-import { getNow } from "../../../lib/dateUtils.js";
+import { getNow, isDemoGpsActive } from "../../../lib/dateUtils.js";
+import { getAttendanceStatusInfo, isEligibleForExplanation } from "../../../lib/statusLabels.js";
 
 import {
   TIME_TABS,
@@ -118,13 +118,36 @@ export default function AttendancePage() {
     toastTimerRef.current = setTimeout(() => setToast(null), 4000);
   }, []);
 
-  // Định vị sơ bộ
+  // Định vị sơ bộ với 5 trạng thái chuẩn và hỗ trợ cờ demo ?gps=store
   const requestLocation = useCallback(() => {
+    // Nếu có cờ ?gps=store: đặt toạ độ trùng cửa hàng
+    if (isDemoGpsActive()) {
+      const cfg = configRef.current;
+      const coords = {
+        latitude: cfg.store_latitude ?? 10.7769,
+        longitude: cfg.store_longitude ?? 106.7009,
+        accuracy: 5,
+      };
+      setLocationCoords(coords);
+      setLocationDistance(0);
+      setLocationStatus("in_area");
+      setLocationError("");
+      return;
+    }
+
+    const cfg = configRef.current;
+    if (cfg?.store_latitude == null || cfg?.store_longitude == null) {
+      setLocationStatus("no_store_config");
+      setLocationError("Chưa cấu hình vị trí cửa hàng.");
+      return;
+    }
+
     if (!navigator.geolocation) {
-      setLocationStatus("unsupported");
+      setLocationStatus("denied");
       setLocationError("Trình duyệt không hỗ trợ định vị GPS.");
       return;
     }
+
     setLocationStatus("checking");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -135,19 +158,26 @@ export default function AttendancePage() {
         };
         setLocationCoords(coords);
         const geo = checkLocationWithinRadius(coords, configRef.current);
-        setLocationDistance(geo.distance_meters);
-        if (geo.allowed) {
-          setLocationStatus("in_area");
-          setLocationError("");
+        if (geo.distance_meters != null && !isNaN(geo.distance_meters)) {
+          setLocationDistance(geo.distance_meters);
+          if (geo.allowed) {
+            setLocationStatus("in_area");
+            setLocationError("");
+          } else {
+            setLocationStatus("out_of_area");
+            setLocationError(`Bạn đang ở ngoài khu vực cho phép (cách ${geo.distance_meters} m, bán kính ${geo.allowed_radius_meters} m).`);
+          }
         } else {
-          setLocationStatus("out_of_area");
-          setLocationError("Bạn đang ở ngoài khu vực cho phép.");
+          setLocationStatus("no_store_config");
+          setLocationError("Chưa cấu hình vị trí cửa hàng.");
         }
       },
       (err) => {
         setLocationStatus("denied");
+        setLocationCoords(null);
+        setLocationDistance(null);
         if (err.code === 1) {
-          setLocationError("Bạn chưa bật quyền vị trí. Vui lòng cấp quyền trong cài đặt trình duyệt để chấm công.");
+          setLocationError("Chưa cấp quyền vị trí. Vui lòng cấp quyền trong cài đặt trình duyệt để chấm công.");
         } else {
           setLocationError("Không lấy được vị trí hiện tại. Hãy kiểm tra GPS hoặc kết nối mạng.");
         }
@@ -158,15 +188,26 @@ export default function AttendancePage() {
 
   // Cập nhật khoảng cách khi vị trí hoặc config thay đổi
   useEffect(() => {
+    if (isDemoGpsActive()) {
+      setLocationDistance(0);
+      setLocationStatus("in_area");
+      setLocationError("");
+      return;
+    }
     if (locationCoords) {
       const geo = checkLocationWithinRadius(locationCoords, config);
-      setLocationDistance(geo.distance_meters);
-      if (geo.allowed) {
-        setLocationStatus("in_area");
-        setLocationError("");
+      if (geo.distance_meters != null && !isNaN(geo.distance_meters)) {
+        setLocationDistance(geo.distance_meters);
+        if (geo.allowed) {
+          setLocationStatus("in_area");
+          setLocationError("");
+        } else {
+          setLocationStatus("out_of_area");
+          setLocationError(`Bạn đang ở ngoài khu vực cho phép (cách ${geo.distance_meters} m, bán kính ${geo.allowed_radius_meters} m).`);
+        }
       } else {
-        setLocationStatus("out_of_area");
-        setLocationError("Bạn đang ở ngoài khu vực cho phép.");
+        setLocationStatus("no_store_config");
+        setLocationError("Chưa cấu hình vị trí cửa hàng.");
       }
     }
   }, [config, locationCoords]);
@@ -364,7 +405,7 @@ export default function AttendancePage() {
         return;
       }
 
-      const sTime = res?.serverTime || formatClock(new Date());
+      const sTime = res?.serverTime || formatClock(getNow());
       const wMinutes = res?.workedMinutes;
       await loadData(false);
 
@@ -389,13 +430,10 @@ export default function AttendancePage() {
     }
   };
 
-  // Ca đủ điều kiện giải trình (Missing-Checkout hoặc Absent đã qua)
+  // Ca đủ điều kiện giải trình (Đi trễ, Về sớm, Vắng mặt, Thiếu giờ ra)
   const eligibleShiftsForExplanation = useMemo(() => {
     return records.filter((r) => {
-      const rawSt = String(r.status || "").toLowerCase();
-      const isMissingCheckout = rawSt === "missing_checkout" || rawSt === "missing_check_out";
-      const isAbsent = rawSt === "absent" || (!r.checkIn && !r.check_in_at);
-      if (!isMissingCheckout && !isAbsent) return false;
+      if (!isEligibleForExplanation(r.status)) return false;
       if (r.locked) return false;
       const safeExps = Array.isArray(myExplanations) ? myExplanations : [];
       const hasPending = safeExps.some(
@@ -482,53 +520,79 @@ export default function AttendancePage() {
     }
   };
 
+  // Bộ lọc lịch sử (tuân thủ getNow() thay cho new Date())
+  const filteredRecords = useMemo(() => {
+    const today = getNow();
+    const currentMonth = today.getMonth();
+    const currentYear = today.getFullYear();
+    const weekMonday = getMonday(today);
+    const nextSunday = new Date(weekMonday);
+    nextSunday.setDate(weekMonday.getDate() + 6);
+    nextSunday.setHours(23, 59, 59, 999);
+
+    return records.filter((r) => {
+      const rDate = new Date(String(r.shift?.date || r.check_in_at || r.iso).slice(0, 10) + "T00:00:00");
+      if (activeTab === "month") {
+        if (rDate.getMonth() !== currentMonth || rDate.getFullYear() !== currentYear) return false;
+      } else if (activeTab === "week") {
+        if (rDate < weekMonday || rDate > nextSunday) return false;
+      }
+
+      if (searchQuery.trim()) {
+        const q = stripAccents(searchQuery);
+        const shiftName = stripAccents(r.shift?.shift_name || r.shiftName || "");
+        const dateStr = formatDate(r.shift?.date || r.check_in_at || r.iso);
+        const statusText = stripAccents(STATUS_MAP[r.status]?.label || r.status || "");
+        if (!shiftName.includes(q) && !stripAccents(dateStr).includes(q) && !statusText.includes(q)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [records, activeTab, searchQuery]);
+
   // ---------------------------------------------------------------------------
-  // 1. DẢI 4 THẺ THỐNG KÊ (STATSTRIP) CHUẨN DESIGN SYSTEM "LỊCH CỦA TÔI"
+  // 1. DẢI 4 THẺ THỐNG KÊ (STATSTRIP) ĐẾM TỪ ĐÚNG DANH SÁCH HIỂN THỊ
   // ---------------------------------------------------------------------------
   const statItems = useMemo(() => {
-    const currentMonth = new Date().getMonth();
-    const currentYear = new Date().getFullYear();
-    const monthName = `Tháng ${currentMonth + 1}/${currentYear}`;
-
-    let totalMonthMinutes = 0;
+    let totalMinutes = 0;
     let countedShifts = 0;
     let completedShifts = 0;
     let onTimeShifts = 0;
     let lateCount = 0;
 
-    records.forEach((r) => {
-      const d = new Date(r.shift?.date || r.check_in_at || "");
-      if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
-        const mins = Number(r.total_working_minutes) || Number(r.workedMinutes) || 0;
-        if (mins > 0) {
-          totalMonthMinutes += mins;
-          countedShifts += 1;
+    filteredRecords.forEach((r) => {
+      const mins = Number(r.total_working_minutes) || Number(r.workedMinutes) || Number(r.actualMin) || 0;
+      if (mins > 0) {
+        totalMinutes += mins;
+        countedShifts += 1;
+      }
+      const s = String(r.status || "").toLowerCase().replace(/[\s-]+/g, "_");
+      if (["completed", "checked_out", "on_time", "late", "early_departure", "missing_checkout"].includes(s) || (r.check_out_at && r.check_in_at)) {
+        completedShifts += 1;
+        if (s === "on_time" || s === "completed" || (s === "checked_out" && !r.late_minutes && !r.early_minutes)) {
+          onTimeShifts += 1;
         }
-        const s = String(r.status || "").toLowerCase();
-        if (["completed", "checked_out", "on_time", "late", "early_departure"].includes(s) || (r.check_out_at && r.check_in_at)) {
-          completedShifts += 1;
-          if (s === "on_time" || s === "completed" || (s === "checked_out" && !r.late_minutes && !r.early_minutes)) {
-            onTimeShifts += 1;
-          }
-          if (s === "late" || (r.late_minutes && r.late_minutes > 0)) {
-            lateCount += 1;
-          }
+        if (s === "late" || (r.late_minutes && r.late_minutes > 0) || r.lateMin > 0) {
+          lateCount += 1;
         }
       }
     });
 
-    const totalHours = (totalMonthMinutes / 60).toFixed(1);
+    const totalHours = (totalMinutes / 60).toFixed(1);
     const latePct = completedShifts > 0 ? Math.round((lateCount / completedShifts) * 100) : 0;
     const safeExps = Array.isArray(myExplanations) ? myExplanations : [];
     const pendingExplanations = safeExps.filter((e) => e.status === "pending");
     const approvedExplanations = safeExps.filter((e) => e.status === "approved");
 
+    const tabLabel = activeTab === "month" ? "tháng này" : activeTab === "week" ? "tuần này" : "đang xem";
+
     return [
       {
         key: "total-hours",
-        label: "Tổng giờ làm tháng này",
+        label: `Tổng giờ làm (${tabLabel})`,
         value: `${totalHours} giờ`,
-        note: monthName,
+        note: `Tính trên ${filteredRecords.length} ca`,
         dot: "#2B9FCF",
         icon: <Clock className="w-4 h-4 text-[#0F172A]" />,
         footer: (
@@ -556,7 +620,7 @@ export default function AttendancePage() {
         key: "late-count",
         label: "Số lần đi trễ",
         value: `${lateCount} lần`,
-        note: "Trong tháng này",
+        note: `Tỷ lệ ${latePct}%`,
         dot: "#E76F51",
         icon: <AlertCircle className="w-4 h-4 text-[#0F172A]" />,
         footer: (
@@ -581,38 +645,7 @@ export default function AttendancePage() {
         ),
       },
     ];
-  }, [records, myExplanations]);
-
-  // Bộ lọc lịch sử
-  const filteredRecords = useMemo(() => {
-    const today = new Date();
-    const currentMonth = today.getMonth();
-    const currentYear = today.getFullYear();
-    const weekMonday = getMonday(today);
-    const nextSunday = new Date(weekMonday);
-    nextSunday.setDate(weekMonday.getDate() + 6);
-    nextSunday.setHours(23, 59, 59, 999);
-
-    return records.filter((r) => {
-      const rDate = new Date(String(r.shift?.date || r.check_in_at).slice(0, 10) + "T00:00:00");
-      if (activeTab === "month") {
-        if (rDate.getMonth() !== currentMonth || rDate.getFullYear() !== currentYear) return false;
-      } else if (activeTab === "week") {
-        if (rDate < weekMonday || rDate > nextSunday) return false;
-      }
-
-      if (searchQuery.trim()) {
-        const q = stripAccents(searchQuery);
-        const shiftName = stripAccents(r.shift?.shift_name || r.shiftName || "");
-        const dateStr = formatDate(r.shift?.date || r.check_in_at);
-        const statusText = stripAccents(STATUS_MAP[r.status]?.label || r.status || "");
-        if (!shiftName.includes(q) && !stripAccents(dateStr).includes(q) && !statusText.includes(q)) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [records, activeTab, searchQuery]);
+  }, [filteredRecords, myExplanations, activeTab]);
 
   // Bộ lọc danh sách giải trình
   const filteredExplanations = useMemo(() => {
@@ -712,12 +745,13 @@ export default function AttendancePage() {
         width: "16%",
         align: "center",
         render: (row) => {
-          const st = STATUS_MAP[row.status] || { label: row.status || "Chưa rõ", tone: "neutral" };
-          const isMissingCheckout = row.status === "missing_checkout" || row.status === "missing_check_out";
+          const st = getAttendanceStatusInfo(row.status);
+          const rawSt = String(row.status || "").toLowerCase().replace(/[\s-]+/g, "_");
+          const isMissingCheckout = rawSt === "missing_checkout";
           return (
             <div className="flex flex-col items-center gap-0.5">
               <div className="flex items-center gap-1">
-                <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+                <StatusBadge status={row.status} fixed>{st.label}</StatusBadge>
                 {row.adjusted && (
                   <span className="rounded bg-amber-50 px-1 py-0.5 text-[10.5px] font-medium text-amber-700 border border-amber-200">
                     Đã chỉnh sửa
@@ -750,7 +784,7 @@ export default function AttendancePage() {
                 e.stopPropagation();
                 handleOpenCreateExplanation(row);
               }}
-              className="text-[12px] h-7 px-2 cursor-pointer"
+              className="text-[12px] h-7 px-2.5 whitespace-nowrap cursor-pointer inline-flex items-center justify-center"
             >
               Giải trình
             </Button>
@@ -1096,12 +1130,16 @@ export default function AttendancePage() {
                       <div className="flex items-center justify-between gap-2">
                         <p className="font-semibold">
                           {locationStatus === "checking"
-                            ? "Đang xác định vị trí…"
+                            ? "Đang lấy vị trí..."
+                            : locationStatus === "no_store_config"
+                            ? "Chưa cấu hình vị trí cửa hàng"
+                            : locationStatus === "denied"
+                            ? "Chưa cấp quyền vị trí"
                             : locationStatus === "in_area"
-                            ? `Đang ở trong khu vực cho phép ${locationDistance != null ? `(cách tiệm ${locationDistance} m)` : ""}`
-                            : locationStatus === "out_of_area"
-                            ? `Đang ở ngoài khu vực cho phép ${locationDistance != null ? `(cách tiệm ${locationDistance} m)` : ""}`
-                            : "Chưa bật quyền vị trí"}
+                            ? `Trong khu vực cho phép ${locationDistance != null ? `(cách ${locationDistance} m)` : ""}`
+                            : locationStatus === "out_of_area" && locationDistance != null
+                            ? `Ngoài khu vực cho phép (cách ${locationDistance} m, bán kính ${config.allowed_radius_meters || 200} m)`
+                            : "Đang lấy vị trí..."}
                         </p>
                         <button
                           type="button"
@@ -1112,7 +1150,13 @@ export default function AttendancePage() {
                           <RefreshCw className="h-3 w-3" /> Lấy lại vị trí
                         </button>
                       </div>
-                      {locationError && <p className="text-[12px] text-rose-600 leading-normal">{locationError}</p>}
+                      {locationStatus === "denied" ? (
+                        <p className="text-[12px] text-amber-800 leading-normal bg-amber-50 p-2 rounded-lg border border-amber-200">
+                          {locationError || "Chưa cấp quyền vị trí."} Vui lòng cho phép quyền vị trí trong cài đặt trình duyệt để thực hiện chấm công.
+                        </p>
+                      ) : locationError ? (
+                        <p className="text-[12px] text-rose-600 leading-normal">{locationError}</p>
+                      ) : null}
                       <p className="text-[11.5px] text-slate-500">
                         Bán kính hợp lệ: {config.allowed_radius_meters || 200} m quanh cửa hàng.
                       </p>

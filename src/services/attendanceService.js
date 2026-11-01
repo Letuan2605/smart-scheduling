@@ -22,7 +22,7 @@ import {
   getMockAttendanceRows,
 } from "../mocks/attendanceMock.js";
 import { getCurrentUser } from "./authService.js";
-import { getNow, toISO } from "../lib/dateUtils.js";
+import { getNow, toISO, toVN } from "../lib/dateUtils.js";
 import { getSavedSchedules } from "../mocks/scheduleMock.js";
 import { STANDARD_SHIFTS } from "../lib/scheduleHelpers.js";
 
@@ -44,10 +44,13 @@ export function getTodayAttendanceStatus(empId) {
   const sched = getSavedSchedules("2026-10-26");
   let todayShift = null;
 
+  const DAY_IDS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+  const dayIndex = (now.getDay() + 6) % 7;
+  const currentDayId = DAY_IDS[dayIndex];
+
   // Lấy ca phân công của nhân viên hôm nay
   Object.values(sched).forEach((slot) => {
-    // Thứ 7 ngày 2026-10-31
-    if (slot.dayId === "T7") {
+    if (slot.dayId === currentDayId) {
       const match = slot.assigned?.find((e) => e.id === uid);
       if (match) {
         const def = STANDARD_SHIFTS.find((d) => d.id === slot.shiftId);
@@ -78,7 +81,7 @@ export function getTodayAttendanceStatus(empId) {
 
   // Kiểm tra nhật ký chấm công thực tế
   const rows = getMockAttendanceRows();
-  const attRow = rows.find((r) => r.employeeId === uid && (r.iso === todayIso || r.date === "31/10/2026"));
+  const attRow = rows.find((r) => r.employeeId === uid && (r.iso === todayIso || r.date === toVN(todayIso) || r.date === "31/10/2026"));
   const isCheckedIn = Boolean(attRow?.checkIn);
   const isCheckedOut = Boolean(attRow?.checkOut);
 
@@ -130,7 +133,7 @@ export function getTodayAttendanceStatus(empId) {
  */
 export async function staffCheckInToday({ employeeId, shiftName }) {
   // BACKEND: Nhân viên check-in ca hôm nay (lưu tọa độ GPS, ảnh check-in và thời gian thực tế vào bảng attendance_logs)
-  const now = new Date();
+  const now = getNow();
   const hh = String(now.getHours()).padStart(2, "0");
   const mm = String(now.getMinutes()).padStart(2, "0");
   const timeStr = `${hh}:${mm}`;

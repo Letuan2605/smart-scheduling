@@ -275,7 +275,7 @@ export default function AvailabilityPage() {
     }
   };
 
-  const todayIso = toISO(new Date());
+  const todayIso = toISO(getNow());
 
   // Tính toán thời gian hạn chót và số giờ còn lại
   const deadlineInfo = useMemo(() => {

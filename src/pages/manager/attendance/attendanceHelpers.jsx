@@ -192,7 +192,7 @@ export function getAttendanceColumns({ onOpenDetail }) {
       label: "Trạng thái",
       render: (r) => (
         <span className="inline-flex items-center gap-2">
-          <StatusPill hex={STATUS_HEX[r.status]}>{STATUS_VI[r.status] ?? r.status}</StatusPill>
+          <StatusPill status={r.status} fixed>{STATUS_VI[r.status] ?? r.status}</StatusPill>
           {r.adjusted && <span title="Đã chỉnh sửa" className="text-[12px] text-slate-500">✎ Đã sửa</span>}
         </span>
       ),

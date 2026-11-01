@@ -6,6 +6,10 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert";
+import { setDemoNow } from "../src/lib/dateUtils.js";
+
+// Khởi tạo mốc thời gian chuẩn demo 31/10 11:50:00 cho suite kiểm tra nhất quán
+setDemoNow("2026-10-31T11:50:00");
 
 import {
   mockEmployees,
@@ -569,5 +573,34 @@ describe("9. Thử nghiệm tự động Staff UI & Đồng bộ Manager SSOT", 
         );
       });
     }
+  });
+});
+
+describe("10. Kiểm tra Dữ liệu động theo giờ hệ thống (Dynamic Time SSOT)", () => {
+  it("Đổi now = Thứ Hai 07:00: không có chấm công tương lai, ca phân bổ khớp đăng ký/ràng buộc", () => {
+    // Đổi mốc thời gian sang Thứ Hai 07:00
+    setDemoNow("2026-11-02T07:00:00");
+    const attRows = getMockAttendanceRows("2026-11-02");
+
+    // 1. Kiểm tra không có chấm công ca tương lai
+    const futureShifts = attRows.filter((r) => r.iso > "2026-11-02" || (r.iso === "2026-11-02" && r.shiftName !== "Ca sáng"));
+    assert(futureShifts.length > 0, "Phải có danh sách ca tương lai trong tuần");
+    futureShifts.forEach((r) => {
+      assert.strictEqual(r.status, "Upcoming", `Ca tương lai ${r.id} (${r.date} ${r.shiftName}) phải có trạng thái Upcoming`);
+      assert.strictEqual(r.actualMin, 0, `Ca tương lai ${r.id} không được có giờ làm thực tế`);
+      assert.strictEqual(r.checkIn, "", `Ca tương lai ${r.id} không được có check-in`);
+      assert.strictEqual(r.checkOut, "", `Ca tương lai ${r.id} không được có check-out`);
+    });
+
+    // 2. Ca phân bổ trên lịch vẫn đủ 23 ca
+    const sched = getSavedSchedules("2026-11-02");
+    let totalAssigned = 0;
+    Object.values(sched).forEach((slot) => {
+      totalAssigned += slot.assigned?.length || 0;
+    });
+    assert.strictEqual(totalAssigned, 23, "Lịch tuần mới vẫn phân bổ đủ 23 ca");
+
+    // Khôi phục lại mốc demo 31/10 11:50:00 cho các môi trường khác
+    setDemoNow("2026-10-31T11:50:00");
   });
 });

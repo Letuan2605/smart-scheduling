@@ -41,25 +41,94 @@ export function formatDateVN(isoString) {
 
 export const toVN = formatDateVN;
 
-// BACKEND: bỏ DEMO_NOW, dùng giờ máy chủ
+// BACKEND: bỏ cờ demo, dùng giờ máy chủ
 export const DEFAULT_DEMO_NOW = "2026-10-31T11:50:00";
 export const STORAGE_KEY_DEMO_NOW = "SMART_SCHEDULING_DEMO_NOW";
+export const STORAGE_KEY_DEMO_GPS = "SMART_SCHEDULING_DEMO_GPS";
+
 let inMemoryDemoNow = null;
-const demoBaseMs = new Date(DEFAULT_DEMO_NOW).getTime();
-const pageLoadTimestamp = Date.now();
+
+// Tự động nhận cờ demo từ URL query parameters nếu có
+if (typeof window !== "undefined" && window.location?.search) {
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    const nowParam = sp.get("now");
+    if (nowParam) {
+      const isoVal = nowParam.length === 16 ? `${nowParam}:00` : nowParam;
+      localStorage.setItem(STORAGE_KEY_DEMO_NOW, isoVal);
+    }
+    const gpsParam = sp.get("gps");
+    if (gpsParam) {
+      localStorage.setItem(STORAGE_KEY_DEMO_GPS, gpsParam);
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Kiểm tra cờ giờ demo có đang hoạt động hay không
+ */
+export function isDemoNowActive() {
+  if (inMemoryDemoNow !== null) return true;
+  if (typeof window !== "undefined" && window.location?.search?.includes("now=")) return true;
+  if (typeof localStorage !== "undefined") {
+    try {
+      return Boolean(localStorage.getItem(STORAGE_KEY_DEMO_NOW));
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+/**
+ * Kiểm tra cờ GPS demo (?gps=store) có đang hoạt động hay không
+ */
+export function isDemoGpsActive() {
+  if (typeof window !== "undefined" && window.location?.search?.includes("gps=store")) {
+    return true;
+  }
+  if (typeof localStorage !== "undefined") {
+    try {
+      return localStorage.getItem(STORAGE_KEY_DEMO_GPS) === "store";
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
 
 /**
  * Lấy mốc thời gian hiện tại của hệ thống.
- * Mặc định: DEMO_NOW (2026-10-31T11:50:00) + thời gian đã trôi từ lúc tải trang (F5 là về 11:50).
+ * Mặc định: new Date() thật của máy.
+ * Khi bật cờ ?now=... hoặc lưu localStorage: lấy mốc giờ demo đã cấu hình.
+ * // BACKEND: bỏ cờ demo, dùng giờ máy chủ
  */
 export function getNow() {
-  if (inMemoryDemoNow) return inMemoryDemoNow;
-  // BACKEND: bỏ DEMO_NOW, dùng giờ máy chủ
-  const elapsed = Date.now() - pageLoadTimestamp;
-  return new Date(demoBaseMs + elapsed);
+  if (inMemoryDemoNow) {
+    return new Date(inMemoryDemoNow.getTime());
+  }
+  if (typeof localStorage !== "undefined") {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY_DEMO_NOW);
+      if (stored) {
+        const parsed = new Date(stored);
+        if (!isNaN(parsed.getTime())) return parsed;
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  // Mặc định là giờ máy thật
+  return new Date();
 }
 
 export function setDemoNow(isoOrDate) {
+  if (!isoOrDate) {
+    inMemoryDemoNow = null;
+    return;
+  }
   const d = new Date(isoOrDate);
   inMemoryDemoNow = d;
   if (typeof localStorage !== "undefined") {
@@ -76,6 +145,7 @@ export function clearDemoNow() {
   if (typeof localStorage !== "undefined") {
     try {
       localStorage.removeItem(STORAGE_KEY_DEMO_NOW);
+      localStorage.removeItem(STORAGE_KEY_DEMO_GPS);
     } catch {
       /* ignore */
     }
@@ -90,6 +160,11 @@ export default {
   toISO,
   formatDateVN,
   toVN,
+  DEFAULT_DEMO_NOW,
+  STORAGE_KEY_DEMO_NOW,
+  STORAGE_KEY_DEMO_GPS,
+  isDemoNowActive,
+  isDemoGpsActive,
   getNow,
   setDemoNow,
   clearDemoNow,

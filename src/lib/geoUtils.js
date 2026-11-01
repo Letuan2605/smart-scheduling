@@ -13,6 +13,14 @@ export function getDefaultAttendanceConfig() {
 }
 
 export function distanceInMeters(latitude1, longitude1, latitude2, longitude2) {
+  if (
+    latitude1 == null || isNaN(Number(latitude1)) ||
+    longitude1 == null || isNaN(Number(longitude1)) ||
+    latitude2 == null || isNaN(Number(latitude2)) ||
+    longitude2 == null || isNaN(Number(longitude2))
+  ) {
+    return null;
+  }
   const radians = (degrees) => degrees * (Math.PI / 180);
   const earthRadius = 6371000;
   const latitudeDelta = radians(latitude2 - latitude1);
@@ -43,12 +51,20 @@ export function checkLocationWithinRadius(
     cLat = currentLatitude.latitude ?? currentLatitude.lat;
     cLng = currentLatitude.longitude ?? currentLatitude.lng;
     const cfg = currentLongitude || getDefaultAttendanceConfig();
-    tLat = cfg.store_latitude ?? cfg.latitude;
-    tLng = cfg.store_longitude ?? cfg.longitude;
-    rMeters = cfg.allowed_radius_meters ?? cfg.radius ?? 200;
+    tLat = cfg.store_latitude ?? cfg.latitude ?? cfg.officeCoords?.lat;
+    tLng = cfg.store_longitude ?? cfg.longitude ?? cfg.officeCoords?.lng;
+    rMeters = cfg.allowed_radius_meters ?? cfg.allowedRadiusMeters ?? cfg.radius ?? 200;
   }
 
   const distance = distanceInMeters(cLat, cLng, tLat, tLng);
+  if (distance == null || isNaN(distance)) {
+    return {
+      allowed: false,
+      distance_meters: null,
+      allowed_radius_meters: Number(rMeters) || 200,
+      missingCoordinates: true,
+    };
+  }
 
   return {
     allowed: distance <= rMeters,

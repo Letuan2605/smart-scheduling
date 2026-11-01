@@ -3,8 +3,10 @@
  * Dữ liệu chấm công và đối soát mẫu (Static Mock Data)
  */
 
-export const STATUSES = [
+import { mockEmployees } from "./employeeMock.js";
+import { mondayOf, addDays, toISO, toVN, getNow } from "../lib/dateUtils.js";
 
+export const STATUSES = [
   "On-Time",
   "Late",
   "Early-Departure",
@@ -15,531 +17,163 @@ export const STATUSES = [
   "Upcoming",
 ];
 
-const mockAttendanceRows = [
-  // Thứ 2 (26/10/2026)
-  {
-    id: "ATT-001",
-    iso: "2026-10-26",
-    date: "26/10/2026",
-    employeeId: "NV001",
-    employeeName: "Nguyễn Văn An",
-    shiftName: "Ca sáng",
-    scheduled: "06:00 - 12:00",
-    scheduledMin: 360,
-    actualMin: 360,
-    checkIn: "06:00",
-    checkOut: "12:00",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Time",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-002",
-    iso: "2026-10-26",
-    date: "26/10/2026",
-    employeeId: "NV002",
-    employeeName: "Trần Thị Bích",
-    shiftName: "Ca sáng",
-    scheduled: "06:00 - 12:00",
-    scheduledMin: 360,
-    actualMin: 350,
-    checkIn: "06:10",
-    checkOut: "12:00",
-    lateMin: 10,
-    earlyMin: 0,
-    status: "Late",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-003",
-    iso: "2026-10-26",
-    date: "26/10/2026",
-    employeeId: "NV005",
-    employeeName: "Hoàng Văn Nam",
-    shiftName: "Ca chiều",
-    scheduled: "12:00 - 17:00",
-    scheduledMin: 300,
-    actualMin: 270,
-    checkIn: "12:00",
-    checkOut: "16:30",
-    lateMin: 0,
-    earlyMin: 30,
-    status: "Early-Departure",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-004",
-    iso: "2026-10-26",
-    date: "26/10/2026",
-    employeeId: "NV007",
-    employeeName: "Vũ Minh Thảo",
-    shiftName: "Ca chiều",
-    scheduled: "12:00 - 17:00",
-    scheduledMin: 300,
-    actualMin: 300,
-    checkIn: "12:00",
-    checkOut: "17:00",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Time",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
+export const ATTENDANCE_TEMPLATE = [
+  // Thứ 2 (dayIndex: 0)
+  { id: "ATT-001", dayIndex: 0, employeeId: "NV001", shiftName: "Ca sáng", shiftId: "morning", scheduled: "06:00 - 12:00", scheduledMin: 360, actualMin: 360, checkIn: "06:00", checkOut: "12:00", lateMin: 0, earlyMin: 0, status: "On-Time", isNight: false, coefficient: 1.0 },
+  { id: "ATT-002", dayIndex: 0, employeeId: "NV002", shiftName: "Ca sáng", shiftId: "morning", scheduled: "06:00 - 12:00", scheduledMin: 360, actualMin: 350, checkIn: "06:10", checkOut: "12:00", lateMin: 10, earlyMin: 0, status: "Late", isNight: false, coefficient: 1.0 },
+  { id: "ATT-003", dayIndex: 0, employeeId: "NV005", shiftName: "Ca chiều", shiftId: "afternoon", scheduled: "12:00 - 17:00", scheduledMin: 300, actualMin: 270, checkIn: "12:00", checkOut: "16:30", lateMin: 0, earlyMin: 30, status: "Early-Departure", isNight: false, coefficient: 1.0 },
+  { id: "ATT-004", dayIndex: 0, employeeId: "NV007", shiftName: "Ca chiều", shiftId: "afternoon", scheduled: "12:00 - 17:00", scheduledMin: 300, actualMin: 300, checkIn: "12:00", checkOut: "17:00", lateMin: 0, earlyMin: 0, status: "On-Time", isNight: false, coefficient: 1.0 },
 
-  // Thứ 3 (27/10/2026)
-  {
-    id: "ATT-005",
-    iso: "2026-10-27",
-    date: "27/10/2026",
-    employeeId: "NV007",
-    employeeName: "Vũ Minh Thảo",
-    shiftName: "Ca sáng",
-    scheduled: "06:00 - 12:00",
-    scheduledMin: 360,
-    actualMin: 360,
-    checkIn: "06:00",
-    checkOut: "",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "Missing-Checkout",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-006",
-    iso: "2026-10-27",
-    date: "27/10/2026",
-    employeeId: "NV008",
-    employeeName: "Đặng Hoàng Yến",
-    shiftName: "Ca sáng",
-    scheduled: "06:00 - 12:00",
-    scheduledMin: 360,
-    actualMin: 360,
-    checkIn: "06:00",
-    checkOut: "12:00",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Time",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-007",
-    iso: "2026-10-27",
-    date: "27/10/2026",
-    employeeId: "NV003",
-    employeeName: "Lê Minh Cường",
-    shiftName: "Ca chiều",
-    scheduled: "12:00 - 17:00",
-    scheduledMin: 300,
-    actualMin: 0,
-    checkIn: "",
-    checkOut: "",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "Absent",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
+  // Thứ 3 (dayIndex: 1)
+  { id: "ATT-005", dayIndex: 1, employeeId: "NV007", shiftName: "Ca sáng", shiftId: "morning", scheduled: "06:00 - 12:00", scheduledMin: 360, actualMin: 360, checkIn: "06:00", checkOut: "", lateMin: 0, earlyMin: 0, status: "Missing-Checkout", isNight: false, coefficient: 1.0 },
+  { id: "ATT-006", dayIndex: 1, employeeId: "NV008", shiftName: "Ca sáng", shiftId: "morning", scheduled: "06:00 - 12:00", scheduledMin: 360, actualMin: 360, checkIn: "06:00", checkOut: "12:00", lateMin: 0, earlyMin: 0, status: "On-Time", isNight: false, coefficient: 1.0 },
+  { id: "ATT-007", dayIndex: 1, employeeId: "NV003", shiftName: "Ca chiều", shiftId: "afternoon", scheduled: "12:00 - 17:00", scheduledMin: 300, actualMin: 0, checkIn: "", checkOut: "", lateMin: 0, earlyMin: 0, status: "Absent", isNight: false, coefficient: 1.0 },
 
-  // Thứ 4 (28/10/2026)
-  {
-    id: "ATT-008",
-    iso: "2026-10-28",
-    date: "28/10/2026",
-    employeeId: "NV002",
-    employeeName: "Trần Thị Bích",
-    shiftName: "Ca sáng",
-    scheduled: "06:00 - 12:00",
-    scheduledMin: 360,
-    actualMin: 360,
-    checkIn: "06:00",
-    checkOut: "12:00",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Time",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-009",
-    iso: "2026-10-28",
-    date: "28/10/2026",
-    employeeId: "NV003",
-    employeeName: "Lê Minh Cường",
-    shiftName: "Ca sáng",
-    scheduled: "06:00 - 12:00",
-    scheduledMin: 360,
-    actualMin: 0,
-    checkIn: "",
-    checkOut: "",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Leave",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-010",
-    iso: "2026-10-28",
-    date: "28/10/2026",
-    employeeId: "NV005",
-    employeeName: "Hoàng Văn Nam",
-    shiftName: "Ca sáng",
-    scheduled: "06:00 - 12:00",
-    scheduledMin: 360,
-    actualMin: 360,
-    checkIn: "06:00",
-    checkOut: "12:00",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Time",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-011",
-    iso: "2026-10-28",
-    date: "28/10/2026",
-    employeeId: "NV001",
-    employeeName: "Nguyễn Văn An",
-    shiftName: "Ca chiều",
-    scheduled: "12:00 - 17:00",
-    scheduledMin: 300,
-    actualMin: 300,
-    checkIn: "12:00",
-    checkOut: "17:00",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Time",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
+  // Thứ 4 (dayIndex: 2)
+  { id: "ATT-008", dayIndex: 2, employeeId: "NV002", shiftName: "Ca sáng", shiftId: "morning", scheduled: "06:00 - 12:00", scheduledMin: 360, actualMin: 360, checkIn: "06:00", checkOut: "12:00", lateMin: 0, earlyMin: 0, status: "On-Time", isNight: false, coefficient: 1.0 },
+  { id: "ATT-009", dayIndex: 2, employeeId: "NV003", shiftName: "Ca sáng", shiftId: "morning", scheduled: "06:00 - 12:00", scheduledMin: 360, actualMin: 0, checkIn: "", checkOut: "", lateMin: 0, earlyMin: 0, status: "On-Leave", isNight: false, coefficient: 1.0 },
+  { id: "ATT-010", dayIndex: 2, employeeId: "NV005", shiftName: "Ca sáng", shiftId: "morning", scheduled: "06:00 - 12:00", scheduledMin: 360, actualMin: 360, checkIn: "06:00", checkOut: "12:00", lateMin: 0, earlyMin: 0, status: "On-Time", isNight: false, coefficient: 1.0 },
+  { id: "ATT-011", dayIndex: 2, employeeId: "NV001", shiftName: "Ca chiều", shiftId: "afternoon", scheduled: "12:00 - 17:00", scheduledMin: 300, actualMin: 300, checkIn: "12:00", checkOut: "17:00", lateMin: 0, earlyMin: 0, status: "On-Time", isNight: false, coefficient: 1.0 },
 
-  // Thứ 5 (29/10/2026)
-  {
-    id: "ATT-012",
-    iso: "2026-10-29",
-    date: "29/10/2026",
-    employeeId: "NV007",
-    employeeName: "Vũ Minh Thảo",
-    shiftName: "Ca sáng",
-    scheduled: "06:00 - 12:00",
-    scheduledMin: 360,
-    actualMin: 360,
-    checkIn: "06:00",
-    checkOut: "12:00",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Time",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-013",
-    iso: "2026-10-29",
-    date: "29/10/2026",
-    employeeId: "NV005",
-    employeeName: "Hoàng Văn Nam",
-    shiftName: "Ca chiều",
-    scheduled: "12:00 - 17:00",
-    scheduledMin: 300,
-    actualMin: 300,
-    checkIn: "12:00",
-    checkOut: "17:00",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Time",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-014",
-    iso: "2026-10-29",
-    date: "29/10/2026",
-    employeeId: "NV008",
-    employeeName: "Đặng Hoàng Yến",
-    shiftName: "Ca chiều",
-    scheduled: "12:00 - 17:00",
-    scheduledMin: 300,
-    actualMin: 300,
-    checkIn: "12:00",
-    checkOut: "17:00",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Time",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-015",
-    iso: "2026-10-29",
-    date: "29/10/2026",
-    employeeId: "NV003",
-    employeeName: "Lê Minh Cường",
-    shiftName: "Ca tối",
-    scheduled: "17:00 - 22:00",
-    scheduledMin: 300,
-    actualMin: 300,
-    checkIn: "17:00",
-    checkOut: "22:00",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Time",
-    adjusted: false,
-    locked: false,
-    isNight: true,
-    isHoliday: false,
-    coefficient: 1.2,
-  },
+  // Thứ 5 (dayIndex: 3)
+  { id: "ATT-012", dayIndex: 3, employeeId: "NV007", shiftName: "Ca sáng", shiftId: "morning", scheduled: "06:00 - 12:00", scheduledMin: 360, actualMin: 360, checkIn: "06:00", checkOut: "12:00", lateMin: 0, earlyMin: 0, status: "On-Time", isNight: false, coefficient: 1.0 },
+  { id: "ATT-013", dayIndex: 3, employeeId: "NV005", shiftName: "Ca chiều", shiftId: "afternoon", scheduled: "12:00 - 17:00", scheduledMin: 300, actualMin: 300, checkIn: "12:00", checkOut: "17:00", lateMin: 0, earlyMin: 0, status: "On-Time", isNight: false, coefficient: 1.0 },
+  { id: "ATT-014", dayIndex: 3, employeeId: "NV008", shiftName: "Ca chiều", shiftId: "afternoon", scheduled: "12:00 - 17:00", scheduledMin: 300, actualMin: 300, checkIn: "12:00", checkOut: "17:00", lateMin: 0, earlyMin: 0, status: "On-Time", isNight: false, coefficient: 1.0 },
+  { id: "ATT-015", dayIndex: 3, employeeId: "NV003", shiftName: "Ca tối", shiftId: "evening", scheduled: "17:00 - 22:00", scheduledMin: 300, actualMin: 300, checkIn: "17:00", checkOut: "22:00", lateMin: 0, earlyMin: 0, status: "On-Time", isNight: true, coefficient: 1.2 },
 
-  // Thứ 6 (30/10/2026)
-  {
-    id: "ATT-016",
-    iso: "2026-10-30",
-    date: "30/10/2026",
-    employeeId: "NV001",
-    employeeName: "Nguyễn Văn An",
-    shiftName: "Ca sáng",
-    scheduled: "06:00 - 12:00",
-    scheduledMin: 360,
-    actualMin: 360,
-    checkIn: "06:00",
-    checkOut: "12:00",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Time",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-017",
-    iso: "2026-10-30",
-    date: "30/10/2026",
-    employeeId: "NV002",
-    employeeName: "Trần Thị Bích",
-    shiftName: "Ca sáng",
-    scheduled: "06:00 - 12:00",
-    scheduledMin: 360,
-    actualMin: 360,
-    checkIn: "06:00",
-    checkOut: "12:00",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Time",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-018",
-    iso: "2026-10-30",
-    date: "30/10/2026",
-    employeeId: "NV003",
-    employeeName: "Lê Minh Cường",
-    shiftName: "Ca chiều",
-    scheduled: "12:00 - 17:00",
-    scheduledMin: 300,
-    actualMin: 300,
-    checkIn: "12:00",
-    checkOut: "17:00",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Time",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-019",
-    iso: "2026-10-30",
-    date: "30/10/2026",
-    employeeId: "NV005",
-    employeeName: "Hoàng Văn Nam",
-    shiftName: "Ca tối",
-    scheduled: "17:00 - 22:00",
-    scheduledMin: 300,
-    actualMin: 300,
-    checkIn: "17:00",
-    checkOut: "22:00",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Time",
-    adjusted: false,
-    locked: false,
-    isNight: true,
-    isHoliday: false,
-    coefficient: 1.2,
-  },
+  // Thứ 6 (dayIndex: 4)
+  { id: "ATT-016", dayIndex: 4, employeeId: "NV001", shiftName: "Ca sáng", shiftId: "morning", scheduled: "06:00 - 12:00", scheduledMin: 360, actualMin: 360, checkIn: "06:00", checkOut: "12:00", lateMin: 0, earlyMin: 0, status: "On-Time", isNight: false, coefficient: 1.0 },
+  { id: "ATT-017", dayIndex: 4, employeeId: "NV002", shiftName: "Ca sáng", shiftId: "morning", scheduled: "06:00 - 12:00", scheduledMin: 360, actualMin: 360, checkIn: "06:00", checkOut: "12:00", lateMin: 0, earlyMin: 0, status: "On-Time", isNight: false, coefficient: 1.0 },
+  { id: "ATT-018", dayIndex: 4, employeeId: "NV003", shiftName: "Ca chiều", shiftId: "afternoon", scheduled: "12:00 - 17:00", scheduledMin: 300, actualMin: 300, checkIn: "12:00", checkOut: "17:00", lateMin: 0, earlyMin: 0, status: "On-Time", isNight: false, coefficient: 1.0 },
+  { id: "ATT-019", dayIndex: 4, employeeId: "NV005", shiftName: "Ca tối", shiftId: "evening", scheduled: "17:00 - 22:00", scheduledMin: 300, actualMin: 300, checkIn: "17:00", checkOut: "22:00", lateMin: 0, earlyMin: 0, status: "On-Time", isNight: true, coefficient: 1.2 },
 
-  // Thứ 7 (31/10/2026)
-  {
-    id: "ATT-020",
-    iso: "2026-10-31",
-    date: "31/10/2026",
-    employeeId: "NV002",
-    employeeName: "Trần Thị Bích",
-    shiftName: "Ca sáng",
-    scheduled: "06:00 - 12:00",
-    scheduledMin: 360,
-    actualMin: 360,
-    checkIn: "06:00",
-    checkOut: "12:00",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "On-Time",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-021",
-    shift_id: "shift_2026-10-26_T7_afternoon_NV001",
-    iso: "2026-10-31",
-    date: "31/10/2026",
-    employeeId: "NV001",
-    employeeName: "Nguyễn Văn An",
-    shiftName: "Ca chiều",
-    scheduled: "12:00 - 17:00",
-    scheduledMin: 300,
-    actualMin: 0,
-    checkIn: "",
-    checkOut: "",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "Upcoming",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-022",
-    iso: "2026-10-31",
-    date: "31/10/2026",
-    employeeId: "NV007",
-    employeeName: "Vũ Minh Thảo",
-    shiftName: "Ca chiều",
-    scheduled: "12:00 - 17:00",
-    scheduledMin: 300,
-    actualMin: 0,
-    checkIn: "",
-    checkOut: "",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "Upcoming",
-    adjusted: false,
-    locked: false,
-    isNight: false,
-    isHoliday: false,
-    coefficient: 1.0,
-  },
-  {
-    id: "ATT-023",
-    iso: "2026-10-31",
-    date: "31/10/2026",
-    employeeId: "NV005",
-    employeeName: "Hoàng Văn Nam",
-    shiftName: "Ca tối",
-    scheduled: "17:00 - 22:00",
-    scheduledMin: 300,
-    actualMin: 0,
-    checkIn: "",
-    checkOut: "",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "Upcoming",
-    adjusted: false,
-    locked: false,
-    isNight: true,
-    isHoliday: false,
-    coefficient: 1.2,
-  },
-  {
-    id: "ATT-024",
-    iso: "2026-10-31",
-    date: "31/10/2026",
-    employeeId: "NV008",
-    employeeName: "Đặng Hoàng Yến",
-    shiftName: "Ca tối",
-    scheduled: "17:00 - 22:00",
-    scheduledMin: 300,
-    actualMin: 0,
-    checkIn: "",
-    checkOut: "",
-    lateMin: 0,
-    earlyMin: 0,
-    status: "Upcoming",
-    adjusted: false,
-    locked: false,
-    isNight: true,
-    isHoliday: false,
-    coefficient: 1.2,
-  },
+  // Thứ 7 (dayIndex: 5)
+  { id: "ATT-020", dayIndex: 5, employeeId: "NV002", shiftName: "Ca sáng", shiftId: "morning", scheduled: "06:00 - 12:00", scheduledMin: 360, actualMin: 360, checkIn: "06:00", checkOut: "12:00", lateMin: 0, earlyMin: 0, status: "On-Time", isNight: false, coefficient: 1.0 },
+  { id: "ATT-021", dayIndex: 5, employeeId: "NV001", shiftName: "Ca chiều", shiftId: "afternoon", scheduled: "12:00 - 17:00", scheduledMin: 300, actualMin: 0, checkIn: "", checkOut: "", lateMin: 0, earlyMin: 0, status: "Upcoming", isNight: false, coefficient: 1.0, shift_id: "shift_2026-10-26_T7_afternoon_NV001" },
+  { id: "ATT-022", dayIndex: 5, employeeId: "NV007", shiftName: "Ca chiều", shiftId: "afternoon", scheduled: "12:00 - 17:00", scheduledMin: 300, actualMin: 0, checkIn: "", checkOut: "", lateMin: 0, earlyMin: 0, status: "Upcoming", isNight: false, coefficient: 1.0 },
+  { id: "ATT-023", dayIndex: 5, employeeId: "NV005", shiftName: "Ca tối", shiftId: "evening", scheduled: "17:00 - 22:00", scheduledMin: 300, actualMin: 0, checkIn: "", checkOut: "", lateMin: 0, earlyMin: 0, status: "Upcoming", isNight: true, coefficient: 1.2 },
+  { id: "ATT-024", dayIndex: 5, employeeId: "NV008", shiftName: "Ca tối", shiftId: "evening", scheduled: "17:00 - 22:00", scheduledMin: 300, actualMin: 0, checkIn: "", checkOut: "", lateMin: 0, earlyMin: 0, status: "Upcoming", isNight: true, coefficient: 1.2 },
 ];
 
-export function getMockAttendanceRows() {
-  return JSON.parse(JSON.stringify(mockAttendanceRows));
+export function generateAttendanceRows(weekStartMonday, targetNow = getNow()) {
+  const mon = weekStartMonday ? mondayOf(new Date(weekStartMonday)) : mondayOf(targetNow);
+  const monIso = toISO(mon);
+  const isDefaultDemoBaseline =
+    monIso === "2026-10-26" &&
+    targetNow.getFullYear() === 2026 &&
+    targetNow.getMonth() === 9 &&
+    targetNow.getDate() === 31;
+
+  return ATTENDANCE_TEMPLATE.map((tpl) => {
+    const shiftDate = addDays(mon, tpl.dayIndex);
+    const iso = toISO(shiftDate);
+    const date = toVN(iso);
+    const emp = mockEmployees.find((e) => e.id === tpl.employeeId);
+
+    if (isDefaultDemoBaseline) {
+      return {
+        id: tpl.id,
+        shift_id: tpl.shift_id || `shift_${monIso}_${tpl.dayIndex}_${tpl.shiftId}_${tpl.employeeId}`,
+        iso,
+        date,
+        employeeId: tpl.employeeId,
+        employeeName: emp?.name || tpl.employeeId,
+        shiftName: tpl.shiftName,
+        scheduled: tpl.scheduled,
+        scheduledMin: tpl.scheduledMin,
+        actualMin: tpl.actualMin,
+        checkIn: tpl.checkIn,
+        checkOut: tpl.checkOut,
+        lateMin: tpl.lateMin,
+        earlyMin: tpl.earlyMin,
+        status: tpl.status,
+        adjusted: false,
+        locked: false,
+        isNight: tpl.isNight,
+        isHoliday: false,
+        coefficient: tpl.coefficient,
+      };
+    }
+
+    const [startH, startM] = tpl.scheduled.split(" - ")[0].split(":").map(Number);
+    const [endH, endM] = tpl.scheduled.split(" - ")[1].split(":").map(Number);
+    const shiftStart = new Date(shiftDate);
+    shiftStart.setHours(startH, startM, 0, 0);
+    const shiftEnd = new Date(shiftDate);
+    shiftEnd.setHours(endH, endM, 0, 0);
+
+    const hasEnded = shiftEnd <= targetNow || (shiftEnd.getTime() - 15 * 60000) <= targetNow.getTime();
+    const isOngoing = !hasEnded && shiftStart <= targetNow;
+
+    let status;
+    let actualMin;
+    let checkIn;
+    let checkOut;
+    let lateMin = 0;
+    let earlyMin = 0;
+
+    if (hasEnded) {
+      status = tpl.status;
+      actualMin = tpl.actualMin;
+      checkIn = tpl.checkIn;
+      checkOut = tpl.checkOut;
+      lateMin = tpl.lateMin;
+      earlyMin = tpl.earlyMin;
+    } else if (isOngoing) {
+      status = "In-Progress";
+      checkIn = tpl.checkIn || "06:00";
+      checkOut = "";
+      actualMin = 0;
+    } else {
+      status = "Upcoming";
+      actualMin = 0;
+      checkIn = "";
+      checkOut = "";
+    }
+
+    return {
+      id: tpl.id,
+      shift_id: tpl.shift_id || `shift_${monIso}_${tpl.dayIndex}_${tpl.shiftId}_${tpl.employeeId}`,
+      iso,
+      date,
+      employeeId: tpl.employeeId,
+      employeeName: emp?.name || tpl.employeeId,
+      shiftName: tpl.shiftName,
+      scheduled: tpl.scheduled,
+      scheduledMin: tpl.scheduledMin,
+      actualMin,
+      checkIn,
+      checkOut,
+      lateMin,
+      earlyMin,
+      status,
+      adjusted: false,
+      locked: false,
+      isNight: tpl.isNight,
+      isHoliday: false,
+      coefficient: tpl.coefficient,
+    };
+  });
 }
 
-export function buildAttendance({ employeeId = "all", status = "all" } = {}) {
-  let filtered = [...mockAttendanceRows];
+let generatedAttendanceCache = null;
+let lastCacheKey = null;
+
+export function getMockAttendanceRows(weekMonday) {
+  const targetNow = getNow();
+  const mon = weekMonday || toISO(mondayOf(targetNow));
+  const cacheKey = `${mon}_${targetNow.toISOString()}`;
+  if (!generatedAttendanceCache || lastCacheKey !== cacheKey) {
+    generatedAttendanceCache = generateAttendanceRows(mon, targetNow);
+    lastCacheKey = cacheKey;
+  }
+  return JSON.parse(JSON.stringify(generatedAttendanceCache));
+}
+
+export function buildAttendance({ from, employeeId = "all", status = "all" } = {}) {
+  const weekStart = from || toISO(mondayOf(getNow()));
+  const allRows = getMockAttendanceRows(weekStart);
+  let filtered = [...allRows];
   if (employeeId !== "all") {
     filtered = filtered.filter((r) => r.employeeId === employeeId);
   }
@@ -548,8 +182,8 @@ export function buildAttendance({ employeeId = "all", status = "all" } = {}) {
   }
 
   const counts = {
-    total: mockAttendanceRows.length,
-    completedTotal: mockAttendanceRows.filter(
+    total: allRows.length,
+    completedTotal: allRows.filter(
       (r) =>
         r.status === "On-Time" ||
         r.status === "Late" ||
@@ -557,20 +191,23 @@ export function buildAttendance({ employeeId = "all", status = "all" } = {}) {
         r.status === "Missing-Checkout" ||
         r.status === "Absent"
     ).length,
-    "On-Time": mockAttendanceRows.filter((r) => r.status === "On-Time").length,
-    Late: mockAttendanceRows.filter((r) => r.status === "Late").length,
-    "Early-Departure": mockAttendanceRows.filter((r) => r.status === "Early-Departure").length,
-    Absent: mockAttendanceRows.filter((r) => r.status === "Absent").length,
-    "Missing-Checkout": mockAttendanceRows.filter((r) => r.status === "Missing-Checkout").length,
-    "On-Leave": mockAttendanceRows.filter((r) => r.status === "On-Leave").length,
-    "In-Progress": 0,
-    Upcoming: mockAttendanceRows.filter((r) => r.status === "Upcoming").length,
+    "On-Time": allRows.filter((r) => r.status === "On-Time").length,
+    Late: allRows.filter((r) => r.status === "Late").length,
+    "Early-Departure": allRows.filter((r) => r.status === "Early-Departure").length,
+    Absent: allRows.filter((r) => r.status === "Absent").length,
+    "Missing-Checkout": allRows.filter((r) => r.status === "Missing-Checkout").length,
+    "On-Leave": allRows.filter((r) => r.status === "On-Leave").length,
+    "In-Progress": allRows.filter((r) => r.status === "In-Progress").length,
+    Upcoming: allRows.filter((r) => r.status === "Upcoming").length,
   };
 
+  const monDate = new Date(weekStart);
+  const sunDate = addDays(monDate, 6);
+
   return {
-    periodLabel: "Tuần 26/10/2026 - 01/11/2026",
-    from: "2026-10-26",
-    to: "2026-11-01",
+    periodLabel: `Tuần ${toVN(toISO(monDate))} - ${toVN(toISO(sunDate))}`,
+    from: toISO(monDate),
+    to: toISO(sunDate),
     counts,
     rows: filtered,
   };
@@ -578,7 +215,8 @@ export function buildAttendance({ employeeId = "all", status = "all" } = {}) {
 
 export function adjustRecord(id, payload) {
   // BACKEND: Cập nhật giờ chấm công và lưu vết kiểm toán vào attendance_adjustments
-  const row = mockAttendanceRows.find((r) => r.id === id);
+  const allRows = getMockAttendanceRows();
+  const row = allRows.find((r) => r.id === id);
   if (row) {
     if (payload.in) row.checkIn = payload.in;
     if (payload.out) row.checkOut = payload.out;
@@ -614,18 +252,20 @@ const staffCheckinState = {
 export function checkInStaffMock(data) {
   // BACKEND: Ghi nhận check-in của nhân viên kèm GPS/Wi-Fi
   staffCheckinState.isCheckedIn = true;
-  const timeStr = "11:50";
+  const now = getNow();
+  const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   staffCheckinState.checkInTime = timeStr;
   const targetShiftId = data?.shift_id || data?.shiftId;
   const empId = data?.employeeId || "NV001";
-  const row = mockAttendanceRows.find(
+  const allRows = getMockAttendanceRows();
+  const row = allRows.find(
     (r) =>
       (targetShiftId && (r.shift_id === targetShiftId || r.id === targetShiftId)) ||
-      (r.employeeId === empId && r.iso === "2026-10-31"),
+      (r.employeeId === empId && (r.iso === toISO(now) || r.iso === "2026-10-31")),
   );
   if (row) {
     row.checkIn = timeStr;
-    row.status = "In_Progress";
+    row.status = "In-Progress";
   }
   return { ok: true, success: true, serverTime: timeStr, ...staffCheckinState };
 }
@@ -633,26 +273,29 @@ export function checkInStaffMock(data) {
 export function checkOutStaffMock(data) {
   // BACKEND: Ghi nhận check-out của nhân viên
   staffCheckinState.isCheckedIn = false;
-  const timeStr = "17:00";
+  const now = getNow();
+  const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const targetShiftId = data?.shift_id || data?.shiftId;
   const empId = data?.employeeId || "NV001";
-  const row = mockAttendanceRows.find(
+  const allRows = getMockAttendanceRows();
+  const row = allRows.find(
     (r) =>
       (targetShiftId && (r.shift_id === targetShiftId || r.id === targetShiftId)) ||
-      (r.employeeId === empId && r.iso === "2026-10-31"),
+      (r.employeeId === empId && (r.iso === toISO(now) || r.iso === "2026-10-31")),
   );
   if (row) {
     row.checkOut = timeStr;
-    row.status = "Completed";
+    row.status = "On-Time";
     row.actualMin = row.scheduledMin || 300;
   }
   return { ok: true, success: true, serverTime: timeStr, workedMinutes: 300 };
 }
 
 export function getStaffAttendanceStatus(empId) {
+  const allRows = getMockAttendanceRows();
   const rawList = empId
-    ? mockAttendanceRows.filter((r) => r.employeeId === empId)
-    : mockAttendanceRows;
+    ? allRows.filter((r) => r.employeeId === empId)
+    : allRows;
   const records = rawList.map((r) => ({
     ...r,
     shift_id: r.id,

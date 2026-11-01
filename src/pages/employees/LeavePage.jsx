@@ -39,6 +39,7 @@ import { Modal } from "../../components/FormKit";
 import { StatusBadge } from "../../components/TableKit.jsx";
 import { getShiftColors } from "../../lib/shiftColors.js";
 import STAFF_LAYOUT from "../../lib/layoutTokens.js";
+import { getNow } from "../../lib/dateUtils.js";
 
 
 const STATUS_LABELS = {
@@ -136,7 +137,7 @@ function normalizeShifts(payload) {
         startsAt: localDateTime(date, startTime),
       };
     })
-    .filter((shift) => shift.date && shift.startsAt > new Date() && !/pending_(exchange|leave)|leave_pending|waiting/.test(shift.status))
+    .filter((shift) => shift.date && shift.startsAt > getNow() && !/pending_(exchange|leave)|leave_pending|waiting/.test(shift.status))
     .sort((a, b) => a.startsAt - b.startsAt);
 }
 
@@ -333,7 +334,7 @@ export default function LeavePage() {
     if (!silent) setLoading(true);
     if (!silent) setLoadError("");
     try {
-      const monday = mondayOf(new Date());
+      const monday = mondayOf(getNow());
       const weekStarts = Array.from({ length: 5 }, (_, index) => {
         const date = new Date(monday);
         date.setDate(date.getDate() + index * 7);
@@ -351,7 +352,7 @@ export default function LeavePage() {
         getOpenShifts().catch(() => []),
       ]);
       setOpenShifts(openShiftsRes || []);
-      const now = new Date();
+      const now = getNow();
       const allShifts = scheduleResponses.flatMap(normalizeShifts).filter((shift) => {
         const shiftDate = shift.date || shift.isoDate;
         if (!shiftDate) return true;
@@ -423,7 +424,7 @@ export default function LeavePage() {
       setFormError("Vui lòng chọn ca làm việc cần xin nghỉ.");
       return;
     }
-    if (selectedShift.startsAt <= new Date()) {
+    if (selectedShift.startsAt <= getNow()) {
       setFormError("Không thể gửi yêu cầu cho ca đã bắt đầu hoặc đã kết thúc.");
       return;
     }

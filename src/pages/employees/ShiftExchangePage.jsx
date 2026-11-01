@@ -43,6 +43,7 @@ import { Modal } from "../../components/FormKit";
 import { Avatar, StatusBadge } from "../../components/TableKit.jsx";
 import { getShiftColors } from "../../lib/shiftColors.js";
 import STAFF_LAYOUT from "../../lib/layoutTokens.js";
+import { getNow } from "../../lib/dateUtils.js";
 
 
 const STATUS_LABELS = {
@@ -147,7 +148,7 @@ function officialShifts(payload) {
         status,
       };
     })
-    .filter((shift) => shift.date && shift.startDateTime > new Date() && !/pending_(exchange|leave)|waiting/.test(shift.status))
+    .filter((shift) => shift.date && shift.startDateTime > getNow() && !/pending_(exchange|leave)|waiting/.test(shift.status))
     .sort((a, b) => a.startDateTime - b.startDateTime);
 }
 
@@ -303,7 +304,7 @@ export default function ShiftExchangePage() {
       setLoading(true);
       setLoadError("");
       try {
-        const monday = mondayOf(new Date());
+        const monday = mondayOf(getNow());
         const weeks = Array.from({ length: 5 }, (_, index) => {
           const date = new Date(monday);
           date.setDate(date.getDate() + index * 7);

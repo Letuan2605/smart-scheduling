@@ -16,7 +16,7 @@ import { getMockAttendanceRows } from "../services/attendanceService.js";
 export function calculateSystemMetrics(targetWeekMonday = "2026-10-26") {
   // BACKEND: Server tính toán tổng hợp giờ làm, chấm công và chi phí lương từ bảng schedules, attendance_logs và employees
   const schedules = getSavedSchedules(targetWeekMonday);
-  const attendanceRows = getMockAttendanceRows();
+  const attendanceRows = getMockAttendanceRows(targetWeekMonday);
 
   // Danh sách nhân viên hoạt động (loại trừ Nghỉ việc - NV006)
   const activeEmployees = mockEmployees.filter((e) => e.status !== "Nghỉ việc");
