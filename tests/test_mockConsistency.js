@@ -40,6 +40,7 @@ import { STANDARD_ROLES } from "../src/mocks/shiftConfigMock.js";
 import { getMySchedule } from "../src/services/scheduleService.js";
 import { getAttendance } from "../src/services/attendanceService.js";
 import { getOpenShiftsForEmployee } from "../src/services/openShiftService.js";
+import { buildWeekCells } from "../src/lib/scheduleHelpers.js";
 
 describe("1. Kiểm tra Nhân sự (Employees SSOT)", () => {
   it("Tổng nhân viên quản lý (headcount) = 7 (6 làm việc + 1 tạm nghỉ, không tính NV006)", () => {
@@ -519,5 +520,54 @@ describe("9. Thử nghiệm tự động Staff UI & Đồng bộ Manager SSOT", 
       !nv002Shifts.some((s) => s.date === "2026-10-31" && s.startTime === "06:00"),
       "NV002 không được thấy ca mở trùng giờ ngày 31/10 sáng",
     );
+  });
+
+  it("Mọi nhân viên đang làm (NV001..NV008 trừ NV004, NV006): số ô và toạ độ (thứ, ca) trên Lịch của tôi = đúng các ca trong scheduleMock tuần đang áp dụng (NV001 = T2 Sáng, T4 Chiều, T6 Sáng, T7 Chiều)", async () => {
+    const activeEmps = mockEmployees.filter((e) => e.status === "Đang làm việc");
+    const sched = getSavedSchedules("2026-10-26");
+
+    // Kiểm tra riêng NV001 khớp đúng 4 ca: T2 Sáng, T4 Chiều, T6 Sáng, T7 Chiều
+    const nv001Sched = await getMySchedule({
+      week_start: "2026-10-26",
+      employeeId: "NV001",
+      currentUserId: "NV001",
+    });
+    const nv001Matrix = buildWeekCells(nv001Sched.myShifts, "NV001");
+    assert.strictEqual(nv001Matrix.assignedSlots.length, 4, "NV001 phải có đúng 4 ca");
+    assert(nv001Matrix.getCell("T2", "morning"), "NV001 phải có ca T2 Sáng");
+    assert(nv001Matrix.getCell("T4", "afternoon"), "NV001 phải có ca T4 Chiều");
+    assert(nv001Matrix.getCell("T6", "morning"), "NV001 phải có ca T6 Sáng");
+    assert(nv001Matrix.getCell("T7", "afternoon"), "NV001 phải có ca T7 Chiều");
+
+    // Kiểm tra tất cả nhân viên đang làm: mọi ca gán bên Manager xuất hiện đúng toạ độ (thứ, ca) bên Staff
+    for (const emp of activeEmps) {
+      const mgrSlots = [];
+      Object.values(sched).forEach((slot) => {
+        if (slot.assigned?.some((a) => a.id === emp.id)) {
+          mgrSlots.push({ dayId: slot.dayId, shiftId: slot.shiftId });
+        }
+      });
+
+      const res = await getMySchedule({
+        week_start: "2026-10-26",
+        employeeId: emp.id,
+        currentUserId: emp.id,
+      });
+      const staffMatrix = buildWeekCells(res.myShifts, emp.id);
+
+      assert.strictEqual(
+        staffMatrix.assignedSlots.length,
+        mgrSlots.length,
+        `Nhân viên ${emp.id}: số ô trên lịch Staff (${staffMatrix.assignedSlots.length}) phải khớp Manager (${mgrSlots.length})`,
+      );
+
+      mgrSlots.forEach((slot) => {
+        const cell = staffMatrix.getCell(slot.dayId, slot.shiftId);
+        assert(
+          cell,
+          `Nhân viên ${emp.id} phải có ca tại ${slot.dayId} ${slot.shiftId} trên ma trận lịch Staff`,
+        );
+      });
+    }
   });
 });
