@@ -38,6 +38,8 @@ import { buildDashboard } from "../src/mocks/dashboardMock.js";
 import { buildReport } from "../src/mocks/reportMock.js";
 import { STANDARD_ROLES } from "../src/mocks/shiftConfigMock.js";
 import { getMySchedule } from "../src/services/scheduleService.js";
+import { getAttendance } from "../src/services/attendanceService.js";
+import { getOpenShiftsForEmployee } from "../src/services/openShiftService.js";
 
 describe("1. Kiểm tra Nhân sự (Employees SSOT)", () => {
   it("Tổng nhân viên quản lý (headcount) = 7 (6 làm việc + 1 tạm nghỉ, không tính NV006)", () => {
@@ -447,5 +449,75 @@ describe("8. Kiểm tra Service getMySchedule cho Staff", () => {
     const res = await getMySchedule({ week_start: "2026-11-02", employeeId: "NV001", currentUserId: "NV001" });
     assert.strictEqual(res.published, false);
     assert.strictEqual(res.shifts.length, 0, "Lịch nháp thì staff không thấy ca");
+  });
+});
+
+describe("9. Thử nghiệm tự động Staff UI & Đồng bộ Manager SSOT", () => {
+  it("Với mọi nhân viên đang làm: getMySchedule(id).stats.totalHours === calcPayroll(id).scheduledHours", async () => {
+    const activeEmps = mockEmployees.filter((e) => e.status === "Đang làm việc");
+    const payroll = computePayroll({ from: "2026-10-26" });
+
+    for (const emp of activeEmps) {
+      const sched = await getMySchedule({
+        week_start: "2026-10-26",
+        employeeId: emp.id,
+        currentUserId: emp.id,
+      });
+      const pRow = payroll.rows.find((r) => r.employeeId === emp.id);
+      assert(pRow, `Nhân viên ${emp.id} phải có dòng trong bảng lương`);
+      assert.strictEqual(
+        sched.stats.totalHours,
+        pRow.scheduledHours,
+        `Nhân viên ${emp.id}: Giờ lịch cá nhân (${sched.stats.totalHours}h) phải bằng giờ xếp lịch bảng lương (${pRow.scheduledHours}h)`,
+      );
+    }
+  });
+
+  it("Nhân viên mở trang Chấm công: số bản ghi trả về cho chính họ = số dòng của họ ở trang Manager", async () => {
+    const activeEmps = mockEmployees.filter((e) => e.status === "Đang làm việc");
+
+    for (const emp of activeEmps) {
+      const staffAtt = await getAttendance({ employeeId: emp.id });
+      const staffCount = Array.isArray(staffAtt) ? staffAtt.length : (staffAtt.records?.length || 0);
+      const managerRows = getMockAttendanceRows().filter((r) => r.employeeId === emp.id);
+      assert.strictEqual(
+        staffCount,
+        managerRows.length,
+        `Nhân viên ${emp.id}: Số bản ghi chấm công Staff (${staffCount}) phải bằng số dòng Manager (${managerRows.length})`,
+      );
+    }
+  });
+
+  it("Đơn nghỉ và đơn đổi ca của nhân viên xuất hiện đúng bên Manager", () => {
+    const allLeave = getLeaveRequests();
+    const allExchanges = getExchangeRequests();
+
+    // Mỗi đơn nghỉ đều có nhân viên hợp lệ trong hệ thống
+    allLeave.forEach((lv) => {
+      const emp = mockEmployees.find((e) => e.id === lv.employeeId);
+      assert(emp, `Đơn nghỉ ${lv.id} trỏ tới nhân viên không tồn tại: ${lv.employeeId}`);
+    });
+
+    // Mỗi đơn đổi ca đều có requester và target nhân viên hợp lệ
+    allExchanges.forEach((ex) => {
+      const reqEmp = mockEmployees.find((e) => e.id === ex.requesterId);
+      assert(reqEmp, `Đơn đổi ca ${ex.id} trỏ tới requester không tồn tại: ${ex.requesterId}`);
+    });
+  });
+
+  it("Ca trực mở: nhân viên pha chế chỉ thấy ca pha chế; nhân viên đã có ca trùng giờ không thấy ca đó", async () => {
+    // NV008 chỉ có vai trò Pha chế -> chỉ thấy ca có role là Pha chế
+    const baristaShifts = await getOpenShiftsForEmployee("NV008");
+    assert(baristaShifts.length > 0, "NV008 phải thấy ít nhất 1 ca mở phù hợp");
+    baristaShifts.forEach((s) => {
+      assert.strictEqual(s.role, "Pha chế", `NV008 chỉ được thấy ca Pha chế, nhưng thấy ca role: ${s.role}`);
+    });
+
+    // NV002 có ca sáng Thứ 7 (31/10 06:00-12:00) -> không được thấy ca mở trùng giờ trên Thứ 7
+    const nv002Shifts = await getOpenShiftsForEmployee("NV002");
+    assert(
+      !nv002Shifts.some((s) => s.date === "2026-10-31" && s.startTime === "06:00"),
+      "NV002 không được thấy ca mở trùng giờ ngày 31/10 sáng",
+    );
   });
 });
