@@ -3,6 +3,8 @@ import {
   getEmployees,
   createEmployee,
   updateEmployee,
+  terminateEmployee,
+  reactivateEmployee,
   subscribeEmployees,
 } from "../../../../services/employeeService";
 import { stripAccents } from "../../../../lib/formatters";
@@ -203,42 +205,45 @@ export function useEmployeeList() {
     }
   };
 
-  const toggleAccount = async (emp) => {
-    const locked = emp.account?.status === "locked";
-    try {
-      await updateEmployee(emp.id, {
-        account: emp.account ? { ...emp.account, status: locked ? "active" : "locked" } : null,
-      });
-      setNotice(`Đã ${locked ? "mở khóa" : "khóa"} tài khoản của ${emp.name}.`);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
   const confirmDelete = async () => {
     try {
-      await updateEmployee(selected.id, {
-        status: "Nghỉ việc",
-        account: selected.account && { ...selected.account, status: "locked" },
-      });
-      setNotice(`Đã chuyển ${selected.name} sang trạng thái nghỉ việc.`);
+      await terminateEmployee(selected.id);
+      setEmployees((prev) =>
+        prev.map((e) =>
+          e.id === selected.id
+            ? { ...e, status: "Nghỉ việc", account: e.account ? { ...e.account, status: "locked" } : null }
+            : e
+        )
+      );
+      setNotice(`Đã chuyển ${selected.name} sang trạng thái nghỉ việc và giải phóng ca tương lai.`);
       closeModal();
     } catch (err) {
       setError(err.message || "Lỗi khi cho nghỉ việc.");
     }
   };
 
+  const handleReactivate = async (emp) => {
+    try {
+      await reactivateEmployee(emp.id);
+      setEmployees((prev) =>
+        prev.map((e) =>
+          e.id === emp.id
+            ? { ...e, status: "Đang làm việc", account: e.account ? { ...e.account, status: "active" } : null }
+            : e
+        )
+      );
+      setNotice(`Đã kích hoạt lại nhân viên ${emp.name}.`);
+    } catch (err) {
+      setError(err.message || "Lỗi khi kích hoạt lại.");
+    }
+  };
+
   const menuItems = (emp) => [
     { label: "Sửa thông tin", onClick: () => openModal("edit", emp) },
-    emp.account
-      ? {
-          label: emp.account.status === "locked" ? "Mở khóa tài khoản" : "Khóa tài khoản",
-          onClick: () => toggleAccount(emp),
-        }
-      : { label: "Cấp tài khoản", onClick: () => openModal("account", emp) },
+    ...(!emp.account ? [{ label: "Cấp tài khoản", onClick: () => openModal("account", emp) }] : []),
     ...(emp.status !== "Nghỉ việc"
       ? [{ label: "Cho nghỉ việc", danger: true, onClick: () => openModal("delete", emp) }]
-      : []),
+      : [{ label: "Kích hoạt lại", onClick: () => handleReactivate(emp) }]),
   ];
 
   return {

@@ -282,14 +282,71 @@ export function getSavedSchedules(weekMonday) {
   return mockSchedulesState[key].schedules;
 }
 
-export function saveSchedules(weekMonday, schedules) {
+export function saveSchedules(a, b) {
   // BACKEND: Lưu lịch tuần vào bảng schedules
+  const weekMonday = typeof a === "string" ? a : (typeof b === "string" ? b : null);
+  const schedules = typeof a === "object" && a !== null ? a : b;
   const key = weekMonday || toISO(mondayOf(getNow()));
   mockSchedulesState[key] = {
     ...(mockSchedulesState[key] || {}),
     schedules,
   };
   return { success: true };
+}
+
+export function getFutureShiftsForEmployee(empId) {
+  const futureShifts = [];
+  const now = getNow();
+  const todayIso = toISO(now);
+  const demandMeta = {
+    morning: { name: "Ca Sáng", time: "06:00 - 12:00" },
+    afternoon: { name: "Ca Chiều", time: "12:00 - 17:00" },
+    evening: { name: "Ca Tối", time: "17:00 - 22:00" },
+  };
+
+  const weekMonday = toISO(mondayOf(now));
+  const saved = getSavedSchedules(weekMonday);
+  const weekDays = getWeekDays(now);
+
+  weekDays.forEach((day) => {
+    if (day.iso >= todayIso) {
+      ["morning", "afternoon", "evening"].forEach((shiftId) => {
+        const key = `${shiftId}_${day.id}`;
+        const slot = saved[key];
+        if (slot && Array.isArray(slot.assigned)) {
+          const isAssigned = slot.assigned.some((e) => e.id === empId);
+          if (isAssigned) {
+            futureShifts.push({
+              key,
+              date: day.date,
+              fullDate: day.fullDate,
+              iso: day.iso,
+              shiftName: demandMeta[shiftId]?.name || shiftId,
+              time: demandMeta[shiftId]?.time || "",
+            });
+          }
+        }
+      });
+    }
+  });
+
+  return futureShifts;
+}
+
+export function freeFutureShiftsForEmployee(empId) {
+  // BACKEND: Giải phóng các ca chính thức tương lai của nhân viên đã nghỉ việc sang Chưa có người (unfilled)
+  const future = getFutureShiftsForEmployee(empId);
+  const now = getNow();
+  const weekMonday = toISO(mondayOf(now));
+  const saved = getSavedSchedules(weekMonday);
+
+  future.forEach((f) => {
+    if (saved[f.key] && Array.isArray(saved[f.key].assigned)) {
+      saved[f.key].assigned = saved[f.key].assigned.filter((e) => e.id !== empId);
+    }
+  });
+  saveSchedules(saved, weekMonday);
+  return future;
 }
 
 export function confirmSchedule(weekMonday) {

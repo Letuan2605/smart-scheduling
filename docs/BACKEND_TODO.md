@@ -37,8 +37,9 @@
 | 26 | Tổng hợp Dashboard & KPI (US28) | Hệ thống | Tổng hợp động: Tỷ lệ lấp đầy ca, chi phí dự kiến, cảnh báo thiếu người, danh sách việc cần xử lý (đơn nghỉ, đổi ca, duyệt rảnh); Đếm nhân viên active (ví dụ 7 = 6 đang làm việc + 1 nghỉ phép; loại trừ người nghỉ việc) | `schedules`, `attendance`, `employees`, `leave_requests`, `shift_exchanges` |
 | 27 | Xuất báo cáo Excel (US29) | Manager | Tổng hợp dữ liệu từ DB, kết xuất dữ liệu báo cáo đối soát chi tiết giờ làm, công, lương theo định dạng chuẩn | `attendance`, `payrolls`, `employees`, `schedules` |
 | 28 | Trợ lý ảo AI & Truy vấn dữ liệu (US23) | Manager | Phân tích câu hỏi tự nhiên, truy vấn CSDL lịch và quy chế, trả lời câu hỏi về xung đột lịch và nhân sự | LLM API, `schedules`, `employees`, `shift_configs` |
+| 29 | Cho nhân viên thôi việc & giải phóng ca tương lai (US06) | Manager | Transaction: Đổi trạng thái `employees.status = 'Nghỉ việc'`, khóa tài khoản `users.status = 'inactive'`, thu hồi token; tự động gỡ nhân viên khỏi toàn bộ các ca chính thức tương lai (`schedules.assigned` $\rightarrow$ unfilled / chưa có người), gửi thông báo cho Manager: "[Tên NV] đã nghỉ việc. Cần phân công lại N ca tương lai." Kích hoạt lại chỉ đổi `status = 'Đang làm việc'`, KHÔNG tự gán lại các ca cũ. | `employees`, `users`, `schedules`, `notifications` |
 
 ---
 
-## TỔNG SỐ QUY TẮC BACKEND ĐÃ GHI NHẬN: 28 nhóm logic nghiệp vụ cốt lõi
+## TỔNG SỐ QUY TẮC BACKEND ĐÃ GHI NHẬN: 29 nhóm logic nghiệp vụ cốt lõi
 Toàn bộ mã thực thi chi tiết của các quy tắc này được lưu trữ trong `docs/backend_reference.js`.

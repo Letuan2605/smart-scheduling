@@ -60,9 +60,28 @@ export function markAllMockNotificationsAsRead() {
   return { success: true };
 }
 
+export function addMockNotification(notif) {
+  const newNotif = {
+    id: `NOTIF-${String(Date.now()).slice(-4)}`,
+    title: notif.title || "Thông báo",
+    content: notif.content || "",
+    type: notif.type || "system",
+    link: notif.link || "/manager/schedule",
+    created_at: new Date().toISOString(),
+    is_read: false,
+    read_at: null,
+    recipientRole: notif.recipientRole || "manager",
+    recipientId: notif.recipientId || null,
+    ...notif,
+  };
+  mockNotifications.unshift(newNotif);
+  return newNotif;
+}
+
 export default {
   mockNotifications,
   getMockNotifications,
+  addMockNotification,
   markNotificationAsReadMock,
   markMockNotificationAsRead,
   markAllMockNotificationsAsRead,

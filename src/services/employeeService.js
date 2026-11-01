@@ -9,6 +9,8 @@ import {
   getEmployeeById as mockGetEmployeeById,
   getMockMyProfile,
 } from "../mocks/employeeMock.js";
+import { freeFutureShiftsForEmployee } from "./scheduleService.js";
+import { createNotification } from "./notificationService.js";
 
 
 let localEmployees = [...mockEmployees];
@@ -121,11 +123,52 @@ export async function resetPassword(id, newPassword) {
 /**
  * Khóa / Mở khóa tài khoản nhân viên
  */
-export async function lockEmployee(id, data) {
-  // BACKEND: Khóa hoặc mở khóa tài khoản người dùng
-  const isLocked = Boolean(data?.locked);
-  const status = isLocked ? "Nghỉ việc" : "Đang làm việc";
-  return setStatus(id, status);
+export async function terminateEmployee(id) {
+  // BACKEND: Cho nhân viên thôi việc (US06): Cập nhật employees.status = 'Nghỉ việc', khóa tài khoản users.status = 'inactive', thu hồi token; tự động gỡ nhân viên khỏi các ca chính thức tương lai trong schedules (chuyển sang Chưa có người / unfilled), gửi thông báo cho Manager: "[Tên NV] đã nghỉ việc. Cần phân công lại N ca tương lai."
+  const emp = localEmployees.find((e) => e.id === id);
+  if (!emp) throw new Error("Không tìm thấy nhân viên.");
+
+  const freedShifts = freeFutureShiftsForEmployee(id);
+
+  localEmployees = localEmployees.map((e) =>
+    e.id === id
+      ? {
+          ...e,
+          status: "Nghỉ việc",
+          account: e.account ? { ...e.account, status: "locked" } : null,
+        }
+      : e
+  );
+
+  const shiftCount = freedShifts.length;
+  const content =
+    shiftCount > 0
+      ? `${emp.name} đã nghỉ việc. Cần phân công lại ${shiftCount} ca tương lai.`
+      : `${emp.name} đã nghỉ việc.`;
+
+  await createNotification({
+    title: "Nhân viên nghỉ việc",
+    content,
+    type: "employee",
+    link: "/manager/schedule",
+    recipientRole: "manager",
+  });
+
+  return { success: true, freedShifts };
+}
+
+export async function reactivateEmployee(id) {
+  // BACKEND: Kích hoạt lại nhân viên (US06): Cập nhật employees.status = 'Đang làm việc', users.status = 'active'; KHÔNG tự gán lại các ca cũ
+  localEmployees = localEmployees.map((e) =>
+    e.id === id
+      ? {
+          ...e,
+          status: "Đang làm việc",
+          account: e.account ? { ...e.account, status: "active" } : null,
+        }
+      : e
+  );
+  return { success: true };
 }
 
 /**
@@ -167,8 +210,9 @@ export default {
   updateEmployee,
   setStatus,
   setEmployeeStatus,
+  terminateEmployee,
+  reactivateEmployee,
   resetPassword,
-  lockEmployee,
   getEmployeeCounts,
   getMyProfile,
   updateMyProfile,

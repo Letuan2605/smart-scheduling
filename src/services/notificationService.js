@@ -5,6 +5,7 @@
 
 import {
   getMockNotifications,
+  addMockNotification,
   markMockNotificationAsRead,
   markAllMockNotificationsAsRead,
 } from "../mocks/notificationMock.js";
@@ -14,6 +15,14 @@ import {
  */
 export async function getNotifications(params = {}) {
   return getMockNotifications(params);
+}
+
+/**
+ * Tạo thông báo mới
+ */
+export async function createNotification(notif) {
+  // BACKEND: Thêm thông báo mới vào bảng notifications và push realtime
+  return addMockNotification(notif);
 }
 
 /**
@@ -34,6 +43,7 @@ export async function markAllAsRead() {
 
 export default {
   getNotifications,
+  createNotification,
   markAsRead,
   markAllAsRead,
 };
