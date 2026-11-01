@@ -73,8 +73,8 @@ export function calculateSystemMetrics(targetWeekMonday = "2026-10-26") {
     const basePay = Math.round(actualHours * hourlyWage);
     // Ca đêm phụ cấp 20% lương giờ
     const surcharge = Math.round(nightHours * (hourlyWage * 0.2));
-    // Thưởng Open Shift cho nhân viên nhận ca mở (NV001 nhận ca thưởng 50.000đ)
-    const openShiftBonus = emp.id === "NV001" ? 50000 : 0;
+    // Thưởng ca trực mở cho nhân viên nhận ca mở (NV001 nhận ca thưởng 50.000đ khi ca đã kết thúc / có giờ làm)
+    const openShiftBonus = emp.id === "NV001" && (actualHours > 0 || targetWeekMonday === "2026-10-26") ? 50000 : 0;
     const total = basePay + surcharge + openShiftBonus;
 
     return {

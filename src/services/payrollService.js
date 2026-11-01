@@ -14,7 +14,6 @@ import {
   isPeriodLocked as mockIsPeriodLocked,
   lockPayrollPeriod as mockLockPayrollPeriod,
   unlockPayrollPeriod as mockUnlockPayrollPeriod,
-  mockPayrollRows,
 } from "../mocks/payrollMock.js";
 import { resolvePeriod, listShifts } from "../mocks/workHoursMock.js";
 
@@ -48,7 +47,8 @@ export const unlockPayroll = unlockPayrollPeriod;
 
 export async function getPayrollSummary({ period = "month", from = "", to = "", label, periodType, monthKey } = {}) {
   const range = resolvePeriod({ period, from, to });
-  const shifts = listShifts({ period, from, to });
+  const targetFrom = range.from || from || "2026-10-26";
+  const targetTo = range.to || to || "2026-11-01";
 
   let periodKey;
   if (periodType === "month" || (period === "month" && !from)) {
@@ -62,8 +62,25 @@ export async function getPayrollSummary({ period = "month", from = "", to = "", 
   const locks = getPayrollLocks();
   const isLocked = Boolean(periodKey && locks.includes(periodKey));
 
-  const rawRows = mockComputePayroll(shifts, isLocked ? periodKey : null);
-  const rows = Array.isArray(rawRows) ? rawRows : (rawRows?.rows || mockPayrollRows);
+  // Xác định tuần tính lương dựa theo khoảng ngày truy vấn:
+  // - Nếu kỳ bao gồm tuần mẫu 26/10/2026 - 01/11/2026 (hoặc Tháng 10/2026): lấy theo tuần 26/10
+  // - Nếu kỳ là Tháng 11/2026 hoặc từ 02/11/2026: lấy theo tuần 02/11
+  let targetMon = "2026-10-26";
+  if (periodKey === "2026-11" || targetFrom >= "2026-11-02") {
+    targetMon = "2026-11-02";
+  } else if (targetFrom < "2026-10-26") {
+    targetMon = "2026-10-19";
+  }
+
+  const result = mockComputePayroll({ from: targetMon, periodKey: isLocked ? periodKey : null });
+  const allRows = result.rows || [];
+
+  // Chỉ tính ca ĐÃ KẾT THÚC: nếu tuần chưa có ca nào kết thúc (như tuần 02/11 ở thời điểm hiện tại), bảng rỗng
+  const hasEndedData = allRows.some((r) => r.actualHours > 0);
+  const rows = hasEndedData ? allRows : [];
+  const totals = hasEndedData ? result.totals : mockComputeTotals([]);
+
+  const shifts = listShifts({ period, from: targetFrom, to: targetTo });
   const missingShifts = shifts
     .filter((s) => s.status === "Missing-Checkout")
     .map((s) => ({ id: s.id, employeeId: s.employeeId, iso: s.iso, shiftName: s.shiftName }));
@@ -71,12 +88,12 @@ export async function getPayrollSummary({ period = "month", from = "", to = "", 
   return {
     periodKey,
     periodLabel: label ?? range.label ?? "Tháng 10/2026",
-    from: range.from || "2026-10-01",
-    to: range.to || "2026-10-31",
-    rows: rows.length > 0 ? rows : mockPayrollRows,
-    totals: mockComputeTotals(rows.length > 0 ? rows : mockPayrollRows),
+    from: targetFrom,
+    to: targetTo,
+    rows,
+    totals,
     isLocked,
-    isEnded: true,
+    isEnded: hasEndedData,
     overlapError: "",
     issues: {
       missingCheckout: missingShifts.length,

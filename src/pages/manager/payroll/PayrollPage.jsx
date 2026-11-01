@@ -76,7 +76,6 @@ export default function PayrollPage() {
     rows,
     totals,
     missing,
-    hasData,
     calculated,
     partial,
     loading,
@@ -115,19 +114,19 @@ export default function PayrollPage() {
   const share = (v) => (totals.total > 0 ? Math.round((v / totals.total) * 100) : 0);
 
   const statItems =
-    hasData && !rangeError
+    calculated && !rangeError
       ? [
           {
             key: "employees",
             icon: <Icon d={I.users} />,
             dot: "#0F172A",
             label: "Số nhân viên",
-            value: `${totals.employeeCount} người`,
-            note: "Có dòng phát sinh lương",
+            value: `${totals.employeeCount || 0} người`,
+            note: totals.employeeCount > 0 ? "Có dòng phát sinh lương" : "Chưa có phát sinh",
             footer: (
               <>
-                <span>Tạm nghỉ:</span>
-                <span className="font-semibold text-slate-500 tabular-nums">0 công</span>
+                <span className="whitespace-nowrap">Tạm nghỉ:</span>
+                <span className="font-semibold text-slate-500 tabular-nums whitespace-nowrap">0 công</span>
               </>
             ),
           },
@@ -136,13 +135,13 @@ export default function PayrollPage() {
             icon: <Icon d={I.wallet} />,
             dot: "#0F172A",
             label: "Tổng chi phí lương",
-            value: formatMoney(totals.total),
-            note: `${totals.employeeCount} nhân viên`,
+            value: formatMoney(totals.total || 0),
+            note: `${totals.employeeCount || 0} nhân viên`,
             footer: (
               <>
-                <span>Trung bình:</span>
-                <span className="font-semibold text-[#0F172A] tabular-nums">
-                  {totals.employeeCount > 0 ? formatMoney(Math.round(totals.total / totals.employeeCount)) : 0}/người
+                <span className="whitespace-nowrap">Trung bình/người:</span>
+                <span className="font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
+                  {totals.employeeCount > 0 ? formatMoney(Math.round(totals.total / totals.employeeCount)) : "0 ₫"}
                 </span>
               </>
             ),
@@ -152,12 +151,12 @@ export default function PayrollPage() {
             icon: <Icon d={I.coins} />,
             dot: PAY_COLORS.base,
             label: "Lương cơ bản",
-            value: formatMoney(totals.basePay),
-            note: `${share(totals.basePay)}% tổng quỹ`,
+            value: formatMoney(totals.basePay || 0),
+            note: `${share(totals.basePay || 0)}% tổng quỹ`,
             footer: (
               <>
-                <span>Tỷ trọng:</span>
-                <span className="font-semibold text-emerald-700 tabular-nums">{share(totals.basePay)}% tổng quỹ</span>
+                <span className="whitespace-nowrap">Tỷ trọng:</span>
+                <span className="font-semibold text-emerald-700 tabular-nums whitespace-nowrap">{share(totals.basePay || 0)}% tổng quỹ</span>
               </>
             ),
           },
@@ -166,12 +165,12 @@ export default function PayrollPage() {
             icon: <Icon d={I.trend} />,
             dot: PAY_COLORS.surcharge,
             label: "Tăng theo hệ số",
-            value: formatMoney(totals.surcharge),
-            note: `${share(totals.surcharge)}% tổng quỹ`,
+            value: formatMoney(totals.surcharge || 0),
+            note: `${share(totals.surcharge || 0)}% tổng quỹ`,
             footer: (
               <>
-                <span>Tỷ trọng:</span>
-                <span className="font-semibold text-[#0F172A] tabular-nums">{share(totals.surcharge)}% tổng quỹ</span>
+                <span className="whitespace-nowrap">Tỷ trọng:</span>
+                <span className="font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">{share(totals.surcharge || 0)}% tổng quỹ</span>
               </>
             ),
           },
@@ -179,13 +178,13 @@ export default function PayrollPage() {
             key: "bonus",
             icon: <Icon d={I.gift} />,
             dot: PAY_COLORS.bonus,
-            label: "Thưởng Open Shift",
-            value: formatMoney(totals.openShiftBonus),
-            note: `${share(totals.openShiftBonus)}% tổng quỹ`,
+            label: "Thưởng ca trực mở",
+            value: formatMoney(totals.openShiftBonus || 0),
+            note: `${share(totals.openShiftBonus || 0)}% tổng quỹ`,
             footer: (
               <>
-                <span>Tỷ trọng:</span>
-                <span className="font-semibold text-purple-700 tabular-nums">{share(totals.openShiftBonus)}% tổng quỹ</span>
+                <span className="whitespace-nowrap">Tỷ trọng:</span>
+                <span className="font-semibold text-purple-700 tabular-nums whitespace-nowrap">{share(totals.openShiftBonus || 0)}% tổng quỹ</span>
               </>
             ),
           },
@@ -194,13 +193,13 @@ export default function PayrollPage() {
             icon: <Icon d={I.clock} />,
             dot: "#64748B",
             label: "Giờ thực tế",
-            value: `${fmtHours(totals.actualHours)} giờ`,
-            note: `${totals.shiftCount} ca đối soát`,
+            value: `${fmtHours(totals.actualHours || 0)} giờ`,
+            note: `${totals.shiftCount || 0} ca đối soát`,
             footer: (
               <>
-                <span>Đơn giá TB:</span>
-                <span className="font-semibold text-[#0F172A] tabular-nums">
-                  {totals.actualHours > 0 ? formatMoney(Math.round(totals.total / totals.actualHours)) : 0}/giờ
+                <span className="whitespace-nowrap">Đơn giá TB:</span>
+                <span className="font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
+                  {totals.actualHours > 0 ? `${formatMoney(Math.round(totals.total / totals.actualHours))}/h` : "0 ₫/h"}
                 </span>
               </>
             ),
@@ -270,7 +269,7 @@ export default function PayrollPage() {
 
   return (
     <PageCard
-      icon="dollarSign"
+      icon="wallet"
       breadcrumb={["Chấm công & Giờ làm", "Tính lương"]}
       title="Tính lương"
       subtitle="Tính lương theo giờ thực tế đã đối soát và hệ số ca"
@@ -397,7 +396,10 @@ export default function PayrollPage() {
 
         {!loading && !error && !rangeError && calculated &&
           (data.rows.length === 0 ? (
-            <p className="py-10 text-center text-[15px] text-slate-500">Chưa có dữ liệu chấm công trong kỳ lương đã chọn.</p>
+            <EmptyState
+              title="Chưa có dữ liệu trong kỳ đã chọn"
+              description="Chưa có ca làm việc nào kết thúc để tính lương trong kỳ này."
+            />
           ) : rows.length === 0 ? (
             <EmptyState
               title="Không tìm thấy kết quả phù hợp"

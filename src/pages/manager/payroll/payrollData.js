@@ -1,5 +1,5 @@
 import { pad } from "../../../lib/formatters";
-
+import { getNow } from "../../../lib/dateUtils";
 
 export const PERIOD_OPTIONS = [
   { value: "month", label: "Theo tháng" },
@@ -16,7 +16,7 @@ export const PAY_COLORS = {
 };
 
 export const currentMonth = () => {
-  const d = new Date();
+  const d = getNow();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 };
 
