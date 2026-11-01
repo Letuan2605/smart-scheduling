@@ -12,17 +12,27 @@ dist
 dist-ssr
 *.local
 
-# Temp / Scratch / To Delete
+# Environment
+.env
+.env.local
+
+# Temp / Scratch / To Delete / Artifacts
 _to_delete
 _to_delete/
 scratch
 scratch/
+screenshot_*.png
+*.report.txt
+scripts/after/
+reports/
+reports
+coverage/
+coverage
 
 # Chrome profile temp
 tmp_chrome_profile
 tmp_chrome_profile/
 tests/e2e/downloads/
-
 
 # Editor directories and files
 .vscode/*
