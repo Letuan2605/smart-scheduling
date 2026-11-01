@@ -4,10 +4,11 @@
  */
 
 import { useMemo } from "react";
-import { Clock, Calendar, ChevronLeft, ChevronRight, UserRound } from "lucide-react";
+import { Clock, Calendar, ChevronLeft, ChevronRight, UserRound, ArrowLeftRight, CalendarClock } from "lucide-react";
 import { getNow, pad } from "../lib/dateUtils.js";
 import { getShiftTheme, getShiftColors, TODAY_HIGHLIGHT, EMPTY_SHIFT_CELL } from "../lib/shiftColors.js";
 import { STAFF_LAYOUT } from "../lib/layoutTokens.js";
+import { buildWeekCells, normalizeShiftId } from "../lib/scheduleHelpers.js";
 import { Modal, Button } from "./FormKit.jsx";
 import { roleLabel } from "./PageKit.jsx";
 
@@ -356,11 +357,18 @@ export function CalendarToolbar({
   onPrev,
   onNext,
   onToday,
+  viewMode = "week",
+  onViewChange,
+  onOpenExchange,
+  onOpenAvailability,
+  isMobile = false,
   className = "",
 }) {
   return (
     <div className={`flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 ${className}`}>
+      {/* CỤM ĐIỀU KHIỂN THỜI GIAN BÊN TRÁI */}
       <div className="flex flex-wrap items-center gap-3">
+        {/* Nút Hôm nay */}
         <button
           type="button"
           onClick={onToday}
@@ -369,6 +377,7 @@ export function CalendarToolbar({
           Hôm nay
         </button>
 
+        {/* Khối hiển thị khoảng ngày kèm nút Chuyển tuần (‹ ›) */}
         <div className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white shadow-2xs">
           <div className="flex items-center gap-2 px-3.5 text-slate-800">
             <Calendar className="h-4 w-4 shrink-0 text-slate-500" />
@@ -379,6 +388,7 @@ export function CalendarToolbar({
 
           <span className="h-5 w-px bg-slate-200" />
 
+          {/* Nút lùi kỳ (‹) */}
           <button
             type="button"
             onClick={onPrev}
@@ -391,6 +401,7 @@ export function CalendarToolbar({
 
           <span className="h-5 w-px bg-slate-200" />
 
+          {/* Nút tiến kỳ (›) */}
           <button
             type="button"
             onClick={onNext}
@@ -401,6 +412,70 @@ export function CalendarToolbar({
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
+
+        {/* Nhóm nút Ngày / Tuần / Tháng (Chỉ hiển thị trên máy tính, điện thoại dùng danh sách theo ngày) */}
+        {!isMobile && onViewChange && (
+          <div className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-[15px] font-medium">
+            <button
+              type="button"
+              onClick={() => onViewChange("day")}
+              className={`h-full rounded-lg px-3.5 transition-all cursor-pointer ${
+                viewMode === "day"
+                  ? "bg-[#CBE3F0] font-semibold text-[#0F172A] shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Ngày
+            </button>
+            <button
+              type="button"
+              onClick={() => onViewChange("week")}
+              className={`h-full rounded-lg px-3.5 transition-all cursor-pointer ${
+                viewMode === "week"
+                  ? "bg-[#CBE3F0] font-semibold text-[#0F172A] shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Tuần
+            </button>
+            <button
+              type="button"
+              onClick={() => onViewChange("month")}
+              className={`h-full rounded-lg px-3.5 transition-all cursor-pointer ${
+                viewMode === "month"
+                  ? "bg-[#CBE3F0] font-semibold text-[#0F172A] shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Tháng
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* CỤM NÚT HÀNH ĐỘNG BÊN PHẢI */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        {onOpenExchange && (
+          <button
+            type="button"
+            onClick={onOpenExchange}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[15px] font-medium text-[#0F172A] shadow-2xs transition-all hover:bg-slate-50 hover:border-slate-300 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#0F172A] cursor-pointer"
+          >
+            <ArrowLeftRight className="h-4 w-4" />
+            <span>Yêu cầu đổi ca</span>
+          </button>
+        )}
+
+        {onOpenAvailability && (
+          <button
+            type="button"
+            onClick={onOpenAvailability}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-4 text-[15px] font-medium text-white shadow-2xs transition-all hover:bg-[#1E293B] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#0F172A] cursor-pointer"
+          >
+            <CalendarClock className="h-4 w-4" />
+            <span>Đăng ký rảnh/bận</span>
+          </button>
+        )}
       </div>
     </div>
   );
@@ -519,6 +594,7 @@ export function WeekShiftGrid({
   days = [],
   shifts = [],
   myShifts = [],
+  matrix = null,
   approvedLeaves = [],
   onShiftClick,
   renderCell,
@@ -526,13 +602,18 @@ export function WeekShiftGrid({
   showLegend,
   className = "",
 }) {
+  const weekMatrix = useMemo(() => {
+    if (matrix) return matrix;
+    return buildWeekCells(myShifts);
+  }, [matrix, myShifts]);
+
   const shiftList =
     Array.isArray(shifts) && shifts.length > 0
       ? shifts
       : [
-          { id: "shift_1", name: "Sáng", start: "06:00", end: "12:00", startTime: "06:00", endTime: "12:00" },
-          { id: "shift_2", name: "Chiều", start: "12:00", end: "17:00", startTime: "12:00", endTime: "17:00" },
-          { id: "shift_3", name: "Tối", start: "17:00", end: "22:00", startTime: "17:00", endTime: "22:00" },
+          { id: "morning", code: "morning", name: "Sáng", start: "06:00", end: "12:00", startTime: "06:00", endTime: "12:00" },
+          { id: "afternoon", code: "afternoon", name: "Chiều", start: "12:00", end: "17:00", startTime: "12:00", endTime: "17:00" },
+          { id: "evening", code: "evening", name: "Tối", start: "17:00", end: "22:00", startTime: "17:00", endTime: "22:00" },
         ];
 
   const shouldShowLegend = showLegend !== undefined ? showLegend : !renderCell;
@@ -590,6 +671,7 @@ export function WeekShiftGrid({
           {shiftList.map((sDef) => {
             const shiftColors = getShiftColors(sDef);
             const shiftNameLower = (sDef.name || "").toLowerCase();
+            const cShiftId = normalizeShiftId(sDef);
 
             return (
               <tr key={sDef.id || sDef.name} className="transition-colors hover:bg-slate-50/30">
@@ -625,33 +707,15 @@ export function WeekShiftGrid({
                   const isToday = day.isToday;
 
                   const matchedLeave = (approvedLeaves || []).find((l) => {
-                    const dateMatch = l.isoDate === day.dateIso || l.date === day.dateIso;
+                    const dateMatch = l.isoDate === day.dateIso || l.date === day.dateIso || l.dayId === day.id;
                     if (!dateMatch) return false;
                     if (!l.shiftId && !l.shiftName) return true;
-                    return (
-                      (l.shiftName && l.shiftName.toLowerCase().includes(shiftNameLower)) ||
-                      (l.shiftId && l.shiftId.toLowerCase().includes(shiftNameLower))
-                    );
+                    const lShiftId = normalizeShiftId(l);
+                    return lShiftId === cShiftId;
                   });
 
-                  const matchedShift = (myShifts || []).find((s) => {
-                    const dateMatch =
-                      s.date === day.dateIso ||
-                      s.dateIso === day.dateIso ||
-                      s.dayId === day.id;
-                    if (!dateMatch) return false;
-
-                    const curName = (s.shiftName || s.name || "").toLowerCase();
-                    const curCode = (s.shiftCode || "").toLowerCase();
-                    const defCode = (sDef.code || sDef.id || "").toLowerCase();
-
-                    return (
-                      curName === shiftNameLower ||
-                      curName.includes(shiftNameLower) ||
-                      (defCode && curCode.includes(defCode)) ||
-                      (s.id && (s.id.includes(sDef.id) || s.id.includes(shiftNameLower)))
-                    );
-                  });
+                  // Tra cứu chính xác từ ma trận thuần ngày x ca (so theo shiftId chuẩn, không so substring)
+                  const matchedShift = weekMatrix.getCell(day.dateIso || day.id, cShiftId);
 
                   return (
                     <td
@@ -689,7 +753,7 @@ export function WeekShiftGrid({
                             backgroundColor: shiftColors.bg,
                             borderColor: `${shiftColors.border}50`,
                           }}
-                          title={`Bấm để xem chi tiết ca ${sDef.name} (${matchedShift.startTime} - ${matchedShift.endTime})`}
+                          title={`Bấm để xem chi tiết ca ${matchedShift.shiftName || sDef.name} (${matchedShift.startTime} - ${matchedShift.endTime})`}
                         >
                           <div className="min-w-0">
                             <div className="flex items-center justify-between gap-1">
@@ -697,7 +761,7 @@ export function WeekShiftGrid({
                                 className="text-[14px] font-medium leading-tight truncate"
                                 style={{ color: shiftColors.text }}
                               >
-                                Ca {sDef.name}
+                                Ca {matchedShift.shiftName || sDef.name}
                               </span>
                               {matchedShift.status === "ongoing" && (
                                 <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0 leading-none">
@@ -708,7 +772,7 @@ export function WeekShiftGrid({
                             <div className="mt-0.5 flex items-center gap-1 text-[12.5px] font-normal text-slate-600 whitespace-nowrap tabular-nums">
                               <Clock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                               <span>
-                                {matchedShift.startTime || sDef.start} – {matchedShift.endTime || sDef.end}
+                                {matchedShift.startTime} – {matchedShift.endTime}
                               </span>
                             </div>
                           </div>
