@@ -297,11 +297,37 @@ export default function AvailabilityPage() {
     setRefreshKey((k) => k + 1);
   });
 
-  // Đọc trực tiếp dữ liệu theo tuần đang chọn từ Service SSOT
-  const data = useMemo(() => {
-    void refreshKey;
-    return getWeeklyStaffAvailability(weekMonday);
+  // Đọc trực tiếp dữ liệu theo tuần đang chọn từ Service
+  const [data, setData] = useState(null);
+  const [shiftConfig, setShiftConfig] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    getShiftConfig().then((cfg) => setShiftConfig(cfg)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    setLoading(true);
+    getWeeklyStaffAvailability(weekMonday)
+      .then((res) => {
+        if (isMounted) {
+          setData(res);
+        }
+      })
+      .catch((err) => {
+        console.error("Lỗi tải khả năng làm việc:", err);
+      })
+      .finally(() => {
+        if (isMounted) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      isMounted = false;
+    };
   }, [weekMonday, refreshKey]);
+
   const weekLabel = data?.weekLabel || "";
   const days = useMemo(() => data?.days || [], [data]);
   const shifts = useMemo(() => data?.shifts || [], [data]);
@@ -327,10 +353,12 @@ export default function AvailabilityPage() {
     setWeekMonday(toISO(next));
   };
 
-  // Lọc danh sách nhân viên theo trạng thái đăng ký, ô tìm kiếm và Role_Tag
+  // Lọc danh sách nhân viên theo trạng thái đăng ký, ô tìm kiếm và Role_Tag (chỉ hiển thị STAFF)
   const filteredEmployees = useMemo(() => {
     if (!data?.employees) return [];
     return data.employees.filter((emp) => {
+      if (emp.vaiTro && emp.vaiTro !== "STAFF") return false;
+      if (emp.vai_tro && emp.vai_tro !== "STAFF") return false;
       if (statusFilter === "registered" && !emp.registered) return false;
       if (statusFilter === "unregistered" && emp.registered) return false;
       if (roleFilter !== "all") {
@@ -387,16 +415,8 @@ export default function AvailabilityPage() {
   }, [data?.employees]);
 
   // Cấu hình ca mẫu & kiểm tra thiếu người
-  const shiftConfig = useMemo(() => {
-    try {
-      return getShiftConfig();
-    } catch {
-      return null;
-    }
-  }, []);
-
   const shortages = useMemo(() => {
-    return calculateShiftShortages(data?.employees, days, shifts, shiftConfig?.templates || []);
+    return calculateShiftShortages(data?.employees, days, shifts, shiftConfig?.templates || shiftConfig?.shifts || []);
   }, [data?.employees, days, shifts, shiftConfig]);
 
   // Thông báo 1: Nhân viên chưa gửi lịch tuần này (tối đa 3 tên, dư thì +M người)

@@ -33,6 +33,81 @@ import { WEEKLY_PATTERN } from "../mocks/workHoursMock.js";
 import { mondayOf, addDays, toISO, toVN, startOfDay, getNow } from "../lib/dateUtils.js";
 import { calculateScheduleStats } from "../lib/shiftColors.js";
 import { getCurrentUser } from "./authService.js";
+import httpClient from "./httpClient.js";
+
+/**
+ * Lấy cấu hình đầu vào tạo lịch tự động từ Backend Laravel/MySQL:
+ * - 11 ràng buộc chuẩn với trạng thái thực tế
+ * - Ca mẫu hoạt động
+ * - Vai trò RoleTag
+ * - Cấu hình nhu cầu nhân sự của tuần
+ */
+export async function getScheduleInputConfig(weekMonday) {
+  try {
+    const res = await httpClient.get("/schedule/input-config", {
+      params: weekMonday ? { weekMonday } : {},
+    });
+    return res.data;
+  } catch (err) {
+    console.warn("Lỗi tải cấu hình đầu vào từ Backend, sử dụng dự phòng:", err);
+    return null;
+  }
+}
+
+/**
+ * Lấy nhu cầu nhân sự của tuần cụ thể từ MySQL
+ */
+export async function getScheduleDemand(weekMonday) {
+  try {
+    const res = await httpClient.get("/schedule/demand", {
+      params: weekMonday ? { weekMonday } : {},
+    });
+    return res.data;
+  } catch (err) {
+    console.warn("Lỗi tải nhu cầu nhân sự tuần từ Backend:", err);
+    return null;
+  }
+}
+
+/**
+ * Lưu cấu hình nhu cầu nhân sự tuần vào Backend (MySQL table nhu_cau_cas & rang_buoc)
+ */
+export async function saveScheduleDemand(payload) {
+  const res = await httpClient.post("/schedule/demand", payload);
+  return res.data;
+}
+
+/**
+ * Tự động tạo lịch làm việc tuần bằng Python OR-Tools solver qua Laravel Backend
+ */
+export async function generateScheduleORTools(weekMonday) {
+  const res = await httpClient.post("/schedule/auto-generate", { weekMonday });
+  return res.data;
+}
+
+/**
+ * Lấy lịch làm việc đã lưu của tuần từ Backend MySQL
+ */
+export async function getWeeklySchedule(weekMonday) {
+  try {
+    const res = await httpClient.get("/schedule/weekly", {
+      params: weekMonday ? { weekMonday } : {},
+    });
+    return res.data;
+  } catch (err) {
+    console.warn("Lỗi tải lịch làm việc tuần từ Backend:", err);
+    return null;
+  }
+}
+
+/**
+ * Xác nhận công bố lịch tuần chính thức (CONFIRMED)
+ */
+export async function confirmWeeklySchedule(weekMonday) {
+  const res = await httpClient.post("/schedule/confirm", { weekMonday });
+  return res.data;
+}
+
 
 export {
   calculateScheduleStats,

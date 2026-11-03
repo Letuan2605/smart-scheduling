@@ -4,7 +4,8 @@
 // Nhiệm vụ: Xử lý đăng nhập, đăng xuất, lưu phiên và kiểm tra phân quyền.
 // =============================================================================
 
-import { mockLogin, mockUsers, changeUserPassword } from "../mocks/authMock.js";
+import { mockUsers, changeUserPassword } from "../mocks/authMock.js";
+import httpClient from "./httpClient.js";
 import { ERROR_CODES, AppError } from "./errors.js";
 import { ROLES } from "../lib/constants.js";
 
@@ -89,18 +90,58 @@ export function getCurrentUser() {
   return session?.user || null;
 }
 
-export async function login(email, password, rememberMe = false) {
-  // BACKEND: Xác thực email + password (so khớp bcrypt hash), tạo JWT token, cập nhật last_login_at
-  const result = mockLogin(email, password);
-  if (result?.user && result?.token) {
-    saveSession(result.user, result.token, rememberMe);
+export async function login(account, password, rememberMe = false) {
+  try {
+    const res = await httpClient.post("/auth/login", {
+      login: account,
+      email: account,
+      password,
+    });
+
+    const resData = res.data;
+    const user = resData.user || resData.data?.user;
+    const token = resData.token || resData.data?.token;
+
+    if (!user || !token) {
+      throw new AppError(ERROR_CODES.INTERNAL_ERROR, "Dữ liệu đăng nhập từ máy chủ không hợp lệ.", 500);
+    }
+
+    saveSession(user, token, rememberMe);
+    return { user, token, message: resData.message };
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    const resData = err.response?.data;
+    const status = err.response?.status || 400;
+    const msg =
+      resData?.message ||
+      resData?.error?.message ||
+      (status === 401
+        ? "Tài khoản hoặc mật khẩu không đúng."
+        : status === 403
+        ? "Tài khoản không có quyền hoặc đã bị vô hiệu hóa."
+        : status === 404
+        ? "Tài khoản hoặc mã nhân viên không tồn tại."
+        : "Không thể kết nối đến máy chủ.");
+    const code =
+      status === 401
+        ? ERROR_CODES.INVALID_CREDENTIALS
+        : status === 403
+        ? ERROR_CODES.FORBIDDEN
+        : status === 404
+        ? ERROR_CODES.NOT_FOUND
+        : ERROR_CODES.VALIDATION_ERROR;
+    throw new AppError(code, msg, status);
   }
-  return result;
 }
 
 export async function logout() {
-  // BACKEND: Vô hiệu hóa JWT token / refresh token trên blacklist của backend
-  clearSession();
+  try {
+    await httpClient.post("/auth/logout");
+  } catch (err) {
+    console.warn("Lỗi thu hồi token máy chủ khi đăng xuất:", err);
+  } finally {
+    clearSession();
+  }
   return { message: "Đã đăng xuất thành công." };
 }
 

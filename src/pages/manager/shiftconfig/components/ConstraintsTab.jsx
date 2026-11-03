@@ -4,11 +4,12 @@ import { Button } from "../../../../components/FormKit";
 import { CATEGORY, initialConstraints, constraintWarnings } from "../shiftConfigData";
 
 // Tab "Ràng buộc": chỉnh nháp, bấm "Lưu cấu hình" mới áp dụng.
-// Ràng buộc bắt buộc (cứng) luôn được áp dụng, chỉ chỉnh được giá trị; ràng buộc ưu tiên (mềm) bật/tắt được.
+// Hệ thống hỗ trợ 11 ràng buộc (8 Bắt buộc / Hard, 3 Ưu tiên / Soft).
+// Cả 11 ràng buộc đều có thể bật/tắt linh hoạt. Khi tắt Hard constraint, hệ thống hiển thị cảnh báo.
 
 const HINT = {
-  hard: "Thuật toán không bao giờ vi phạm các quy tắc này.",
-  soft: "Thuật toán cố gắng đáp ứng, nhưng có thể bỏ qua nếu không đủ nhân sự.",
+  hard: "Quy chuẩn an toàn vận hành & tuân thủ pháp lý. Khuyến nghị luôn bật.",
+  soft: "Thuật toán tối ưu cố gắng đáp ứng, nhưng có thể linh hoạt nới lỏng nếu thiếu nhân sự.",
 };
 
 // Ràng buộc có giá trị thì phải là số nguyên trong khoảng min–max.
@@ -29,19 +30,29 @@ function Switch({ checked, label, onChange }) {
   );
 }
 
+const LABOR_LAW_IDS = ["rest_between_shifts", "max_hours_per_day", "max_hours_per_week", "max_consecutive_days"];
+
 // Mỗi dòng chia 3 cột cố định (mô tả | giá trị | trạng thái) để các dòng thẳng hàng với nhau.
 function ConstraintRow({ c, warning, onChange }) {
   const hard = c.category === "hard";
   const bad = c.enabled && !isValid(c);
+  const isLaborLaw = LABOR_LAW_IDS.includes(c.id);
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-4 py-4">
       <div className="max-w-xl">
-        <p className="font-medium text-slate-900">{c.name}</p>
+        <div className="flex items-center gap-2">
+          <p className="font-medium text-slate-900">{c.name}</p>
+          {isLaborLaw && (
+            <span className="inline-flex items-center rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+              Theo BLLĐ 2019
+            </span>
+          )}
+        </div>
         <p className="mt-0.5 text-[14px] text-slate-600">{c.desc}</p>
       </div>
 
-      {/* Hai cột cố định chiều rộng để mọi dòng thẳng hàng: [ô số + đơn vị] [Luôn áp dụng / công tắc] */}
+      {/* Hai cột cố định chiều rộng để mọi dòng thẳng hàng: [ô số + đơn vị] [công tắc bật/tắt] */}
       <div className="flex items-center gap-4">
         <div className="flex w-40 items-center justify-end gap-2">
           {c.value !== undefined && c.enabled && (
@@ -60,13 +71,15 @@ function ConstraintRow({ c, warning, onChange }) {
           )}
         </div>
         <div className="flex w-28 justify-end">
-          {hard ? (
-            <span className="text-[14px] text-slate-600">Luôn áp dụng</span>
-          ) : (
-            <Switch checked={c.enabled} label={c.name} onChange={() => onChange({ enabled: !c.enabled })} />
-          )}
+          <Switch checked={c.enabled} label={c.name} onChange={() => onChange({ enabled: !c.enabled })} />
         </div>
       </div>
+
+      {hard && !c.enabled && (
+        <div className="basis-full rounded-md border border-amber-300 bg-amber-50 p-2.5 text-[13px] font-medium text-amber-900">
+          ⚠️ Cảnh báo: Bạn đang tắt ràng buộc bắt buộc ({c.name}). Lịch phân công có thể không tối ưu hoặc vi phạm quy định vận hành.
+        </div>
+      )}
 
       {warning && !bad && <p className="basis-full text-[13px] font-medium text-amber-700">{warning}</p>}
       {bad && <p role="alert" className="basis-full text-[13px] font-medium text-rose-700">Nhập số nguyên từ {c.min} đến {c.max}.</p>}
@@ -85,9 +98,9 @@ export default function ConstraintsTab({ saved, shifts, onSave }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Ràng buộc xếp ca - sau này nạp vào Python OR-Tools (US08 / US10) */}
+        {/* Ràng buộc xếp ca - nạp vào Python OR-Tools */}
         <p className="max-w-2xl text-[15px] text-slate-600">
-          Các ràng buộc này được nạp vào thuật toán tối ưu OR-Tools mỗi khi tạo lịch tự động.
+          Các ràng buộc này được nạp vào thuật toán tối ưu OR-Tools mỗi khi tạo lịch tự động. Quản lý có thể cấu hình giá trị và bật/tắt linh hoạt theo nhu cầu thực tế.
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-2 text-[14px] text-slate-700">

@@ -140,7 +140,8 @@ export function validateShift(form, shifts) {
 
 // ---- Chuyển đổi dữ liệu với API (/shift-config) ----
 export const toPayload = (shifts, constraints, generalSettings) => ({
-  shifts: shifts.map(({ code, name, startTime, endTime, multiplier, status }) => ({
+  shifts: shifts.map(({ id, code, name, startTime, endTime, multiplier, status }) => ({
+    id,
     code,
     name,
     startTime,
@@ -148,7 +149,12 @@ export const toPayload = (shifts, constraints, generalSettings) => ({
     multiplier: multiplier !== undefined ? Number(multiplier) : 1.0,
     status,
   })),
-  constraints: constraints.map(({ id, enabled, value }) => ({ id, enabled, ...(value !== undefined && { value }) })),
+  constraints: constraints.map(({ id, enabled, value, weight }) => ({
+    id,
+    enabled: !!enabled,
+    ...(value !== undefined && { value }),
+    ...(weight !== undefined && { weight }),
+  })),
   generalSettings: generalSettings || initialGeneralSettings,
 });
 
@@ -163,6 +169,8 @@ export function fromPayload(data) {
         endTime: s.endTime || s.end || "12:00",
         multiplier: s.multiplier !== undefined ? Number(s.multiplier) : 1.0,
         status: s.status || (s.active !== false ? "active" : "inactive"),
+        is_used: !!(s.is_used || s.isUsed),
+        isUsed: !!(s.is_used || s.isUsed),
       }))
     : initialShifts;
 
@@ -171,7 +179,12 @@ export function fromPayload(data) {
     const s = saved.get(c.id);
     if (!s) return c;
     const okValue = Number.isInteger(s.value) && s.value >= c.min && s.value <= c.max;
-    return { ...c, enabled: c.category === "hard" ? true : !!s.enabled, ...(c.value !== undefined && okValue && { value: s.value }) };
+    return {
+      ...c,
+      enabled: s.enabled !== undefined ? !!s.enabled : c.enabled,
+      ...(c.value !== undefined && okValue && { value: s.value }),
+      ...(s.weight !== undefined && { weight: s.weight }),
+    };
   });
 
   const generalSettings = data?.generalSettings ? { ...initialGeneralSettings, ...data.generalSettings } : initialGeneralSettings;

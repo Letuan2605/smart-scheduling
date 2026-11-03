@@ -6,6 +6,8 @@ import {
   addRoleTag,
   updateRoleTag,
   deleteRoleTag,
+  deleteShift as deleteShiftApi,
+  pauseShift as pauseShiftApi,
 } from "../../../../services/shiftConfigService";
 import {
   initialShifts,
@@ -47,17 +49,30 @@ export function useShiftConfig() {
     };
   }, []);
 
-  useEffect(() => {
+  const loadData = () => {
+    setLoading(true);
     Promise.all([getShiftConfig(), getRoleTags()])
       .then(([data, roles]) => {
         const cfg = fromPayload(data);
         setShifts(cfg.shifts);
         setConstraints(cfg.constraints);
         if (cfg.generalSettings) setGeneralSettings(cfg.generalSettings);
-        if (roles) setRoleTags(roles);
+        if (roles && Array.isArray(roles)) {
+          setRoleTags(roles);
+        } else if (data?.roles && Array.isArray(data.roles)) {
+          setRoleTags(data.roles);
+        }
+        setOffline(false);
       })
-      .catch(() => setOffline(true))
+      .catch((err) => {
+        console.error("Lỗi tải cấu hình:", err);
+        setOffline(true);
+      })
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadData();
   }, []);
 
   const handleRoleAdd = async (roleName) => {
@@ -67,7 +82,7 @@ export function useShiftConfig() {
       setRoleTags(updated);
       notify(`Đã thêm vai trò “${roleName}”.`);
     } catch (err) {
-      setRoleError(err.message || "Lỗi khi thêm vai trò.");
+      setRoleError(err.response?.data?.message || err.message || "Lỗi khi thêm vai trò.");
     }
   };
 
@@ -78,7 +93,7 @@ export function useShiftConfig() {
       setRoleTags(updated);
       notify(`Đã đổi tên vai trò thành “${newRole}”.`);
     } catch (err) {
-      setRoleError(err.message || "Lỗi khi sửa vai trò.");
+      setRoleError(err.response?.data?.message || err.message || "Lỗi khi sửa vai trò.");
     }
   };
 
@@ -89,7 +104,7 @@ export function useShiftConfig() {
       setRoleTags(updated);
       notify(`Đã xóa vai trò “${roleName}”.`);
     } catch (err) {
-      setRoleError(err.message || "Role_Tag đang được sử dụng");
+      setRoleError(err.response?.data?.message || err.message || "Role_Tag đang được sử dụng");
     }
   };
 
@@ -132,6 +147,7 @@ export function useShiftConfig() {
 
   const isShiftUsedInSchedule = (shift) => {
     if (!shift) return false;
+    if (shift.is_used || shift.isUsed) return true;
     try {
       const schedules = getSavedSchedules();
       const codes = [shift.code, `shift_${shift.id}`, shift.name?.toLowerCase()].filter(Boolean);
@@ -169,16 +185,31 @@ export function useShiftConfig() {
   };
 
   const pauseShift = async (shift) => {
-    const next = shifts.map((s) => (s.id === shift.id ? { ...s, status: "paused" } : s));
-    if (await persist(next, constraints, generalSettings, `Đã chuyển ca “${shift.name}” sang tạm dừng.`)) {
+    try {
+      if (shift.id && typeof shift.id === "number" && shift.id < 1000000000) {
+        await pauseShiftApi(shift.id);
+      }
+      const next = shifts.map((s) => (s.id === shift.id ? { ...s, status: "paused" } : s));
+      setShifts(next);
+      notify(`Đã chuyển ca “${shift.name}” sang tạm dừng.`);
       setDeleting(null);
+    } catch (err) {
+      notify(err.response?.data?.message || "Không thể cập nhật trạng thái ca.");
     }
   };
 
   const deleteShift = async (shift) => {
-    const next = shifts.filter((s) => s.id !== shift.id);
-    if (await persist(next, constraints, generalSettings, `Đã xóa ca “${shift.name}”.`)) {
+    try {
+      // Nếu ca đã có trong CSDL (id số nguyên chuẩn), gọi API DELETE để backend kiểm tra isUsedInSchedule
+      if (shift.id && typeof shift.id === "number" && shift.id < 1000000000) {
+        await deleteShiftApi(shift.id);
+      }
+      const next = shifts.filter((s) => s.id !== shift.id);
+      setShifts(next);
+      notify(`Đã xóa ca “${shift.name}”.`);
       setDeleting(null);
+    } catch (err) {
+      notify(err.response?.data?.message || "Không thể xóa ca làm việc.");
     }
   };
 
@@ -208,14 +239,11 @@ export function useShiftConfig() {
     generalSettings,
     roleTags,
     roleError,
-    handleRoleAdd,
-    handleRoleUpdate,
-    handleRoleDelete,
     loading,
     offline,
     filters,
     setFilters,
-    page: safePage,
+    page,
     setPage,
     pageSize,
     setPageSize,
@@ -225,9 +253,9 @@ export function useShiftConfig() {
     setDeleting,
     toast,
     notify,
-    activeCount,
     rows,
     pageRows,
+    activeCount,
     canClear,
     resetFilters,
     isShiftUsedInSchedule,
@@ -236,6 +264,9 @@ export function useShiftConfig() {
     deleteShift,
     saveConstraints,
     saveGeneral,
+    handleRoleAdd,
+    handleRoleUpdate,
+    handleRoleDelete,
     tabs,
   };
 }

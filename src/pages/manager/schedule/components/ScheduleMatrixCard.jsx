@@ -15,14 +15,18 @@ export default function ScheduleMatrixCard({
     shiftDemands.forEach((demand) => {
       const key = `${demand.id}_${day.id}`;
       const shiftData = schedules[key] || { assigned: [] };
-      const currentCount = shiftData.assigned.length;
-      if (currentCount < demand.total) {
+      const currentCount = shiftData.assigned?.length || 0;
+      const targetRequired = shiftData.required ?? shiftData.total ?? demand.total;
+      if (currentCount < targetRequired) {
         deficientShifts.push({
           key,
           day,
-          demand,
-          assigned: shiftData.assigned,
-          missing: demand.total - currentCount,
+          demand: {
+            ...demand,
+            total: targetRequired,
+          },
+          assigned: shiftData.assigned || [],
+          missing: targetRequired - currentCount,
         });
       }
     });
@@ -76,8 +80,9 @@ export default function ScheduleMatrixCard({
                 {days.map((d) => {
                   const key = `${demand.id}_${d.id}`;
                   const shiftData = schedules[key] || { assigned: [] };
-                  const currentCount = shiftData.assigned.length;
-                  const isSatisfied = currentCount >= demand.total;
+                  const currentCount = shiftData.assigned?.length || 0;
+                  const targetRequired = shiftData.required ?? shiftData.total ?? demand.total;
+                  const isSatisfied = currentCount >= targetRequired;
                   const isSelected = selectedShiftKey === key;
 
                   return (
@@ -95,7 +100,7 @@ export default function ScheduleMatrixCard({
                         title={`Nhấn để xem nhân viên: ${demand.name} - ${d.label} (${d.date})`}
                       >
                         <span>
-                          {currentCount}/{demand.total}
+                          {currentCount}/{targetRequired}
                         </span>
                       </button>
                     </td>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Cpu } from "lucide-react";
+import { Cpu, Calendar, AlertCircle } from "lucide-react";
 import {
   PageCard,
   StatStrip,
@@ -25,7 +25,6 @@ import ShiftAssignmentModal from "./components/ShiftAssignmentModal";
 import { exportScheduleExcel } from "./exportScheduleExcel";
 import { useCreatedScheduleData } from "./hooks/useCreatedScheduleData.js";
 import { usePagination } from "../../../lib/hooks";
-
 
 const PERIOD_OPTIONS = [
   { value: "week", label: "Tuần này" },
@@ -70,6 +69,10 @@ export default function CreatedSchedulePage() {
     filteredAssignments,
     filteredEmployees,
     modalData,
+    isLoading,
+    hasSchedule,
+    scheduleInfo,
+    availableEmployees,
   } = useCreatedScheduleData({ showToast });
 
   const activeItems = view === "list" ? filteredAssignments : filteredEmployees;
@@ -103,7 +106,7 @@ export default function CreatedSchedulePage() {
         icon="calendar"
         breadcrumb={["Lịch làm việc", "Lịch đã tạo"]}
         title="Lịch đã tạo"
-        subtitle="Xem và quản lý chi tiết toàn bộ lịch phân công ca làm việc theo tuần đã được hệ thống tạo hoặc chỉnh sửa."
+        subtitle="Xem và quản lý chi tiết toàn bộ lịch phân công ca làm việc theo tuần đã được hệ thống tạo hoặc chỉnh sửa từ Backend MySQL."
         tabs={SCHEDULE_TABS}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
@@ -118,7 +121,7 @@ export default function CreatedSchedulePage() {
         }
         stats={<StatStrip items={statItems} />}
         notices={
-          stats.deficientShiftsCount > 0 && (
+          hasSchedule && stats.deficientShiftsCount > 0 && (
             <NoticeBar
               label="Cảnh báo"
               message={`Có ${stats.deficientShiftsCount} ca chưa đủ định biên nhân sự theo quy định. Mở chi tiết ca để phân công thêm hoặc tạo ca mở.`}
@@ -127,7 +130,7 @@ export default function CreatedSchedulePage() {
                 <button
                   type="button"
                   onClick={() => {
-                    const defKey = Object.keys(schedules).find((k) => (schedules[k]?.assigned?.length || 0) < 4);
+                    const defKey = Object.keys(schedules).find((k) => (schedules[k]?.assigned?.length || 0) < (schedules[k]?.required || 4));
                     if (defKey) handleOpenShiftModal(defKey);
                   }}
                   className="font-semibold text-[#0F172A] underline underline-offset-2 hover:text-slate-600 cursor-pointer"
@@ -192,18 +195,60 @@ export default function CreatedSchedulePage() {
           }
           actions={<ExportButton onClick={handleExport} disabled={filteredAssignments.length === 0} />}
           legend={
-            <p className="text-[13px] text-slate-500 font-normal">
-              <span className="font-medium text-slate-800">{weekLabel}</span>
-              <span className="ml-2 hidden lg:inline">
-                • {view === "grid" ? "Bấm vào ô để điều chỉnh phân công ca • " : "Bấm vào dòng để xem chi tiết ca • "}Lịch làm việc chính thức đã được kích hoạt
+            <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-500 font-normal">
+              <span className="font-semibold text-slate-800">{weekLabel}</span>
+              {scheduleInfo ? (
+                <>
+                  <span>•</span>
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
+                      scheduleInfo.trangThai === "CONFIRMED" || scheduleInfo.trangThai === "APPROVED"
+                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        : "bg-amber-50 text-amber-700 border border-amber-200"
+                    }`}
+                  >
+                    {scheduleInfo.trangThai === "CONFIRMED" || scheduleInfo.trangThai === "APPROVED"
+                      ? "Chính thức (CONFIRMED)"
+                      : "Bản nháp (DRAFT)"}
+                  </span>
+                  <span className="text-xs text-slate-400">
+                    Phiên bản v{scheduleInfo.phienBan} • {scheduleInfo.totalAssignments} lượt phân công
+                  </span>
+                </>
+              ) : (
+                <span className="text-xs text-slate-400">• Chưa có lịch lưu trong MySQL</span>
+              )}
+              <span className="ml-auto hidden lg:inline text-xs text-slate-400">
+                {view === "grid" ? "Bấm vào ô để điều chỉnh phân công ca" : "Bấm vào dòng để xem chi tiết ca"}
               </span>
-            </p>
+            </div>
           }
         />
 
-        {/* NỘI DUNG CHÍNH */}
+        {/* NỘI DUNG CHÍNH (Xử lý các trạng thái Loading, Empty, Success) */}
         <div>
-          {view === "list" ? (
+          {isLoading ? (
+            <div className="flex flex-col items-center justify-center py-20 bg-white rounded-xl border border-slate-100">
+              <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-[#0F172A]" />
+              <p className="mt-3 text-sm text-slate-500 font-medium">Đang tải lịch làm việc từ MySQL...</p>
+            </div>
+          ) : !hasSchedule ? (
+            <div className="flex flex-col items-center justify-center py-16 px-4 text-center bg-white rounded-xl border border-dashed border-slate-200">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-50 text-slate-400 mb-3 border border-slate-100">
+                <Calendar size={28} />
+              </div>
+              <h3 className="text-base font-bold text-slate-900">Chưa có lịch làm việc cho tuần này</h3>
+              <p className="mt-1 text-xs text-slate-500 max-w-md">
+                Chưa có dữ liệu phân công ca trong cơ sở dữ liệu MySQL cho {weekLabel}. Bạn có thể tiến hành xếp lịch tự động bằng thuật toán Google OR-Tools.
+              </p>
+              <div className="mt-5">
+                <Button onClick={() => navigate("/manager/schedule")}>
+                  <Cpu size={16} />
+                  <span>Xếp lịch tự động bằng OR-Tools</span>
+                </Button>
+              </div>
+            </div>
+          ) : view === "list" ? (
             <CreatedScheduleListView
               filteredAssignments={filteredAssignments}
               pageListRows={pagedItems}
@@ -220,7 +265,7 @@ export default function CreatedSchedulePage() {
         </div>
 
         {/* PHÂN TRANG */}
-        {activeItems.length > 0 && (
+        {!isLoading && hasSchedule && activeItems.length > 0 && (
           <Pagination
             page={page}
             pageSize={pageSize}
@@ -237,8 +282,8 @@ export default function CreatedSchedulePage() {
         <ShiftAssignmentModal
           key={activeModalShiftKey || "none"}
           modalData={modalData}
-          employeeRoster={employeeRoster}
-          isConfirmed={isScheduleConfirmed()}
+          employeeRoster={availableEmployees}
+          isConfirmed={scheduleInfo?.trangThai === "CONFIRMED" || isScheduleConfirmed()}
           onClose={handleCloseModal}
           onSave={handleSaveModal}
           onGoToOpenShift={handleGoToOpenShift}

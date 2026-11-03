@@ -1,14 +1,13 @@
 // =============================================================================
 // HOOK: useCreatedScheduleData
 // Tầng: Hook giao diện (Custom Hook) - US11: Xem, sửa và công bố lịch đã tạo
-// Mô tả: Quản lý danh sách ca theo tuần (tuần trước, tuần này, tuần sau),
-//        lọc nhân viên, tính toán thống kê và kiểm tra ca thiếu định biên.
+// Mô tả: Kết nối API Backend MySQL để lấy lịch làm việc tuần thực tế (Single Source of Truth),
+//        hỗ trợ chuyển tuần (trước/này/sau), lọc nhân viên, tính toán thống kê và kiểm tra ca thiếu định biên.
 // =============================================================================
 
 import { createElement, Fragment, useState, useMemo, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Building, Users, Clock, CheckCircle2, AlertTriangle } from "lucide-react";
-import { subscribeSchedule } from "../../../../services/scheduleService";
 import {
   employeeRoster,
   getWeekDays,
@@ -18,10 +17,11 @@ import {
   getSavedSchedules,
   saveSchedules,
   isScheduleConfirmed,
+  getWeeklySchedule,
+  confirmWeeklySchedule,
 } from "../scheduleShared";
-import { getNow, addDays } from "../../../../lib/dateUtils";
+import { getNow, addDays, toISO, mondayOf } from "../../../../lib/dateUtils";
 import { stripAccents } from "../../../../lib/formatters";
-
 
 /**
  * Hook quản lý trạng thái, bộ lọc và tính toán thống kê của trang Lịch đã tạo
@@ -30,23 +30,19 @@ export function useCreatedScheduleData({ showToast }) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [schedules, setSchedules] = useState(() => {
-    if (location.state?.schedules) {
-      saveSchedules(location.state.schedules);
-      return location.state.schedules;
-    }
-    return getSavedSchedules();
-  });
-
-  useEffect(() => {
-    const unsub = subscribeSchedule(() => {
-      setSchedules(getSavedSchedules());
-    });
-    return unsub;
-  }, []);
-
   const [period, setPeriod] = useState("week");
+  const [schedules, setSchedules] = useState({});
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasSchedule, setHasSchedule] = useState(false);
+  const [scheduleInfo, setScheduleInfo] = useState(null);
+  const [serverEmployees, setServerEmployees] = useState([]);
   const [shiftDemands] = useState(initialShiftDemands);
+
+  // Tính ngày Thứ 2 của tuần được chọn (ISO: YYYY-MM-DD)
+  const currentWeekMonday = useMemo(() => {
+    const offset = period === "prev" ? -7 : period === "next" ? 7 : 0;
+    return toISO(mondayOf(addDays(getNow(), offset)));
+  }, [period]);
 
   // Tính toán 7 ngày trong tuần theo khoảng thời gian được chọn
   const days = useMemo(() => {
@@ -54,29 +50,64 @@ export function useCreatedScheduleData({ showToast }) {
     return getWeekDays(addDays(getNow(), offset));
   }, [period]);
 
-  // Nhãn tuần động (vd: Tuần 19/10/2026 - 25/10/2026)
+  // Nhãn tuần động (vd: Tuần 02/11/2026 - 08/11/2026)
   const weekLabel = useMemo(() => {
     const offset = period === "prev" ? -7 : period === "next" ? 7 : 0;
     return getCurrentWeekLabel(addDays(getNow(), offset));
   }, [period]);
 
-  // Tuần sau ban đầu chưa có lịch để Manager demo xếp ca tự động (mô phỏng, sau này thay bằng Python OR-Tools - US10)
-  const activeSchedules = useMemo(() => {
-    if (period === "next" && !location.state?.schedules) {
-      const empty = {};
-      days.forEach((day) => {
-        shiftDemands.forEach((demand) => {
-          empty[`${demand.id}_${day.id}`] = {
-            shiftId: demand.id,
-            dayId: day.id,
-            assigned: [],
-          };
-        });
+  // Tải dữ liệu lịch thực tế từ Backend Laravel MySQL mỗi khi đổi tuần hoặc mở trang
+  useEffect(() => {
+    let isMounted = true;
+    setIsLoading(true);
+
+    getWeeklySchedule(currentWeekMonday)
+      .then((res) => {
+        if (!isMounted) return;
+        if (res && res.status && res.has_schedule && res.schedules) {
+          setSchedules(res.schedules);
+          setHasSchedule(true);
+          setScheduleInfo({
+            lichId: res.lich_id,
+            trangThai: res.trang_thai,
+            phienBan: res.phien_ban,
+            weekMonday: res.weekMonday,
+            weekSunday: res.weekSunday,
+            totalAssignments: res.total_assignments,
+            totalRequired: res.total_required,
+            deficientShifts: res.deficient_shifts,
+          });
+          if (Array.isArray(res.employees) && res.employees.length > 0) {
+            setServerEmployees(res.employees);
+          }
+          saveSchedules(res.schedules);
+        } else {
+          setHasSchedule(false);
+          setSchedules({});
+          setScheduleInfo(null);
+        }
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        console.warn("Lỗi tải lịch làm việc tuần từ Backend:", err);
+        setHasSchedule(false);
+        setSchedules({});
+        setScheduleInfo(null);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
       });
-      return empty;
-    }
-    return schedules;
-  }, [period, schedules, days, shiftDemands, location.state]);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [currentWeekMonday]);
+
+  // Danh sách nhân sự khả dụng (ưu tiên nhân viên thật từ MySQL)
+  const availableEmployees = useMemo(() => {
+    if (serverEmployees.length > 0) return serverEmployees;
+    return employeeRoster;
+  }, [serverEmployees]);
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -97,15 +128,15 @@ export function useCreatedScheduleData({ showToast }) {
   const handleCloseModal = () => setActiveModalShiftKey(null);
 
   const handleSaveModal = (shiftKey, updatedList) => {
-    if (period !== "next" && isScheduleConfirmed()) {
+    if (scheduleInfo?.trangThai === "CONFIRMED") {
       showToast?.("Lịch tuần này đã được xác nhận chính thức, không thể sửa đổi.");
       handleCloseModal();
       return;
     }
     const updated = {
-      ...activeSchedules,
+      ...schedules,
       [shiftKey]: {
-        ...(activeSchedules[shiftKey] || {}),
+        ...(schedules[shiftKey] || {}),
         assigned: updatedList,
       },
     };
@@ -125,7 +156,7 @@ export function useCreatedScheduleData({ showToast }) {
     });
   };
 
-  // Thống kê tổng hợp
+  // Thống kê tổng hợp từ ma trận lịch thực tế
   const stats = useMemo(() => {
     const uniqueEmployees = new Set();
     let totalRequiredPositions = 0;
@@ -136,21 +167,24 @@ export function useCreatedScheduleData({ showToast }) {
     days.forEach((day) => {
       shiftDemands.forEach((demand) => {
         const key = `${demand.id}_${day.id}`;
-        const shiftData = activeSchedules[key] || { assigned: [] };
-        const count = shiftData.assigned.length;
-        const dailyReq = DAILY_SHIFT_REQUIREMENTS[day.id]?.[demand.id] || demand;
-        totalRequiredPositions += dailyReq.total;
+        const shiftData = schedules[key] || { assigned: [] };
+        const count = shiftData.assigned?.length || 0;
+        const req = shiftData.required ?? shiftData.total ?? (DAILY_SHIFT_REQUIREMENTS[day.id]?.[demand.id]?.total || demand.total || 0);
+
+        totalRequiredPositions += req;
         totalAssignedPositions += count;
         const hours = demand.id === "morning" ? 6 : 5;
         totalAssignedHours += count * hours;
-        shiftData.assigned.forEach((e) => uniqueEmployees.add(e.id));
-        if (count < dailyReq.total) {
+        shiftData.assigned?.forEach((e) => uniqueEmployees.add(e.id));
+        if (count < req) {
           deficientShiftsCount++;
         }
       });
     });
 
-    const fillRate = Math.round((totalAssignedPositions / (totalRequiredPositions || 1)) * 100);
+    const fillRate = totalRequiredPositions > 0
+      ? Math.round((totalAssignedPositions / totalRequiredPositions) * 100)
+      : (totalAssignedPositions > 0 ? 100 : 0);
 
     return {
       uniqueEmployees,
@@ -160,7 +194,7 @@ export function useCreatedScheduleData({ showToast }) {
       deficientShiftsCount,
       fillRate,
     };
-  }, [days, shiftDemands, activeSchedules]);
+  }, [days, shiftDemands, schedules]);
 
   // Phẳng hóa phân công cho dạng xem Danh sách
   const allAssignments = useMemo(() => {
@@ -168,7 +202,7 @@ export function useCreatedScheduleData({ showToast }) {
     days.forEach((day) => {
       shiftDemands.forEach((demand) => {
         const key = `${demand.id}_${day.id}`;
-        const shiftData = activeSchedules[key] || { assigned: [] };
+        const shiftData = schedules[key] || { assigned: [] };
         const emps = shiftData.assigned || [];
         const hours = demand.id === "morning" ? 6 : 5;
 
@@ -183,11 +217,11 @@ export function useCreatedScheduleData({ showToast }) {
             roles: emp.roles || [emp.role || "Phục vụ"],
             dayId: day.id,
             dayLabel: day.label,
-            dayName: day.fullDate.split(",")[0],
-            date: `${day.date}/2026`,
-            fullDate: day.fullDate,
+            dayName: day.fullDate?.split(",")?.[0] || day.label,
+            date: day.date ? `${day.date}/2026` : day.iso,
+            fullDate: day.fullDate || `${day.label}, ${day.date}`,
             shiftId: demand.id,
-            shiftName: demand.shortName,
+            shiftName: demand.shortName || (demand.id === "morning" ? "Sáng" : (demand.id === "afternoon" ? "Chiều" : "Tối")),
             shiftFullName: demand.name,
             scheduled: demand.time,
             hours,
@@ -197,7 +231,7 @@ export function useCreatedScheduleData({ showToast }) {
       });
     });
     return list;
-  }, [days, shiftDemands, activeSchedules]);
+  }, [days, shiftDemands, schedules]);
 
   const keyword = stripAccents(search);
   const filteredAssignments = useMemo(() => {
@@ -214,7 +248,7 @@ export function useCreatedScheduleData({ showToast }) {
   }, [allAssignments, keyword, roleFilter, shiftFilter]);
 
   const filteredEmployees = useMemo(() => {
-    return employeeRoster.filter((emp) => {
+    return availableEmployees.filter((emp) => {
       if (keyword) {
         const matchName = stripAccents(emp.name).includes(keyword);
         const matchId = String(emp.id || "").toLowerCase().includes(keyword);
@@ -223,33 +257,41 @@ export function useCreatedScheduleData({ showToast }) {
       if (roleFilter !== "all" && !(emp.roles ? emp.roles.includes(roleFilter) : emp.role === roleFilter)) return false;
       if (shiftFilter !== "all") {
         const hasShift = days.some(
-          (d) => activeSchedules[`${shiftFilter}_${d.id}`]?.assigned?.some((e) => e.id === emp.id)
+          (d) => schedules[`${shiftFilter}_${d.id}`]?.assigned?.some((e) => e.id === emp.id)
         );
         if (!hasShift) return false;
       }
       return true;
     });
-  }, [keyword, roleFilter, shiftFilter, days, activeSchedules]);
+  }, [availableEmployees, keyword, roleFilter, shiftFilter, days, schedules]);
 
   const modalData = useMemo(() => {
     if (!activeModalShiftKey) return null;
     const [shiftId, dayId] = activeModalShiftKey.split("_");
-    const baseDemand = shiftDemands.find((d) => d.id === shiftId) || shiftDemands[0];
+    const shiftSchedule = schedules[activeModalShiftKey] || {};
+    const baseDemand = shiftSchedule.demand || shiftDemands.find((d) => d.id === shiftId) || shiftDemands[0];
     const dailyReq = DAILY_SHIFT_REQUIREMENTS[dayId]?.[shiftId] || baseDemand;
     const demand = { ...baseDemand, ...dailyReq };
     const day = days.find((d) => d.id === dayId) || days[0];
-    const assigned = activeSchedules[activeModalShiftKey]?.assigned || [];
+    const assigned = shiftSchedule.assigned || [];
 
-    const pvAssigned = assigned.filter((e) => e.role === "Phục vụ").length;
-    const pcAssigned = assigned.filter((e) => e.role === "Pha chế").length;
-    const tnAssigned = assigned.filter((e) => e.role === "Thu ngân").length;
-    const missing = Math.max(0, demand.total - assigned.length);
+    const pvAssigned = assigned.filter((e) => e.role === "Phục vụ" || e.roleTagId === 1 || e.roleTagId === 4).length;
+    const pcAssigned = assigned.filter((e) => e.role === "Pha chế" || e.roleTagId === 2).length;
+    const tnAssigned = assigned.filter((e) => e.role === "Thu ngân" || e.roleTagId === 3).length;
+    const reqTotal = shiftSchedule.required ?? demand.total ?? (pvAssigned + pcAssigned + tnAssigned);
+    const missing = Math.max(0, reqTotal - assigned.length);
 
     return {
       key: activeModalShiftKey,
       shiftId,
       dayId,
-      demand,
+      demand: {
+        ...demand,
+        total: reqTotal,
+        phucVu: shiftSchedule.phucVu ?? demand.phucVu ?? 0,
+        phaChe: shiftSchedule.phaChe ?? demand.phaChe ?? 0,
+        thuNgan: shiftSchedule.thuNgan ?? demand.thuNgan ?? 0,
+      },
       day,
       assigned,
       pvAssigned,
@@ -257,7 +299,7 @@ export function useCreatedScheduleData({ showToast }) {
       tnAssigned,
       missing,
     };
-  }, [activeModalShiftKey, shiftDemands, days, activeSchedules]);
+  }, [activeModalShiftKey, shiftDemands, days, schedules]);
 
   const statItems = useMemo(
     () => [
@@ -280,7 +322,7 @@ export function useCreatedScheduleData({ showToast }) {
         icon: createElement(Users, { size: 16, strokeWidth: 1.8, className: "text-[#0F172A]" }),
         dot: "#8B5CF6",
         label: "Nhân sự tham gia",
-        value: `${stats.uniqueEmployees.size} / ${employeeRoster.length}`,
+        value: `${stats.uniqueEmployees.size} / ${availableEmployees.length}`,
         note: "Nhân viên phân công",
         footer: createElement(
           Fragment,
@@ -289,7 +331,7 @@ export function useCreatedScheduleData({ showToast }) {
           createElement(
             "span",
             { className: "font-semibold text-[#0F172A] tabular-nums" },
-            `${Math.round((stats.uniqueEmployees.size / (employeeRoster.length || 1)) * 100)}%`
+            `${Math.round((stats.uniqueEmployees.size / (availableEmployees.length || 1)) * 100)}%`
           )
         ),
       },
@@ -348,14 +390,14 @@ export function useCreatedScheduleData({ showToast }) {
         ),
       },
     ],
-    [stats]
+    [stats, availableEmployees.length]
   );
 
   return {
     days,
     weekLabel,
     shiftDemands,
-    schedules: activeSchedules,
+    schedules,
     period,
     setPeriod,
     search,
@@ -379,5 +421,9 @@ export function useCreatedScheduleData({ showToast }) {
     filteredAssignments,
     filteredEmployees,
     modalData,
+    isLoading,
+    hasSchedule,
+    scheduleInfo,
+    availableEmployees,
   };
 }

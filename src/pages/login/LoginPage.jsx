@@ -98,7 +98,7 @@ export default function LoginPage() {
     // Kiểm tra ô tài khoản: chấp nhận email hoặc mã nhân viên (NV001, etc.)
     if (!cleanAccount) {
       next.account = "Vui lòng nhập email hoặc mã nhân viên.";
-    } else if (!EMAIL_RE.test(cleanAccount) && !/^nv\d{3}$/i.test(cleanAccount) && cleanAccount.toLowerCase() !== "manager") {
+    } else if (!EMAIL_RE.test(cleanAccount) && !/^nv\d+$/i.test(cleanAccount) && cleanAccount.toLowerCase() !== "manager") {
       next.account = "Vui lòng nhập đúng định dạng email hoặc mã NV (ví dụ: NV001).";
     }
 
@@ -128,13 +128,16 @@ export default function LoginPage() {
       navigate(targetPath, { replace: true });
     } catch (err) {
       const msg = err?.message || "";
-      if (msg.includes("không còn hoạt động")) {
+      if (msg.includes("không còn hoạt động") || msg.includes("đã nghỉ việc")) {
         setError("Tài khoản không còn hoạt động.");
+      } else if (msg.includes("bị khóa")) {
+        setError("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản lý.");
+      } else if (msg.includes("không tồn tại")) {
+        setError(msg);
       } else if (err?.code === "ERR_NETWORK" || msg.includes("Network Error")) {
         setError("Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại kết nối mạng.");
       } else {
-        // Thông báo chung bảo mật không tiết lộ sai ô nào
-        setError("Tài khoản hoặc mật khẩu không đúng.");
+        setError(msg || "Tài khoản hoặc mật khẩu không đúng.");
       }
     } finally {
       setSubmitting(false);
@@ -224,7 +227,7 @@ export default function LoginPage() {
                   htmlFor="email"
                   className="block text-[13.5px] font-medium text-slate-700 mb-1.5"
                 >
-                  Email đăng nhập
+                  Email hoặc mã nhân viên
                 </label>
                 <div className="relative">
                   <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
@@ -233,10 +236,10 @@ export default function LoginPage() {
                   <input
                     ref={accountInputRef}
                     id="email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="name@company.com"
+                    name="account"
+                    type="text"
+                    autoComplete="username"
+                    placeholder="Nhập email hoặc mã nhân viên (VD: NV018)"
                     value={account}
                     onChange={(e) => {
                       setAccount(e.target.value);

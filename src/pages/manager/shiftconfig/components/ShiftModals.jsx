@@ -156,7 +156,7 @@ export function DeleteShiftModal({ shift, lastActive, isUsed, inUse, onClose, on
               Tạm dừng ca này
             </Button>
           )}
-          {!isUsed && (
+          {!used && (
             <Button type="button" variant="danger" size="lg" onClick={() => handleConfirm(shift)}>
               Xóa hẳn
             </Button>

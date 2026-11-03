@@ -13,20 +13,25 @@ httpClient.interceptors.request.use((config) => {
   return config;
 });
 
-// Hết hạn token -> về trang đăng nhập
+// Hết hạn token -> về trang đăng nhập (không chuyển hướng nếu đang ở route đăng nhập)
 httpClient.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401) {
-      if (typeof sessionStorage !== "undefined") {
-        sessionStorage.removeItem("token");
-        sessionStorage.removeItem("user");
+      const isLoginRequest = err.config?.url?.includes("/login");
+      if (!isLoginRequest) {
+        if (typeof sessionStorage !== "undefined") {
+          sessionStorage.removeItem("token");
+          sessionStorage.removeItem("user");
+        }
+        if (typeof localStorage !== "undefined") {
+          localStorage.removeItem("token");
+          localStorage.removeItem("user");
+        }
+        if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+          window.location.href = "/login?expired=1";
+        }
       }
-      if (typeof localStorage !== "undefined") {
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
-      }
-      window.location.href = "/login";
     }
     return Promise.reject(err);
   }

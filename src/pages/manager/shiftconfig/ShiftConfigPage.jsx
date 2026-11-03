@@ -165,7 +165,7 @@ export default function ShiftConfigPage() {
       {deleting && (
         <DeleteShiftModal
           shift={deleting}
-          inUse={isShiftUsedInSchedule(deleting.id)}
+          inUse={deleting.isUsed || deleting.is_used || isShiftUsedInSchedule(deleting)}
           onClose={() => setDeleting(null)}
           onConfirmDelete={deleteShift}
           onConfirmPause={pauseShift}
