@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { AlertCircle, Eye, EyeOff, X } from "lucide-react";
+import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { STATUSES } from "./employeeData";
 import { STANDARD_ROLES } from "../../../services/shiftConfigService";
 
+import { useRoleTags } from "../../../lib/useRoleTags";
+import { getBirthDateLimits } from "../../../lib/validators";
 // Các thành phần dùng chung cho form nhân viên (thêm / sửa / cấp tài khoản)
 
 export const ROLES = STANDARD_ROLES;
@@ -62,24 +64,16 @@ export function PasswordInput({ error, ...props }) {
 }
 
 // Nhóm ô "Thông tin nhân viên" (dùng cho cả form thêm và form sửa)
+// Quy tắc Role_Tag: Mỗi nhân viên chỉ có DUY NHẤT một vai trò chính (Single Select)
 export function EmployeeFields({ form, onChange, onBlur, errors = {} }) {
-  const currentRoles = Array.isArray(form.roles)
-    ? form.roles
-    : (form.role ? [form.role] : ["Phục vụ"]);
+  const liveRoles = useRoleTags();
+  const birthLimits = getBirthDateLimits();
+  const selectedRole = form.role || (Array.isArray(form.roles) && form.roles[0]) || "Phục vụ";
 
-  const availableRoles = ROLES.filter((r) => !currentRoles.includes(r));
-
-  const handleRemoveRole = (roleToRemove) => {
-    const updated = currentRoles.filter((r) => r !== roleToRemove);
-    onChange({ target: { name: "roles", value: updated } });
-    onChange({ target: { name: "role", value: updated[0] || "" } });
-  };
-
-  const handleAddRole = (roleToAdd) => {
-    if (!roleToAdd || currentRoles.includes(roleToAdd)) return;
-    const updated = [...currentRoles, roleToAdd];
-    onChange({ target: { name: "roles", value: updated } });
-    onChange({ target: { name: "role", value: updated[0] || "" } });
+  const handleRoleChange = (e) => {
+    const chosen = e.target.value;
+    onChange({ target: { name: "role", value: chosen } });
+    onChange({ target: { name: "roles", value: [chosen] } });
   };
 
   return (
@@ -111,6 +105,8 @@ export function EmployeeFields({ form, onChange, onBlur, errors = {} }) {
         <input
           type="date"
           name="birthDate"
+          min={birthLimits.min}
+          max={birthLimits.max}
           value={form.birthDate || ""}
           onChange={onChange}
           onBlur={onBlur}
@@ -119,41 +115,22 @@ export function EmployeeFields({ form, onChange, onBlur, errors = {} }) {
       </Field>
       <Field label="Loại hợp đồng">
         <select name="contract" value={form.contract || "Toàn thời gian"} onChange={onChange} className={fieldClass}>
-          {CONTRACTS.map((c) => <option key={c}>{c}</option>)}
+          {CONTRACTS.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
       </Field>
-      <Field label="Vai trò (Role_Tag) *" error={errors.roles}>
-        <div className={`min-h-[42px] rounded-lg border bg-white p-2 flex flex-wrap items-center gap-1.5 ${currentRoles.length === 0 || errors.roles ? "border-rose-400 ring-2 ring-rose-100" : "border-slate-200"}`}>
-          {currentRoles.map((r) => (
-            <span
-              key={r}
-              className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2.5 py-1 text-[13px] font-medium text-slate-700"
-            >
-              <span>{r}</span>
-              <button
-                type="button"
-                onClick={() => handleRemoveRole(r)}
-                aria-label={`Xóa vai trò ${r}`}
-                className="rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
-              >
-                <X size={14} />
-              </button>
-            </span>
+      <Field label="Vai trò *" error={errors.role || errors.roles}>
+        <select
+          name="role"
+          value={selectedRole}
+          onChange={handleRoleChange}
+          className={getFieldClass(Boolean(errors.role || errors.roles))}
+        >
+          {liveRoles.map((r) => (
+            <option key={r} value={r}>
+              {r}
+            </option>
           ))}
-          {availableRoles.length > 0 && (
-            <select
-              aria-label="Thêm vai trò"
-              value=""
-              onChange={(e) => handleAddRole(e.target.value)}
-              className="text-[13px] text-slate-500 bg-transparent outline-none cursor-pointer hover:text-slate-800 py-1"
-            >
-              <option value="" disabled>+ Thêm vai trò</option>
-              {availableRoles.map((r) => (
-                <option key={r} value={r}>+ {r}</option>
-              ))}
-            </select>
-          )}
-        </div>
+        </select>
       </Field>
       <Field label="Lương theo giờ (VNĐ)" error={errors.hourlyWage}>
         <input
@@ -170,7 +147,7 @@ export function EmployeeFields({ form, onChange, onBlur, errors = {} }) {
       </Field>
       <Field label="Trạng thái">
         <select name="status" value={form.status || "Đang làm việc"} onChange={onChange} className={fieldClass}>
-          {STATUSES.map((s) => <option key={s}>{s}</option>)}
+          {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
       </Field>
     </div>

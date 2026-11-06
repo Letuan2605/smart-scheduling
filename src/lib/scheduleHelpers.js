@@ -7,7 +7,7 @@
 export const STANDARD_SHIFTS = [
   { id: "morning", code: "morning", name: "Sáng", startTime: "06:00", endTime: "12:00", hours: 6 },
   { id: "afternoon", code: "afternoon", name: "Chiều", startTime: "12:00", endTime: "17:00", hours: 5 },
-  { id: "evening", code: "evening", name: "Tối", startTime: "17:00", endTime: "22:00", hours: 5 },
+  { id: "evening", code: "evening", name: "Tối", startTime: "17:00", endTime: "21:00", hours: 4 },
 ];
 
 export const DAY_IDS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];

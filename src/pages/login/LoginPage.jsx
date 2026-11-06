@@ -23,7 +23,7 @@ import {
   LogIn,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { login } from "../../services/authService";
+import { login, forgotPassword, resetPasswordWithCode, verifyResetCode } from "../../services/authService";
 import { getDestinationPath } from "./routeGuards";
 import { Logo } from "../../components/NoticeKit";
 
@@ -56,6 +56,7 @@ export default function LoginPage() {
   const location = useLocation();
   const [params] = useSearchParams();
   const expired = params.get("expired") === "1";
+  const replaced = params.get("replaced") === "1";
 
   const accountInputRef = useRef(null);
   const [account, setAccount] = useState(() => {
@@ -77,6 +78,75 @@ export default function LoginPage() {
   const [errors, setErrors] = useState({});
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+
+  // Quên mật khẩu: gửi mật khẩu tạm qua email
+  const [resetDone, setResetDone] = useState("");
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotSending, setForgotSending] = useState(false);
+  const [forgotResult, setForgotResult] = useState({ type: "", text: "" });
+
+  const [forgotStep, setForgotStep] = useState(1);
+  const [forgotCode, setForgotCode] = useState("");
+  const [forgotNewPass, setForgotNewPass] = useState("");
+  const [forgotNewPass2, setForgotNewPass2] = useState("");
+
+  const closeForgot = () => {
+    setForgotOpen(false);
+    setForgotStep(1);
+    setForgotCode("");
+    setForgotNewPass("");
+    setForgotNewPass2("");
+    setForgotResult({ type: "", text: "" });
+  };
+
+  const handleForgot = async (e) => {
+    e.preventDefault();
+    const value = forgotEmail.trim();
+    if (forgotStep === 1) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+        setForgotResult({ type: "error", text: "Vui lòng nhập địa chỉ email hợp lệ." });
+        return;
+      }
+    } else if (forgotStep === 2) {
+      if (!/^\d{6}$/.test(forgotCode.trim())) {
+        setForgotResult({ type: "error", text: "Vui lòng nhập mã gồm 6 chữ số." });
+        return;
+      }
+    } else {
+      if (forgotNewPass.length < 8 || !/[A-Za-z]/.test(forgotNewPass) || !/\d/.test(forgotNewPass)) {
+        setForgotResult({ type: "error", text: "Mật khẩu mới phải có tối thiểu 8 ký tự, gồm cả chữ và số." });
+        return;
+      }
+      if (forgotNewPass !== forgotNewPass2) {
+        setForgotResult({ type: "error", text: "Mật khẩu nhập lại không khớp." });
+        return;
+      }
+    }
+    setForgotSending(true);
+    setForgotResult({ type: "", text: "" });
+    try {
+      if (forgotStep === 1) {
+        const msg = await forgotPassword(value);
+        setForgotStep(2);
+        setForgotResult({ type: "success", text: msg });
+      } else if (forgotStep === 2) {
+        await verifyResetCode(value, forgotCode.trim());
+        setForgotStep(3);
+      } else {
+        const msg = await resetPasswordWithCode(value, forgotCode.trim(), forgotNewPass);
+        closeForgot();
+        setError("");
+        setAccount(value);
+        setResetDone(msg);
+      }
+    } catch (err) {
+      setForgotResult({ type: "error", text: err?.message || "Không thể gửi yêu cầu. Vui lòng thử lại." });
+    } finally {
+      setForgotSending(false);
+    }
+  };
 
   // Tự động focus vào ô tài khoản khi nạp trang (nếu đã có email thì focus mật khẩu)
   useEffect(() => {
@@ -90,6 +160,7 @@ export default function LoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return; // chặn nhấp đúp
     setError("");
 
     const next = {};
@@ -110,6 +181,7 @@ export default function LoginPage() {
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const data = await login(cleanAccount, password, rememberMe);
@@ -140,6 +212,7 @@ export default function LoginPage() {
         setError(msg || "Tài khoản hoặc mật khẩu không đúng.");
       }
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -198,28 +271,37 @@ export default function LoginPage() {
             {/* Tiêu đề & phụ đề */}
             <div className="mb-6">
               <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
-                Đăng nhập hệ thống
+                {forgotOpen ? "Quên mật khẩu" : "Đăng nhập hệ thống"}
               </h1>
-              <p className="mt-1.5 text-[13.5px] leading-relaxed text-slate-500">
+              {!forgotOpen && <p className="mt-1.5 text-[13.5px] leading-relaxed text-slate-500">
                 Cổng phân ca &amp; điều phối nhân sự thông minh Smart Scheduling
-              </p>
+              </p>}
             </div>
 
             {/* Thông báo hết hạn phiên đăng nhập */}
-            {expired && (
+            {expired && !forgotOpen && (
               <Banner tone="info">
                 Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.
               </Banner>
             )}
 
+            {replaced && !forgotOpen && (
+              <Banner tone="error">
+                Tài khoản của bạn đã được đăng nhập ở nơi khác nên phiên này đã bị đăng xuất.
+              </Banner>
+            )}
+
+            {resetDone && !forgotOpen && <Banner tone="info">{resetDone}</Banner>}
+
             {/* Thông báo lỗi xác thực */}
-            {error && (
+            {error && !forgotOpen && (
               <Banner tone="error">
                 {error}
               </Banner>
             )}
 
             {/* Form đăng nhập */}
+            {!forgotOpen && (
             <form onSubmit={handleSubmit} noValidate className="space-y-4">
               {/* Ô 1: Email đăng nhập */}
               <div>
@@ -345,15 +427,113 @@ export default function LoginPage() {
                 </button>
               </div>
             </form>
+            )}
 
             {/* Ghi chú chân form */}
-            <div className="mt-6 pt-5 border-t border-slate-100 text-center space-y-1.5">
-              <p className="text-[12.5px] text-slate-500">
-                Quên mật khẩu? Liên hệ Quản lý để được cấp lại.
-              </p>
-              <p className="text-[12px] text-slate-400">
-                Tài khoản nhân sự mới do Quản lý cấp trực tiếp trong hệ thống.
-              </p>
+            <div className={forgotOpen ? "text-center" : "mt-6 pt-5 border-t border-slate-100 text-center space-y-1.5"}>
+              {!forgotOpen ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotOpen(true);
+                    setForgotEmail(account.includes("@") ? account : "");
+                  }}
+                  className="text-[13px] font-semibold text-[#0F172A] underline underline-offset-2 hover:text-slate-600 cursor-pointer"
+                >
+                  Quên mật khẩu?
+                </button>
+              ) : (
+                <form onSubmit={handleForgot} noValidate className="mx-auto max-w-sm space-y-3 text-left">
+                  <p className="text-[12.5px] text-slate-600">
+                    {forgotStep === 1
+                      ? "Nhập email tài khoản. Hệ thống sẽ gửi mã xác nhận 6 số về email."
+                      : forgotStep === 2
+                        ? "Nhập mã 6 số đã gửi tới email của bạn."
+                        : "Mã hợp lệ. Hãy đặt mật khẩu mới cho tài khoản."}
+                  </p>
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    placeholder="Email của bạn"
+                    value={forgotEmail}
+                    disabled={forgotStep > 1}
+                    onChange={(e) => {
+                      setForgotEmail(e.target.value);
+                      if (forgotResult.text) setForgotResult({ type: "", text: "" });
+                    }}
+                    className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3.5 text-[14px] text-[#0F172A] placeholder:text-slate-400 outline-none focus:border-[#0F172A] focus:ring-2 focus:ring-[#CBE3F0] disabled:bg-slate-50 disabled:text-slate-500"
+                  />
+                  {forgotStep >= 2 && (
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      autoComplete="one-time-code"
+                      placeholder="Mã xác nhận 6 số"
+                      value={forgotCode}
+                      disabled={forgotStep > 2}
+                      onChange={(e) => {
+                        setForgotCode(e.target.value.replace(/\D/g, ""));
+                        if (forgotResult.text) setForgotResult({ type: "", text: "" });
+                      }}
+                      className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3.5 text-[14px] tracking-[0.3em] text-[#0F172A] placeholder:tracking-normal placeholder:text-slate-400 outline-none focus:border-[#0F172A] focus:ring-2 focus:ring-[#CBE3F0] disabled:bg-slate-50 disabled:text-slate-500"
+                    />
+                  )}
+                  {forgotStep === 3 && (
+                    <>
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        placeholder="Mật khẩu mới (tối thiểu 8 ký tự, chữ và số)"
+                        value={forgotNewPass}
+                        onChange={(e) => setForgotNewPass(e.target.value)}
+                        className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3.5 text-[14px] text-[#0F172A] placeholder:text-slate-400 outline-none focus:border-[#0F172A] focus:ring-2 focus:ring-[#CBE3F0]"
+                      />
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        placeholder="Nhập lại mật khẩu mới"
+                        value={forgotNewPass2}
+                        onChange={(e) => setForgotNewPass2(e.target.value)}
+                        className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3.5 text-[14px] text-[#0F172A] placeholder:text-slate-400 outline-none focus:border-[#0F172A] focus:ring-2 focus:ring-[#CBE3F0]"
+                      />
+                    </>
+                  )}
+                  {forgotResult.text && (
+                    <p
+                      role={forgotResult.type === "error" ? "alert" : "status"}
+                      className={`text-[12.5px] ${forgotResult.type === "error" ? "text-rose-600" : "text-emerald-700"}`}
+                    >
+                      {forgotResult.text}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="submit"
+                      disabled={forgotSending}
+                      className="h-10 flex-1 rounded-xl bg-[#0F172A] text-[13.5px] font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60 cursor-pointer"
+                    >
+                      {forgotSending ? "Đang xử lý..." : forgotStep === 1 ? "Gửi mã xác nhận" : forgotStep === 2 ? "Xác nhận mã" : "Đặt lại mật khẩu"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={closeForgot}
+                      className="h-10 rounded-xl border border-slate-300 px-4 text-[13.5px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      Hủy
+                    </button>
+                  </div>
+                  {forgotStep >= 2 && (
+                    <button
+                      type="button"
+                      onClick={() => { setForgotStep(1); setForgotCode(""); setForgotNewPass(""); setForgotNewPass2(""); setForgotResult({ type: "", text: "" }); }}
+                      className="text-[12.5px] text-slate-500 underline hover:text-slate-700 cursor-pointer"
+                    >
+                      Gửi lại mã
+                    </button>
+                  )}
+                </form>
+              )}
             </div>
           </div>
         </div>

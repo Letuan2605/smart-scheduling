@@ -20,7 +20,7 @@ import { DEFAULT_FILTERS, NOTICE_STYLE, PAGE_SIZES, TABS, inTab } from "./exchan
 import { matchesSearch } from "../../../lib/searchUtils";
 
 export default function ShiftExchangePage() {
-  const [requests, setRequests] = useState(getExchangeRequests);
+  const [requests, setRequests] = useState([]);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
@@ -29,6 +29,16 @@ export default function ShiftExchangePage() {
   const [rejecting, setRejecting] = useState(null); // yêu cầu đang từ chối
   const [notice, setNotice] = useState(null); // { message, type } hoặc null
 
+  const loadRequests = async () => {
+    try {
+      const res = await getExchangeRequests();
+      const list = Array.isArray(res) ? res : (res?.data ?? res?.items ?? []);
+      setRequests(Array.isArray(list) ? list : []);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   useEffect(() => {
     if (!notice) return undefined;
     const t = setTimeout(() => setNotice(null), 4000);
@@ -36,8 +46,9 @@ export default function ShiftExchangePage() {
   }, [notice]);
 
   useEffect(() => {
+    loadRequests();
     const unsub = subscribeShiftExchange(() => {
-      setRequests(getExchangeRequests());
+      loadRequests();
     });
     return unsub;
   }, []);
@@ -52,22 +63,24 @@ export default function ShiftExchangePage() {
     setPage(1);
   };
 
-  const approve = (id) => {
+  const approve = async (id) => {
     try {
-      managerApproveExchange(id);
+      await managerApproveExchange(id);
       setNotice({ message: "Đã phê duyệt yêu cầu đổi ca", type: "success" });
       setDetail(null);
+      await loadRequests();
     } catch (e) {
       setNotice({ message: e.message || "Phê duyệt thất bại", type: "error" });
     }
   };
 
-  const reject = (id, reason) => {
+  const reject = async (id, reason) => {
     try {
-      managerRejectExchange(id, reason);
+      await managerRejectExchange(id, reason);
       setNotice({ message: "Đã từ chối yêu cầu đổi ca", type: "success" });
       setRejecting(null);
       setDetail(null);
+      await loadRequests();
     } catch (e) {
       setNotice({ message: e.message || "Từ chối thất bại", type: "error" });
     }

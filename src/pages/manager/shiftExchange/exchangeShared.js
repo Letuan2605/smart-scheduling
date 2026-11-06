@@ -9,7 +9,7 @@ export const TABS = [
   ["pending_manager", "Chờ quản lý duyệt"],
   ["pending_peer", "Chờ đồng nghiệp"],
   ["approved", "Đã phê duyệt"],
-  ["rejected", "Từ chối / Đã hủy"],
+  ["rejected", "Từ chối / Hủy / Hết hạn"],
 ];
 
 // Huy hiệu trạng thái trong bảng: nhãn + màu chấm
@@ -19,6 +19,7 @@ export const STATUS_META = {
   approved: { label: "Đã phê duyệt", hex: "#10b981" },
   rejected: { label: "Bị từ chối", hex: "#f43f5e" },
   cancelled: { label: "Đã hủy", hex: "#94a3b8" },
+  expired: { label: "Hết hạn", hex: "#94a3b8" },
 };
 
 export const ROLE_OPTIONS = [
@@ -34,7 +35,7 @@ export const NOTICE_STYLE = {
 };
 
 // Yêu cầu có thuộc tab nào: tab "rejected" gồm cả "cancelled".
-export const inTab = (req, tab) => tab === "all" || req.status === tab || (tab === "rejected" && req.status === "cancelled");
+export const inTab = (req, tab) => tab === "all" || req.status === tab || (tab === "rejected" && (req.status === "cancelled" || req.status === "expired"));
 
 // Chữ cái đầu của họ và tên, dùng cho ảnh đại diện tròn
 export const initialsOf = (name = "") => {

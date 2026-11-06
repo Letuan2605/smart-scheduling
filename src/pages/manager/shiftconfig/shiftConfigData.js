@@ -24,6 +24,10 @@ export const initialGeneralSettings = {
   availabilityDeadlineTime: "23:59",
   gracePeriodMin: 5, // Ân hạn chấm công (phút)
   holidayMultiplier: 1.5, // Hệ số lương ngày lễ mặc định
+  storeLat: "", // Vị trí cửa hàng dùng để xác minh chấm công (để trống = chưa cấu hình)
+  storeLng: "",
+  storeAddress: "",
+  allowedRadiusMeters: 50,
   holidays: [
     { id: "h1", date: "2026-01-01", name: "Tết Dương Lịch", multiplier: 1.5 },
     { id: "h2", date: "2026-04-30", name: "Ngày Giải phóng miền Nam", multiplier: 1.5 },
@@ -57,8 +61,8 @@ export const initialConstraints = [
     name: "Không xếp ca vào ngày nghỉ đã duyệt",
     desc: "Nhân viên có đơn xin nghỉ đã được duyệt sẽ không bị xếp ca trong những ngày đó." },
   { id: "skill_match", category: "hard", enabled: true,
-    name: "Đúng vai trò chuyên môn (Role_Tag)",
-    desc: "Vị trí cần người theo Role_Tag (Phục vụ, Pha chế, Thu ngân) chỉ được xếp cho nhân viên có đúng vai trò đó." },
+    name: "Đúng vai trò chuyên môn",
+    desc: "Vị trí cần người theo vai trò (Phục vụ, Pha chế, Thu ngân) chỉ được xếp cho nhân viên có đúng vai trò đó." },
   { id: "fair_hours_distribution", category: "soft", enabled: true,
     name: "Phân bổ giờ làm công bằng",
     desc: "Cố gắng chia đều tổng số giờ làm việc giữa các nhân viên trong tuần để đảm bảo thu nhập và khối lượng công việc công bằng." },

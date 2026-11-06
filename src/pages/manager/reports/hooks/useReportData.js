@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../../../context/AuthContext";
-import { getEmployeeOptions } from "../../../../services/workHoursService";
-import { getReportData, getReportOverview } from "../../../../services/reportService";
-import { exportReportExcel } from "../../../../lib/exportExcel";
-
+import { getReportOptions, getReportData, getReportOverview, downloadReportExcel } from "../../../../services/reportService";
 import { REPORT_TYPES, PREVIEW_LIMIT, fmtCell } from "../reportData";
 
 export function useReportData() {
@@ -45,13 +42,14 @@ export function useReportData() {
   }, [period, fromDate, toDate]);
 
   useEffect(() => {
-    getEmployeeOptions()
+    getReportOptions()
       .then((o) => setRoleTags(o.roleTags))
       .catch(() => setRoleTags([]));
   }, []);
 
-  // Thẻ chỉ số + biểu đồ: luôn là cả tháng hiện tại (không phụ thuộc "Khoảng ngày"), chỉ đổi theo Role_Tag
+  // Thẻ chỉ số + biểu đồ: đồng bộ theo kỳ (period, fromDate, toDate) và vị trí công việc (roleTag)
   useEffect(() => {
+    if (rangeError) return undefined;
     let cancelled = false;
     queueMicrotask(() => {
       if (!cancelled) {
@@ -59,14 +57,14 @@ export function useReportData() {
         setError("");
       }
     });
-    getReportOverview({ period: "month", from: "", to: "", roleTag })
+    getReportOverview({ period, from: fromDate, to: toDate, roleTag })
       .then((d) => !cancelled && setOverview(d))
       .catch(() => !cancelled && setError("Không tải được dữ liệu báo cáo"))
       .finally(() => !cancelled && setLoadingOverview(false));
     return () => {
       cancelled = true;
     };
-  }, [roleTag]);
+  }, [period, fromDate, toDate, roleTag, rangeError]);
 
   // Bảng xem trước: phụ thuộc kỳ, Role_Tag và loại báo cáo
   useEffect(() => {
@@ -95,16 +93,25 @@ export function useReportData() {
     return () => clearTimeout(t);
   }, [notice]);
 
-  const handleExport = () => {
-    if (!report || report.rows.length === 0) return;
+  const handleExport = async () => {
     setExporting(true);
     setExportError("");
     try {
-      const { fileName } = exportReportExcel({
-        report,
-        filterText: `Role_Tag - ${roleTag === "all" ? "Tất cả" : roleTag}`,
-        userName: user?.name ?? "",
-      });
+      const blob = await downloadReportExcel({ period, from: fromDate, to: toDate, roleTag });
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const dateStr = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      const fileName = `SMART_SCHEDULING_MANAGEMENT_REPORT_${period}_${dateStr}.xlsx`;
+
+      const url = window.URL.createObjectURL(new Blob([blob]));
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", fileName);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+
       setNotice(`Đã xuất file ${fileName}`);
     } catch {
       setExportError("Không tạo được file Excel. Vui lòng thử lại.");

@@ -7,34 +7,39 @@ import {
   respondReplacement,
   cancelReplacementRequest,
   createOpenShiftFromLeave,
-  submitLeave,
-  resetMockLeaveData,
-  getAIReplacementCandidates,
-  initialLeaveRequests,
-  getSavedLeaveRequests,
+  createLeaveForEmployee,
+  getReplacementSuggestions,
   subscribeLeave,
 } from "../../../../services/leaveService";
-import { employeeRoster } from "../../../../services/scheduleService";
 import { DEFAULT_FILTERS, PAGE_SIZES } from "../leaveShared";
 import { matchesSearch } from "../../../../lib/searchUtils";
 
-const loadSaved = () => {
-  try {
-    return getSavedLeaveRequests();
-  } catch {
-    return initialLeaveRequests;
-  }
-};
-
 export function useLeaveRequests() {
-  const [requests, setRequests] = useState(loadSaved);
+  const [requests, setRequests] = useState([]);
+
+  const fetchLeaveList = () => {
+    getLeaveRequests({ scope: "manager" })
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setRequests(data);
+        } else {
+          setRequests([]);
+        }
+      })
+      .catch((err) => {
+        setRequests([]);
+        showNotice(err.business ? err.message : "Không thể tải danh sách đơn xin nghỉ từ máy chủ.", "error");
+      });
+  };
 
   useEffect(() => {
+    fetchLeaveList();
     const unsub = subscribeLeave(() => {
-      setRequests(loadSaved());
+      fetchLeaveList();
     });
     return unsub;
   }, []);
+
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
@@ -42,6 +47,7 @@ export function useLeaveRequests() {
   const [selected, setSelected] = useState(null);
   const [candidates, setCandidates] = useState([]);
   const [loadingCands, setLoadingCands] = useState(false);
+  const [suggested, setSuggested] = useState(false);
   const [rejecting, setRejecting] = useState(null);
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState(null);
@@ -54,16 +60,6 @@ export function useLeaveRequests() {
     return () => clearTimeout(t);
   }, [notice]);
 
-  useEffect(() => {
-    let cancelled = false;
-    getLeaveRequests()
-      .then((data) => !cancelled && data && setRequests(data))
-      .catch(() => !cancelled && setRequests(initialLeaveRequests));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const handleFilterChange = (f) => {
     setFilters(f);
     setPage(1);
@@ -75,6 +71,7 @@ export function useLeaveRequests() {
   };
 
   const replace = (updated) => {
+    if (!updated) return;
     setRequests((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
     setSelected((s) => (s?.id === updated.id ? updated : s));
   };
@@ -84,6 +81,7 @@ export function useLeaveRequests() {
       const updated = await action();
       replace(updated);
       showNotice(okMsg, type);
+      fetchLeaveList();
       return updated;
     } catch (err) {
       showNotice(err.business ? err.message : errMsg, "error");
@@ -91,15 +89,29 @@ export function useLeaveRequests() {
     }
   };
 
+  // Mở chi tiết đơn: KHÔNG tự gọi AI. Chỉ khi quản lý bấm nút "Gợi ý người thay bằng AI" mới chạy dịch vụ AI.
   const openDetail = (req) => {
     setSelected(req);
     setCandidates([]);
-    if (req.status === "rejected") return;
+    setSuggested(false);
+    setLoadingCands(false);
+  };
+
+  const loadSuggestions = async () => {
+    if (!selected || loadingCands) return;
+    const target = selected;
     setLoadingCands(true);
-    setTimeout(() => {
-      setCandidates(getAIReplacementCandidates(req));
+    setSuggested(true);
+    try {
+      const cands = await getReplacementSuggestions(target.id);
+      setCandidates(Array.isArray(cands) ? cands : []);
+    } catch (err) {
+      setCandidates([]);
+      setSuggested(false);
+      showNotice(err.business ? err.message : "Không lấy được gợi ý từ dịch vụ AI. Vui lòng thử lại.", "error");
+    } finally {
       setLoadingCands(false);
-    }, 400);
+    }
   };
 
   const approve = (id) =>
@@ -127,8 +139,8 @@ export function useLeaveRequests() {
           replacementName: c.name,
           replacementRole: c.role,
         }),
-      `Đã gửi đề nghị nhận ca cho ${c.name}. Chờ xác nhận.`,
-      "Có lỗi xảy ra khi gửi đề nghị."
+      `Đã phân công ${c.name} nhận ca thay thế thành công.`,
+      "Có lỗi xảy ra khi phân công người thay thế."
     );
 
   const answerReplacement = async (accepted) => {
@@ -138,7 +150,9 @@ export function useLeaveRequests() {
       "Có lỗi xảy ra khi cập nhật phản hồi.",
       accepted ? "success" : "warning"
     );
-    if (updated && !accepted) setCandidates(getAIReplacementCandidates(updated));
+    if (updated && !accepted) {
+      openDetail(updated);
+    }
   };
 
   const cancelRequest = () =>
@@ -156,24 +170,12 @@ export function useLeaveRequests() {
       "Có lỗi khi tạo ca trực mở."
     );
 
-  const createLeave = async (form) => {
-    const emp = employeeRoster.find((e) => e.id === form.employeeId) ?? employeeRoster[0];
-    const req = await submitLeave({
-      ...form,
-      employeeName: emp.name,
-      employeeRole: emp.role,
-      roleTag: emp.roleTag,
-    });
-    setRequests((prev) => [req, ...prev]);
+  // Quản lý tạo đơn xin nghỉ hộ nhân viên (gọi API thật; lỗi được ném lại để hộp thoại hiển thị)
+  const createLeave = async ({ employeeId, shiftId, reason, leaveType }) => {
+    await createLeaveForEmployee({ employeeId, shiftId, reason, leaveType });
     setCreating(false);
     showNotice("Đã tạo đơn xin nghỉ.");
-  };
-
-  const resetData = () => {
-    const fresh = resetMockLeaveData();
-    setRequests(fresh);
-    setSelected((s) => fresh.find((r) => r.id === s?.id) ?? null);
-    showNotice("Đã đặt lại dữ liệu mẫu.", "info");
+    await fetchLeaveList();
   };
 
   const baseFiltered = useMemo(() => {
@@ -201,11 +203,12 @@ export function useLeaveRequests() {
     const by = (s) => baseFiltered.filter((r) => r.status === s).length;
     return {
       all: baseFiltered.length,
-      pending: by("pending"),
+      pending: by("pending") + by("replacement_accepted"),
       approved: by("approved"),
       replacement_pending: by("replacement_pending"),
       replacement_confirmed: by("replacement_confirmed"),
       rejected: by("rejected"),
+      expired: by("expired"),
     };
   }, [baseFiltered]);
 
@@ -217,7 +220,11 @@ export function useLeaveRequests() {
   }, [requests]);
 
   const rows = useMemo(
-    () => baseFiltered.filter((r) => filters.status === "all" || r.status === filters.status),
+    () => baseFiltered.filter((r) => {
+      if (filters.status === "all") return true;
+      if (filters.status === "pending") return r.status === "pending" || r.status === "replacement_accepted";
+      return r.status === filters.status;
+    }),
     [baseFiltered, filters.status]
   );
 
@@ -237,6 +244,8 @@ export function useLeaveRequests() {
     setSelected,
     candidates,
     loadingCands,
+    suggested,
+    loadSuggestions,
     rejecting,
     setRejecting,
     creating,
@@ -258,6 +267,5 @@ export function useLeaveRequests() {
     cancelRequest,
     openShift,
     createLeave,
-    resetData,
   };
 }

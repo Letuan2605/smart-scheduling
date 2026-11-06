@@ -14,10 +14,12 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext.jsx";
 import { getMySchedule } from "../../../services/scheduleService.js";
-import { getOpenShifts } from "../../../services/openShiftService.js";
 import {
   cancelLeaveRequest,
   getLeaveRequests,
+  getMyLeaveShifts,
+  getReplacementRequests,
+  respondReplacement,
   submitLeave,
   subscribeLeave,
 } from "../../../services/leaveService.js";
@@ -35,6 +37,7 @@ import {
   STATUS_LABELS,
   STATUS_TONES,
   statusOf,
+  normalizeLeaveId,
   isoDate,
   mondayOf,
   normalizeShifts,
@@ -51,6 +54,7 @@ import {
   CreateLeaveModal,
   LeaveDetailModal,
   CancelLeaveModal,
+  RejectReplacementModal,
 } from "./LeaveModals";
 
 export default function LeavePage() {
@@ -70,10 +74,13 @@ export default function LeavePage() {
   const [formOpen, setFormOpen] = useState(Boolean(queryShiftId));
   const [detailRequest, setDetailRequest] = useState(null);
   const [openShifts, setOpenShifts] = useState([]);
+  const [incomingRequests, setIncomingRequests] = useState([]);
+  const [rejectTarget, setRejectTarget] = useState(null);
   const [confirmCancelRequest, setConfirmCancelRequest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState("");
+  const [processingId, setProcessingId] = useState("");
   const [loadError, setLoadError] = useState("");
   const [feedback, setFeedback] = useState(null);
   const [formError, setFormError] = useState("");
@@ -99,26 +106,55 @@ export default function LeavePage() {
     if (!silent) setLoading(true);
     if (!silent) setLoadError("");
     try {
-      const monday = mondayOf(getNow());
-      const weekStarts = Array.from({ length: 5 }, (_, index) => {
-        const date = new Date(monday);
-        date.setDate(date.getDate() + index * 7);
-        return isoDate(date);
-      });
       const currentUid = user?.employeeId || user?.id;
-      const [scheduleResponses, leaveResponse, openShiftsRes] = await Promise.all([
-        Promise.all(weekStarts.map((weekStart) => getMySchedule({
-          week_start: weekStart,
-          view: "official",
-          employeeId: currentUid,
-          currentUserId: currentUid,
-        }))),
+
+      // Tối ưu mạng: Thay vì gọi lặp 5 tuần (5 HTTP requests) + 1 open-shifts,
+      // gọi 1 request getMyLeaveShifts() (có fallback tự động) và bỏ open-shifts
+      const fetchShiftsPromise = getMyLeaveShifts().then(async (optimizedShifts) => {
+        if (Array.isArray(optimizedShifts)) return optimizedShifts;
+        // Fallback sang 5 tuần nếu API chưa sẵn sàng
+        const monday = mondayOf(getNow());
+        const weekStarts = Array.from({ length: 5 }, (_, index) => {
+          const date = new Date(monday);
+          date.setDate(date.getDate() + index * 7);
+          return isoDate(date);
+        });
+        const responses = await Promise.all(
+          weekStarts.map((weekStart) =>
+            getMySchedule({
+              week_start: weekStart,
+              view: "official",
+              employeeId: currentUid,
+              currentUserId: currentUid,
+            })
+          )
+        );
+        return responses.flatMap(normalizeShifts);
+      });
+
+      const [futureShiftsRaw, leaveResponse, replacementRequestsRes] = await Promise.all([
+        fetchShiftsPromise,
         getLeaveRequests(),
-        getOpenShifts().catch(() => []),
+        getReplacementRequests().catch(() => []),
       ]);
-      setOpenShifts(openShiftsRes || []);
+
+      const rawIncoming = Array.isArray(replacementRequestsRes) ? replacementRequestsRes : [];
+      const pendingIncoming = rawIncoming.filter((r) => {
+        const id = normalizeLeaveId(r);
+        if (!id) return false;
+        const s = (r.status || "").toLowerCase();
+        const repStatus = (r.replacementStatus || r.replacement_status || "").toLowerCase();
+        if (s === "replacement_confirmed" || repStatus === "confirmed") return false;
+        if (s === "replacement_accepted" || repStatus === "accepted") return false;
+        if (s === "rejected" || repStatus === "rejected") return false;
+        if (s === "cancelled" || repStatus === "cancelled") return false;
+        if (s === "expired") return false;
+        return true;
+      });
+      setIncomingRequests(pendingIncoming);
+
       const now = getNow();
-      const allShifts = scheduleResponses.flatMap(normalizeShifts).filter((shift) => {
+      const allShifts = (futureShiftsRaw || []).filter((shift) => {
         const shiftDate = shift.date || shift.isoDate;
         if (!shiftDate) return true;
         const [sh, sm] = (shift.startTime || "00:00").split(":").map(Number);
@@ -126,10 +162,18 @@ export default function LeavePage() {
         const startDt = new Date(y, m - 1, d, sh, sm);
         return startDt > now;
       });
-      setShifts([...new Map(allShifts.map((shift) => [String(shift.id), shift])).values()]);
+      setShifts([...new Map(allShifts.map((shift) => [String(shift.id || shift.phan_cong_ca_id), shift])).values()]);
+
       const userRequests = listFrom(leaveResponse).filter((r) => {
+        if (!currentUid) return true;
         const reqEmpId = r.employeeId || r.employee_id;
-        return String(reqEmpId) === String(currentUid);
+        const rawId = r.employee_id || r.raw_id;
+        return (
+          String(reqEmpId) === String(currentUid) ||
+          String(rawId) === String(currentUid) ||
+          String(r.employeeId) === String(user?.employeeId) ||
+          String(rawId) === String(user?.id)
+        );
       });
       setRequests(userRequests);
       setLoadError("");
@@ -261,32 +305,97 @@ export default function LeavePage() {
     }
   }, [loadData]);
 
+  const handleConfirmReplacement = useCallback(async (req) => {
+    setProcessingId(String(req.id));
+    setFeedback(null);
+    try {
+      await respondReplacement(req.id, true);
+      // Chuẩn hóa ID về số nguyên dương duy nhất (nhận diện đồng nhất "LV-049", "049" và 49)
+      const targetId = normalizeLeaveId(req);
+      if (targetId) {
+        setIncomingRequests((prev) =>
+          prev.filter((item) => {
+            const itemId = normalizeLeaveId(item);
+            return itemId !== targetId;
+          })
+        );
+      }
+      setFeedback({
+        type: "success",
+        text: `Bạn đã nhận thay ca thành công cho ${req.employeeName || "đồng nghiệp"}. Ca trực đã được cập nhật vào lịch làm việc của bạn.`,
+      });
+      await loadData({ silent: true });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: errorText(err),
+      });
+    } finally {
+      setProcessingId("");
+    }
+  }, [loadData]);
+
+  const handleRejectReplacement = useCallback(async (req, rejectReason = "") => {
+    setProcessingId(String(req.id));
+    setFeedback(null);
+    try {
+      await respondReplacement(req.id, false, rejectReason);
+      // Chuẩn hóa ID về số nguyên dương duy nhất (nhận diện đồng nhất "LV-049", "049" và 49)
+      const targetId = normalizeLeaveId(req);
+      if (targetId) {
+        setIncomingRequests((prev) =>
+          prev.filter((item) => {
+            const itemId = normalizeLeaveId(item);
+            return itemId !== targetId;
+          })
+        );
+      }
+      setFeedback({
+        type: "success",
+        text: "Bạn đã từ chối yêu cầu nhận thay ca. Quản lý đã được thông báo để chọn người khác.",
+      });
+      setRejectTarget(null);
+      await loadData({ silent: true });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: errorText(err),
+      });
+    } finally {
+      setProcessingId("");
+    }
+  }, [loadData]);
+
   const tabsConfig = [
     { id: "all", label: "Tất cả" },
     { id: "pending", label: "Chờ duyệt" },
     { id: "approved", label: "Đã duyệt" },
     { id: "rejected", label: "Bị từ chối" },
     { id: "cancelled", label: "Đã hủy" },
+    { id: "expired", label: "Hết hạn" },
   ];
 
   const tabCounts = useMemo(() => ({
     all: requests.length,
-    pending: requests.filter((r) => ["pending", "pending_approval"].includes(statusOf(r))).length,
+    pending: requests.filter((r) => ["pending", "pending_approval", "replacement_pending", "replacement_accepted"].includes(statusOf(r))).length,
     approved: requests.filter((r) => ["approved", "replacement_confirmed"].includes(statusOf(r))).length,
     rejected: requests.filter((r) => statusOf(r) === "rejected").length,
     cancelled: requests.filter((r) => statusOf(r) === "cancelled").length,
+    expired: requests.filter((r) => statusOf(r) === "expired").length,
   }), [requests]);
 
   const filteredRequests = useMemo(() => {
     let list = requests;
     if (activeTab === "pending") {
-      list = list.filter((r) => ["pending", "pending_approval"].includes(statusOf(r)));
+      list = list.filter((r) => ["pending", "pending_approval", "replacement_pending", "replacement_accepted"].includes(statusOf(r)));
     } else if (activeTab === "approved") {
       list = list.filter((r) => ["approved", "replacement_confirmed"].includes(statusOf(r)));
     } else if (activeTab === "rejected") {
       list = list.filter((r) => statusOf(r) === "rejected");
     } else if (activeTab === "cancelled") {
       list = list.filter((r) => statusOf(r) === "cancelled");
+    } else if (activeTab === "expired") {
+      list = list.filter((r) => statusOf(r) === "expired");
     }
 
     if (searchQuery.trim()) {
@@ -393,7 +502,7 @@ export default function LeavePage() {
       align: "center",
       render: (req) => {
         const s = statusOf(req);
-        if (["cancelled", "rejected"].includes(s)) {
+        if (["cancelled", "rejected", "expired"].includes(s)) {
           return (
             <div className="flex items-center justify-center">
               <span className="text-[13px] text-slate-400">—</span>
@@ -434,7 +543,7 @@ export default function LeavePage() {
         );
       },
     },
-  ], [shifts, busyId, openShifts]);
+  ], [shifts, busyId]);
 
   return (
     <div className={STAFF_LAYOUT.blockGap}>
@@ -504,6 +613,106 @@ export default function LeavePage() {
           </Button>
         }
       />
+
+      {/* ===== YÊU CẦU NHẬN THAY CA CHỜ XÁC NHẬN (US21) ===== */}
+      {incomingRequests.length > 0 && (
+        <div className="rounded-2xl border-2 border-indigo-200 bg-gradient-to-r from-indigo-50/90 via-purple-50/70 to-blue-50/80 p-5 shadow-sm">
+          <div className="flex items-center justify-between gap-3 mb-3.5">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-[13px] font-bold text-white shadow-sm">
+                {incomingRequests.length}
+              </span>
+              <div>
+                <h3 className="text-[16px] font-bold text-slate-900">
+                  Yêu cầu nhận thay ca chờ bạn xác nhận
+                </h3>
+                <p className="text-[13px] text-slate-600">
+                  Quản lý đã đề xuất bạn nhận thay ca làm việc cho đồng nghiệp xin nghỉ.
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-100 text-[12.5px] font-semibold text-indigo-700">
+              Cần bạn xác nhận
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {incomingRequests.map((req) => {
+              const reqShift = req.shift || {};
+              const colors = getShiftColors(reqShift.shiftName || req.shiftName);
+              const isProcessing = processingId === String(req.id);
+
+              return (
+                <div
+                  key={req.id}
+                  className="rounded-xl border border-indigo-100 bg-white p-4 shadow-xs transition hover:shadow-sm"
+                >
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-slate-900 text-[14.5px]">
+                          {req.employeeName || "Đồng nghiệp"}
+                        </span>
+                        <span className="text-slate-400">·</span>
+                        <span className="text-[13px] text-slate-500">
+                          {req.employeeRole || reqShift.roleTag || "Nhân viên"}
+                        </span>
+                        <span className="text-slate-400">·</span>
+                        <span className="px-2 py-0.5 rounded text-[12px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                          {req.leaveTypeName || "Nghỉ việc riêng"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 text-[13.5px] text-slate-700 flex-wrap">
+                        <span className="font-medium text-slate-900">
+                          {formatDate(reqShift.date || req.shiftDate, true)}
+                        </span>
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-1">
+                          <span
+                            className="h-2 w-2 rounded-full inline-block"
+                            style={{ backgroundColor: colors.border }}
+                          />
+                          Ca {reqShift.shiftName || req.shiftName} ({reqShift.startTime || req.startTime} – {reqShift.endTime || req.endTime})
+                        </span>
+                      </div>
+
+                      {req.reason && (
+                        <p className="text-[13px] text-slate-600 italic">
+                          &ldquo;{req.reason}&rdquo;
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isProcessing}
+                        onClick={() => setRejectTarget(req)}
+                        className="text-rose-600 hover:bg-rose-50 hover:border-rose-300"
+                      >
+                        Từ chối
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        disabled={isProcessing}
+                        onClick={() => handleConfirmReplacement(req)}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-xs"
+                      >
+                        {isProcessing ? "Đang xử lý..." : "Xác nhận nhận ca"}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* ===== NỘI DUNG CHÍNH (PAGE CARD) ===== */}
       <PageCard>
@@ -597,6 +806,13 @@ export default function LeavePage() {
         shifts={shifts}
         openShifts={openShifts}
         busyId={busyId}
+      />
+
+      <RejectReplacementModal
+        targetRequest={rejectTarget}
+        onClose={() => setRejectTarget(null)}
+        onConfirm={handleRejectReplacement}
+        busy={Boolean(processingId)}
       />
     </div>
   );

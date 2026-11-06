@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Pagination } from "./PageKit.jsx";
 import { getAttendanceStatusInfo } from "../lib/statusLabels.js";
+import { resolveAssetUrl } from "../services/httpClient.js";
 
 // ---------- initialsOf ----------
 export const initialsOf = (name = "") => {
@@ -14,7 +15,7 @@ export const initialsOf = (name = "") => {
   return (p.length === 1 ? p[0].slice(0, 2) : p[p.length - 2][0] + p[p.length - 1][0]).toUpperCase();
 };
 
-export function Avatar({ name, size = "md", className = "" }) {
+export function Avatar({ name, src = "", size = "md", className = "" }) {
   const cls =
     size === "sm"
       ? "h-7 w-7 text-[11px]"
@@ -23,6 +24,19 @@ export function Avatar({ name, size = "md", className = "" }) {
       : size === "xl"
       ? "h-12 w-12 text-[15px]"
       : "h-9 w-9 text-[12px]";
+  const url = resolveAssetUrl(typeof src === "string" ? src : "");
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [url]);
+  if (url && !failed) {
+    return (
+      <img
+        src={url}
+        alt={name || ""}
+        onError={() => setFailed(true)}
+        className={`shrink-0 rounded-full object-cover shadow-2xs ${cls} ${className}`}
+      />
+    );
+  }
   return (
     <span className={`grid shrink-0 place-items-center rounded-full bg-[#CBE3F0] font-semibold text-[#0F172A] shadow-2xs ${cls} ${className}`}>
       {initialsOf(name)}
@@ -31,10 +45,10 @@ export function Avatar({ name, size = "md", className = "" }) {
 }
 
 // Ô "Nhân viên": ảnh + tên + dòng phụ
-export function Person({ name, sub, className = "" }) {
+export function Person({ name, sub, avatar = "", className = "" }) {
   return (
     <span className={`flex items-center gap-3 min-w-0 ${className}`}>
-      <Avatar name={name} />
+      <Avatar name={name} src={avatar} />
       <span className="min-w-0">
         <span className="block font-medium whitespace-nowrap truncate" title={name}>{name}</span>
         {sub && <span className="block text-[12px] text-slate-500 whitespace-nowrap truncate" title={sub}>{sub}</span>}
@@ -357,6 +371,7 @@ export function EmptyState({
   description = "Thử thay đổi từ khóa hoặc bộ lọc",
   onClear,
   canClear = false,
+  clearLabel = "Xóa bộ lọc",
   className = "",
 }) {
   return (
@@ -376,7 +391,7 @@ export function EmptyState({
             onClick={onClear}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBE3F0] bg-white px-3.5 py-1.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
           >
-            Xóa bộ lọc
+            {clearLabel}
           </button>
         </div>
       )}

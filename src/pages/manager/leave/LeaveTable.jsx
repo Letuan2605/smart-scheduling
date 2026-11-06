@@ -6,12 +6,18 @@ const th = "px-4 py-3.5 text-left text-[13px] font-semibold text-slate-600 bg-sl
 // Cột "Người thay": tùy trạng thái đơn mà hiện người thay, chữ chờ xác nhận, hoặc nút xem gợi ý.
 function Replacement({ req, onOpen }) {
   const { status } = req;
-  if (status === "rejected") return <span className="text-slate-400">—</span>;
-  if (status === "replacement_confirmed" || status === "replacement_pending")
+  if (status === "rejected" || status === "expired" || status === "cancelled") return <span className="text-slate-400">—</span>;
+  if (status === "replacement_confirmed" || status === "replacement_pending" || status === "replacement_accepted")
     return (
       <>
         <span className="block font-medium">{req.replacementName}</span>
-        <span className="block text-[12px] text-slate-500">{status === "replacement_pending" ? "Đang chờ xác nhận" : req.replacementRole}</span>
+        <span className="block text-[12px] text-slate-500">
+          {status === "replacement_pending"
+            ? "Đang chờ xác nhận"
+            : status === "replacement_accepted"
+            ? "Đã đồng ý nhận (Chờ duyệt)"
+            : req.replacementRole}
+        </span>
       </>
     );
   if (req.openShiftCreated) return <span>Đã đăng ca trực mở</span>;
@@ -24,7 +30,7 @@ function Replacement({ req, onOpen }) {
       }}
       className="whitespace-nowrap font-medium text-[#0F172A] hover:underline cursor-pointer"
     >
-      {status === "pending" ? "Xem gợi ý của AI" : "AI gợi ý người thay"}
+      {status === "pending" ? "Xem đơn & gợi ý AI" : "Chọn người thay (AI)"}
     </button>
   );
 }
@@ -33,7 +39,7 @@ function Replacement({ req, onOpen }) {
 export default function LeaveTable({ rows, onOpen, onApprove, onReject }) {
   const menuItems = (req) => [
     { label: "Xem chi tiết", onClick: () => onOpen(req) },
-    ...(req.status === "pending"
+    ...(req.status === "pending" || req.status === "replacement_accepted"
       ? [
           { label: "Duyệt đơn", onClick: () => onApprove(req.id) },
           { label: "Từ chối đơn", danger: true, onClick: () => onReject(req) },

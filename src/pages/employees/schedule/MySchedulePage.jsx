@@ -361,8 +361,8 @@ export default function MySchedulePage() {
           getLeaveRequests({ employeeId }),
         ]);
         if (!active) return;
-        const exList = Array.isArray(exRes) ? exRes : exRes?.data || [];
-        const lvList = Array.isArray(lvRes) ? lvRes : lvRes?.data || [];
+        const exList = Array.isArray(exRes) ? exRes : Array.isArray(exRes?.data) ? exRes.data : [];
+        const lvList = Array.isArray(lvRes) ? lvRes : Array.isArray(lvRes?.data) ? lvRes.data : [];
         const pendingEx = exList.filter(
           (r) =>
             (r.requesterId === employeeId || r.targetEmployeeId === employeeId || r.employeeId === employeeId) &&
@@ -425,8 +425,8 @@ export default function MySchedulePage() {
         footer: (
           <>
             <span>Trạng thái:</span>
-            <span className="font-semibold text-emerald-700">
-              Đã áp dụng
+            <span className={`font-semibold ${scheduleData?.published !== false ? "text-emerald-700" : "text-amber-700"}`}>
+              {scheduleData?.published !== false ? "Đã áp dụng" : "Chưa áp dụng"}
             </span>
           </>
         ),

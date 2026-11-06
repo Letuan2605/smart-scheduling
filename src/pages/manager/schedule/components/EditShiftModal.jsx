@@ -1,4 +1,5 @@
 import { Avatar } from "../../../../components/TableKit";
+import { useEmployeeAvatars } from "../../../../lib/useEmployeeAvatars";
 import { Modal } from "../../../../components/FormKit";
 import { Button } from "../../../../components/FormKit";
 import { Calendar, Trash2, Plus } from "lucide-react";
@@ -15,6 +16,7 @@ export default function EditShiftModal({
   onAddEmployee,
   onSave,
 }) {
+  const avatarOf = useEmployeeAvatars();
   if (!selectedInfo) return null;
 
   const availableCandidates = employeeRoster.filter(
@@ -54,7 +56,7 @@ export default function EditShiftModal({
                 className="flex items-center justify-between rounded-xl border border-slate-100 bg-white p-2.5 shadow-2xs"
               >
                 <div className="flex items-center gap-3">
-                  <Avatar name={emp.name} size="md" />
+                  <Avatar name={emp.name} size="md" src={avatarOf(emp)} />
                   <div>
                     <div className="text-xs font-semibold text-slate-800">{emp.name}</div>
                     <div className="text-[11px] font-medium text-slate-500">{emp.role}</div>
@@ -107,7 +109,7 @@ export default function EditShiftModal({
                     className="flex cursor-pointer items-center justify-between rounded-lg p-2 hover:bg-slate-50 transition"
                   >
                     <div className="flex items-center gap-2.5">
-                      <Avatar name={cand.name} size="sm" />
+                      <Avatar name={cand.name} size="sm" src={avatarOf(cand)} />
                       <div>
                         <div className="text-xs font-semibold text-slate-800">{cand.name}</div>
                         <div className="text-[10px] text-slate-500">{cand.role}</div>

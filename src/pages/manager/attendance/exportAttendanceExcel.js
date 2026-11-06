@@ -5,6 +5,7 @@
 // =============================================================================
 
 import * as XLSX from "xlsx";
+import { formatShiftName } from "../../../lib/formatters";
 import { STATUS_VI, pad, fmtDate } from "./attendanceHelpers";
 
 /**
@@ -51,7 +52,7 @@ export function exportAttendanceExcel({ data, rows, search, status, user }) {
     r.employeeName,
     r.employeeId,
     r.date,
-    r.shiftName,
+    formatShiftName(r.shiftName),
     r.scheduled,
     r.checkIn || "",
     r.checkOut || "",

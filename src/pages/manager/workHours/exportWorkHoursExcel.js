@@ -27,7 +27,6 @@ export function exportWorkHoursExcel({ summary, rows, totals, employeeId, roleTa
     "Giờ theo lịch",
     "Giờ thực tế",
     "Chênh lệch",
-    "Giờ ca đêm",
     "Giờ ngày lễ",
   ];
 
@@ -39,7 +38,6 @@ export function exportWorkHoursExcel({ summary, rows, totals, employeeId, roleTa
     r.scheduledHours,
     r.actualHours,
     r.diff,
-    r.nightHours,
     r.holidayHours,
   ]);
 
@@ -51,13 +49,12 @@ export function exportWorkHoursExcel({ summary, rows, totals, employeeId, roleTa
     totals.scheduledHours,
     totals.actualHours,
     totals.diff,
-    totals.nightHours,
     totals.holidayHours,
   ];
 
   const ws = XLSX.utils.aoa_to_sheet([...meta, header, ...body, totalRow]);
-  ws["!cols"] = [10, 22, 14, 8, 14, 14, 12, 12, 12].map((wch) => ({ wch }));
-  ws["!merges"] = [0, 1, 2, 3, 4].map((r) => ({ s: { r, c: 0 }, e: { r, c: 8 } }));
+  ws["!cols"] = [10, 22, 14, 8, 14, 14, 12, 12].map((wch) => ({ wch }));
+  ws["!merges"] = [0, 1, 2, 3, 4].map((r) => ({ s: { r, c: 0 }, e: { r, c: 7 } }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Tong hop gio lam");
 

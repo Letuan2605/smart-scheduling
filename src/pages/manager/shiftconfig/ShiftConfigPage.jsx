@@ -238,7 +238,7 @@ function RoleTagsTab({
           className={`${inputClass} max-w-sm`}
         />
         <Button type="submit" size="md" icon={<Plus size={16} />}>
-          Thêm Role_Tag
+          Thêm vai trò
         </Button>
       </form>
 
@@ -248,7 +248,7 @@ function RoleTagsTab({
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200">
               <th className={`${roleTh} w-16`}>STT</th>
-              <th className={roleTh}>Tên vai trò (Role_Tag)</th>
+              <th className={roleTh}>Tên vai trò</th>
               <th className={`${roleTh} text-right w-36`}>Thao tác</th>
             </tr>
           </thead>

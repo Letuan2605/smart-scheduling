@@ -1,19 +1,38 @@
 // =============================================================================
 // File: src/services/reportService.js
-// Tầng: Dịch Vụ Báo Cáo (US29 - Manager)
+// Tầng: Dịch Vụ Báo Cáo (US29 - Manager) kết nối Laravel MySQL & PhpSpreadsheet
 // =============================================================================
 
-import { buildReport, buildOverview } from "../mocks/reportMock.js";
+import httpClient from "./httpClient";
 
-export async function getReportData(type, params) {
-  return buildReport(type, params);
+export async function getReportOptions() {
+  const res = await httpClient.get("/manager/reports/options");
+  return { roleTags: res.data?.roleTags || [] };
 }
 
-export async function getReportOverview(params) {
-  return buildOverview(params);
+export async function getReportOverview(params = {}) {
+  const res = await httpClient.get("/manager/reports/overview", { params });
+  return res.data?.data || null;
+}
+
+export async function getReportData(type, params = {}) {
+  const res = await httpClient.get("/manager/reports/data", {
+    params: { type, ...params },
+  });
+  return res.data?.data || null;
+}
+
+export async function downloadReportExcel(params = {}) {
+  const res = await httpClient.get("/manager/reports/export-excel", {
+    params,
+    responseType: "blob",
+  });
+  return res.data;
 }
 
 export default {
-  getReportData,
+  getReportOptions,
   getReportOverview,
+  getReportData,
+  downloadReportExcel,
 };

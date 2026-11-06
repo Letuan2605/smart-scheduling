@@ -5,7 +5,6 @@
  */
 
 import { Plus } from "lucide-react";
-import { employeeRoster } from "../../../services/scheduleService";
 import { Button } from "../../../components/FormKit";
 import { PageCard, Pagination } from "../../../components/PageKit";
 import { EmptyState } from "../../../components/TableKit";
@@ -26,6 +25,8 @@ export default function LeavePage() {
     setSelected,
     candidates,
     loadingCands,
+    suggested,
+    loadSuggestions,
     rejecting,
     setRejecting,
     creating,
@@ -47,7 +48,6 @@ export default function LeavePage() {
     cancelRequest,
     openShift,
     createLeave,
-    resetData,
   } = useLeaveRequests();
 
   return (
@@ -63,9 +63,6 @@ export default function LeavePage() {
       }
       actions={
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="md" onClick={resetData}>
-            Đặt lại dữ liệu mẫu
-          </Button>
           <Button type="button" size="md" icon={<Plus size={16} />} onClick={() => setCreating(true)}>
             Tạo đơn xin nghỉ
           </Button>
@@ -116,6 +113,8 @@ export default function LeavePage() {
         req={selected}
         candidates={candidates}
         loading={loadingCands}
+        suggested={suggested}
+        onSuggest={loadSuggestions}
         onClose={() => setSelected(null)}
         onApprove={approve}
         onReject={setRejecting}
@@ -132,7 +131,6 @@ export default function LeavePage() {
       />
       {creating && (
         <CreateLeaveModal
-          employees={employeeRoster}
           onClose={() => setCreating(false)}
           onSubmit={createLeave}
         />

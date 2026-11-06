@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext.jsx";
 import {
-  getOpenShifts,
+  getMyClaimedShifts,
   getOpenShiftsForEmployee,
   claimOpenShift,
   subscribeOpenShift,
@@ -97,11 +97,11 @@ export default function OpenShiftsPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [list, eligible] = await Promise.all([
-        getOpenShifts(),
+      const [claimedList, eligible] = await Promise.all([
+        getMyClaimedShifts().catch(() => []),
         getOpenShiftsForEmployee(currentEmployeeId).catch(() => []),
       ]);
-      setShifts(list || []);
+      setShifts(claimedList || []);
       setEligibleShifts(eligible || []);
     } catch (err) {
       setAlert({
@@ -139,27 +139,21 @@ export default function OpenShiftsPage() {
 
   // Bộ đếm tab
   const tabCounts = useMemo(() => {
-    const uncancelled = shifts.filter((s) => !s.cancelled);
-    const myCount = uncancelled.filter((s) =>
-      s.claims?.some((c) => c.employeeId === currentEmployeeId)
-    ).length;
-    return { open: eligibleShifts.length, my_claims: myCount };
-  }, [shifts, eligibleShifts, currentEmployeeId]);
+    return { open: eligibleShifts.length, my_claims: shifts.length };
+  }, [shifts, eligibleShifts]);
 
   // Danh sách các vai trò có trong dữ liệu
   const availableRoles = useMemo(() => {
     const set = new Set();
-    shifts.forEach((s) => {
+    [...shifts, ...eligibleShifts].forEach((s) => {
       if (s.role && !s.cancelled) set.add(s.role);
     });
     return Array.from(set);
-  }, [shifts]);
+  }, [shifts, eligibleShifts]);
 
   // Lọc theo tab, keyword, shiftFilter, roleFilter
   const filteredShifts = useMemo(() => {
-    const baseList = tab === "open"
-      ? eligibleShifts
-      : shifts.filter((s) => !s.cancelled && s.claims?.some((c) => c.employeeId === currentEmployeeId));
+    const baseList = tab === "open" ? eligibleShifts : shifts;
 
     return baseList.filter((s) => {
       if (s.cancelled) return false;
@@ -183,7 +177,7 @@ export default function OpenShiftsPage() {
       }
       return true;
     });
-  }, [shifts, eligibleShifts, tab, shiftFilter, roleFilter, keyword, currentEmployeeId]);
+  }, [shifts, eligibleShifts, tab, shiftFilter, roleFilter, keyword]);
 
   // Sắp xếp theo ngày
   const sortedShifts = useMemo(() => {
@@ -209,7 +203,7 @@ export default function OpenShiftsPage() {
       if (res?.ok || res?.shift) {
         showToast(
           "success",
-          `Nhận ca ${confirmShift.shiftName} ngày ${fmtDate(confirmShift.date)} thành công! Ca đã được thêm vào Lịch của tôi.`
+          `Gửi yêu cầu nhận ca ${confirmShift.shiftName} ngày ${fmtDate(confirmShift.date)} thành công! Vui lòng chờ Quản lý duyệt.`
         );
         setConfirmShift(null);
         await loadData();
@@ -304,14 +298,29 @@ export default function OpenShiftsPage() {
         width: "18%",
         align: "right",
         render: (row) => {
-          const claimedByMe = row.claims?.some(
-            (c) => c.employeeId === currentEmployeeId
+          const myClaim = row.claims?.find(
+            (c) => c.employeeId === currentEmployeeId || String(c.nhan_vien_id) === String(currentEmployeeId)
           );
+          const claimStatus = row.my_claim_status || myClaim?.status;
 
-          if (claimedByMe) {
+          if (row.has_claimed || myClaim || claimStatus) {
+            if (claimStatus === "approved") {
+              return (
+                <div className="flex items-center justify-end">
+                  <StatusBadge tone="success">Đã nhận ca</StatusBadge>
+                </div>
+              );
+            }
+            if (claimStatus === "rejected") {
+              return (
+                <div className="flex items-center justify-end">
+                  <StatusBadge tone="danger">Từ chối</StatusBadge>
+                </div>
+              );
+            }
             return (
               <div className="flex items-center justify-end">
-                <StatusBadge tone="success">Đã nhận ca</StatusBadge>
+                <StatusBadge tone="warning">Chờ duyệt</StatusBadge>
               </div>
             );
           }

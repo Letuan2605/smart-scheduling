@@ -29,6 +29,7 @@ const SHIFT_STATUS_MAP = {
   "Early-Departure": { label: "Về sớm", hex: "#0ea5e9" },
   Absent: { label: "Vắng mặt", hex: "#f43f5e" },
   "Missing-Checkout": { label: "Thiếu giờ ra", hex: "#8b5cf6" },
+  Upcoming: { label: "Chưa tới giờ", hex: "#94a3b8" },
 };
 
 
@@ -41,7 +42,7 @@ const shiftColumns = [
     key: "actual",
     label: "Chấm công",
     className: "whitespace-nowrap",
-    render: (s) => (s.absent ? "Vắng mặt" : s.missing ? `${s.actual} (chưa có giờ ra)` : s.actual),
+    render: (s) => (s.absent ? "Vắng mặt" : s.missing ? `${s.actual} (chưa có giờ ra)` : s.status === "Upcoming" ? "—" : s.actual),
   },
   {
     key: "status",

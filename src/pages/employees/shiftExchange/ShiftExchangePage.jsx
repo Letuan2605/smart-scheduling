@@ -20,6 +20,7 @@ import {
   cancelExchangeRequest,
   getExchangeCandidates,
   getExchangeRequests,
+  getMyExchangeableShifts,
   respondExchange,
   sendExchangeRequest,
   subscribeShiftExchange,
@@ -205,16 +206,25 @@ export default function ShiftExchangePage() {
       setLoading(true);
       setLoadError("");
       try {
-        const monday = mondayOf(getNow());
-        const weeks = Array.from({ length: 5 }, (_, index) => {
-          const date = new Date(monday);
-          date.setDate(date.getDate() + index * 7);
-          return localIsoDate(date);
-        });
-        const schedules = await Promise.all(weeks.map((weekStart) => getMySchedule({ week_start: weekStart, view: "official" })));
+        let uniqueShifts = [];
+        const fastShifts = await getMyExchangeableShifts();
+        if (Array.isArray(fastShifts)) {
+          const upcoming = officialShifts({ shifts: fastShifts, is_official_published: true });
+          uniqueShifts = [...new Map(upcoming.map((shift) => [String(shift.id), shift])).values()];
+        } else {
+          // Fallback: Duyệt 5 tuần nếu endpoint tối ưu không khả dụng
+          const monday = mondayOf(getNow());
+          const weeks = Array.from({ length: 5 }, (_, index) => {
+            const date = new Date(monday);
+            date.setDate(date.getDate() + index * 7);
+            return localIsoDate(date);
+          });
+          const schedules = await Promise.all(weeks.map((weekStart) => getMySchedule({ week_start: weekStart, view: "official", includeOpenShifts: false })));
+          const upcoming = schedules.flatMap(officialShifts);
+          uniqueShifts = [...new Map(upcoming.map((shift) => [String(shift.id), shift])).values()];
+        }
+
         if (!alive) return;
-        const upcoming = schedules.flatMap(officialShifts);
-        const uniqueShifts = [...new Map(upcoming.map((shift) => [String(shift.id), shift])).values()];
         setShifts(uniqueShifts);
         if (queryShiftId && uniqueShifts.some((shift) => String(shift.id) === queryShiftId)) {
           setSelectedShiftId(queryShiftId);
@@ -489,7 +499,7 @@ export default function ShiftExchangePage() {
           : req.requesterRoleTag ?? req.requesterRole ?? req.sender?.roleTag ?? "Nhân viên";
         return (
           <div className="flex items-center gap-2.5 min-w-[140px]">
-            <Avatar name={peerName} size="sm" />
+            <Avatar name={peerName} size="sm" src={isOutgoing ? (req.targetEmployeeAvatar || req.recipient_avatar) : (req.requesterAvatar || req.sender_avatar)} />
             <div>
               <span className="block font-medium text-slate-900 leading-tight">{peerName}</span>
               <span className="block text-[12px] text-slate-500 leading-tight">{peerRole}</span>

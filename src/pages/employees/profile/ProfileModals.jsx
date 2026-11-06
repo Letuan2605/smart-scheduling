@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Button, Modal } from "../../../components/FormKit";
-import { changePassword } from "../../../services/authService";
+import { changeStaffPassword, updateMyEmail } from "../../../services/employeeService";
 import { validatePassword } from "../../../lib/validators";
 
 export function CancelEditModal({ open, onClose, onConfirm }) {
@@ -83,11 +83,21 @@ export function ChangePasswordModal({ open, onClose, onSuccess }) {
     setSubmitting(true);
     try {
       // BACKEND: Xác thực mật khẩu cũ bằng bcrypt và băm lưu mật khẩu mới
-      await changePassword(currentPass, newPass);
+      await changeStaffPassword(currentPass, newPass, confirmPass);
       handleClose();
       onSuccess();
     } catch (err) {
-      setCurrentError(err?.message || "Không thể đổi mật khẩu. Vui lòng thử lại.");
+      const msg = err.response?.data?.message || err?.message || "Không thể đổi mật khẩu. Vui lòng thử lại.";
+      const field = err.response?.data?.field || err?.field;
+      if (field === "currentPassword") {
+        setCurrentError(msg);
+      } else if (field === "newPassword") {
+        setNewError(msg);
+      } else if (field === "confirmPassword") {
+        setConfirmError(msg);
+      } else {
+        setCurrentError(msg);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -131,6 +141,109 @@ export function ChangePasswordModal({ open, onClose, onSuccess }) {
           </Button>
           <Button type="submit" variant="primary" size="md" loading={submitting}>
             Lưu mật khẩu
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export function ChangeEmailModal({ open, currentEmail, onClose, onSuccess }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPass, setShowPass] = useState(false);
+  const [emailError, setEmailError] = useState("");
+  const [passError, setPassError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleClose = () => {
+    setEmail("");
+    setPassword("");
+    setEmailError("");
+    setPassError("");
+    onClose();
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setEmailError("");
+    setPassError("");
+    const value = email.trim();
+    let hasErr = false;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      setEmailError("Vui lòng nhập địa chỉ email hợp lệ.");
+      hasErr = true;
+    } else if (value.toLowerCase() === String(currentEmail || "").toLowerCase()) {
+      setEmailError("Email mới trùng với email hiện tại.");
+      hasErr = true;
+    }
+    if (!password) {
+      setPassError("Vui lòng nhập mật khẩu hiện tại để xác nhận.");
+      hasErr = true;
+    }
+    if (hasErr) return;
+
+    setSubmitting(true);
+    try {
+      const res = await updateMyEmail(value, password);
+      handleClose();
+      onSuccess(res);
+    } catch (err) {
+      const data = err.response?.data;
+      const msg = data?.errors?.email?.[0] || data?.errors?.password?.[0] || data?.message || err?.message || "Không thể đổi email. Vui lòng thử lại.";
+      if (data?.field === "password") setPassError(msg);
+      else setEmailError(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={handleClose} title="Đổi email đăng nhập" size="sm">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <p className="text-[13px] text-slate-500">
+          Email hiện tại: <span className="font-semibold text-slate-800">{currentEmail}</span>. Hệ thống sẽ gửi liên kết xác nhận tới email hiện tại; chỉ khi bạn bấm vào liên kết đó thì email mới được áp dụng.
+        </p>
+        <div>
+          <label className="block text-[13px] font-medium text-slate-700 mb-1">Email mới</label>
+          <input
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => { setEmail(e.target.value); if (emailError) setEmailError(""); }}
+            placeholder="ten@example.com"
+            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-[14px] text-slate-900 outline-none focus:border-[#0F172A] focus:ring-2 focus:ring-[#0F172A]/15"
+          />
+          {emailError && <p className="mt-1 text-[12px] text-rose-600">{emailError}</p>}
+        </div>
+        <div>
+          <label className="block text-[13px] font-medium text-slate-700 mb-1">Mật khẩu hiện tại</label>
+          <div className="relative">
+            <input
+              type={showPass ? "text" : "password"}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => { setPassword(e.target.value); if (passError) setPassError(""); }}
+              placeholder="Nhập mật khẩu để xác nhận"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 pr-10 text-[14px] text-slate-900 outline-none focus:border-[#0F172A] focus:ring-2 focus:ring-[#0F172A]/15"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPass((v) => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              tabIndex={-1}
+            >
+              {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+          {passError && <p className="mt-1 text-[12px] text-rose-600">{passError}</p>}
+        </div>
+        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <Button type="button" variant="outline" size="md" onClick={handleClose} disabled={submitting}>
+            Hủy
+          </Button>
+          <Button type="submit" variant="primary" size="md" loading={submitting}>
+            Gửi email xác nhận
           </Button>
         </div>
       </form>

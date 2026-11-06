@@ -1,6 +1,9 @@
 import { Calendar, Info, Copy, Save, CheckCircle2, SlidersHorizontal } from "lucide-react";
 import { Button } from "../../../../components/FormKit";
 
+// Màu tiêu đề cột theo thứ tự vai trò (lặp lại nếu nhiều vai trò)
+const ROLE_COLORS = ["text-blue-800", "text-amber-800", "text-purple-800", "text-emerald-800", "text-rose-800", "text-cyan-800"];
+
 export default function ShiftDemandCard({
   days = [],
   selectedDayId = "T2",
@@ -9,6 +12,7 @@ export default function ShiftDemandCard({
   onToggleSharedMode,
   activeTargetLabel = "Ngày thường (T2–T6)",
   shiftDemands = [],
+  roles = [],
   onUpdateDemandField,
   onCopyWeekdayToWeekend,
   onCustomWeekendDemand,
@@ -28,9 +32,6 @@ export default function ShiftDemandCard({
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900">Thiết lập nhu cầu nhân sự</h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Điều chỉnh số lượng nhân sự cho từng ca theo từng vai trò (Phục vụ, Pha chế, Thu ngân).
-            </p>
           </div>
         </div>
 
@@ -177,98 +178,55 @@ export default function ShiftDemandCard({
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                  <th className="px-3 py-2.5 font-bold">Ca làm việc</th>
-                  <th className="px-2 py-2.5 text-center font-bold text-blue-800">Phục vụ</th>
-                  <th className="px-2 py-2.5 text-center font-bold text-amber-800">Pha chế</th>
-                  <th className="px-2 py-2.5 text-center font-bold text-purple-800">Thu ngân</th>
+                  <th className="min-w-[110px] px-3 py-2.5 font-bold">Ca làm việc</th>
+                  {roles.map((r, i) => (
+                    <th key={r.id} className={`px-1.5 py-2.5 text-center font-bold ${ROLE_COLORS[i % ROLE_COLORS.length]}`}>
+                      <span className="block max-w-[84px] truncate" title={r.name}>{r.name}</span>
+                    </th>
+                  ))}
                   <th className="px-3 py-2.5 text-right font-bold text-slate-900">Tổng</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
-                {shiftDemands.map((shift) => (
-                  <tr key={shift.id || shift.shiftId} className="hover:bg-slate-50/60">
-                    <td className="px-3 py-2.5 font-semibold text-slate-800">
-                      <div>{shift.name || shift.shortName}</div>
-                      {shift.time && (
-                        <div className="text-[10px] text-slate-400 font-normal">{shift.time}</div>
-                      )}
-                    </td>
+                {shiftDemands.map((shift) => {
+                  const shiftKey = shift.id || shift.shiftId;
+                  const counts = shift.roles || {};
+                  const total = roles.reduce((sum, r) => sum + Number(counts[r.id] ?? 0), 0);
+                  return (
+                    <tr key={shiftKey} className="hover:bg-slate-50/60">
+                      <td className="min-w-[110px] px-3 py-2.5 font-semibold text-slate-800">
+                        <div className="whitespace-nowrap">{String(shift.name || shift.shortName || "").replace(/\s*\(\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\)\s*$/, "")}</div>
+                        {shift.time && <div className="whitespace-nowrap text-[10px] text-slate-400 font-normal">{shift.time}</div>}
+                      </td>
 
-                    {/* Phục vụ */}
-                    <td className="px-2 py-2.5 text-center">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => onUpdateDemandField(shift.id || shift.shiftId, "phucVu", -1)}
-                          className="h-5 w-5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center font-bold transition active:scale-95 cursor-pointer"
-                        >
-                          -
-                        </button>
-                        <span className="w-4 text-center font-semibold tabular-nums text-slate-800">
-                          {shift.phucVu ?? 0}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onUpdateDemandField(shift.id || shift.shiftId, "phucVu", 1)}
-                          className="h-5 w-5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center font-bold transition active:scale-95 cursor-pointer"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </td>
+                      {roles.map((r) => (
+                        <td key={r.id} className="px-1.5 py-2.5 text-center">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              aria-label={`Giảm ${r.name}`}
+                              onClick={() => onUpdateDemandField(shiftKey, r.id, -1)}
+                              className="h-5 w-5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center font-bold transition active:scale-95 cursor-pointer"
+                            >
+                              -
+                            </button>
+                            <span className="w-4 text-center font-semibold tabular-nums text-slate-800">{counts[r.id] ?? 0}</span>
+                            <button
+                              type="button"
+                              aria-label={`Tăng ${r.name}`}
+                              onClick={() => onUpdateDemandField(shiftKey, r.id, 1)}
+                              className="h-5 w-5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center font-bold transition active:scale-95 cursor-pointer"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </td>
+                      ))}
 
-                    {/* Pha chế */}
-                    <td className="px-2 py-2.5 text-center">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => onUpdateDemandField(shift.id || shift.shiftId, "phaChe", -1)}
-                          className="h-5 w-5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center font-bold transition active:scale-95 cursor-pointer"
-                        >
-                          -
-                        </button>
-                        <span className="w-4 text-center font-semibold tabular-nums text-slate-800">
-                          {shift.phaChe ?? 0}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onUpdateDemandField(shift.id || shift.shiftId, "phaChe", 1)}
-                          className="h-5 w-5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center font-bold transition active:scale-95 cursor-pointer"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </td>
-
-                    {/* Thu ngân */}
-                    <td className="px-2 py-2.5 text-center">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => onUpdateDemandField(shift.id || shift.shiftId, "thuNgan", -1)}
-                          className="h-5 w-5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center font-bold transition active:scale-95 cursor-pointer"
-                        >
-                          -
-                        </button>
-                        <span className="w-4 text-center font-semibold tabular-nums text-slate-800">
-                          {shift.thuNgan ?? 0}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onUpdateDemandField(shift.id || shift.shiftId, "thuNgan", 1)}
-                          className="h-5 w-5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center font-bold transition active:scale-95 cursor-pointer"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </td>
-
-                    {/* Tổng = Phục vụ + Pha chế + Thu ngân */}
-                    <td className="px-3 py-2.5 text-right font-bold text-slate-900 tabular-nums text-sm">
-                      {(shift.phucVu ?? 0) + (shift.phaChe ?? 0) + (shift.thuNgan ?? 0)}
-                    </td>
-                  </tr>
-                ))}
+                      <td className="px-3 py-2.5 text-right font-bold text-slate-900 tabular-nums text-sm">{total}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -278,15 +236,11 @@ export default function ShiftDemandCard({
       {/* Footer & Nút Lưu */}
       <div className="mt-5 border-t border-slate-100 pt-4 flex items-center justify-between gap-3">
         <div>
-          {saveSuccess ? (
+          {saveSuccess && (
             <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
               <CheckCircle2 size={15} />
-              <span>Đã lưu vào MySQL thành công!</span>
+              <span>Đã lưu nhu cầu nhân sự thành công!</span>
             </div>
-          ) : (
-            <span className="text-[11px] text-slate-400">
-              Lưu cấu hình vào MySQL bảng nhu_cau_cas
-            </span>
           )}
         </div>
 

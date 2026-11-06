@@ -1,253 +1,327 @@
 // =============================================================================
 // File: src/services/employeeService.js
-// Tầng: Dịch Vụ Nhân Sự (Employee Service)
-// Nhiệm vụ: Xử lý quản lý hồ sơ nhân sự, phân quyền và tài khoản (chỉ dữ liệu mẫu tại frontend)
+// Tầng: Dịch Vụ Nhân Sự (Employee Service) - Kết nối thực tế Backend Laravel & MySQL
 // =============================================================================
 
-import {
-  mockEmployees,
-  getEmployeeById as mockGetEmployeeById,
-  getMockMyProfile,
-} from "../mocks/employeeMock.js";
-import { freeFutureShiftsForEmployee } from "./scheduleService.js";
-import { createNotification } from "./notificationService.js";
-import { resetUserPassword, createUserAccount } from "../mocks/authMock.js";
-
-
-let localEmployees = [...mockEmployees];
+import httpClient from "./httpClient.js";
+import { mockEmployees } from "../mocks/employeeMock.js";
 
 export { mockEmployees };
 
-/**
- * Lắng nghe thay đổi dữ liệu nhân sự (No-op sau khi gỡ db.js)
- */
-export const subscribeEmployees = () => {
-  return () => {};
+const listeners = new Set();
+
+export function notifyEmployeesChange() {
+  listeners.forEach((fn) => {
+    try {
+      fn();
+    } catch (e) {
+      console.error(e);
+    }
+  });
+}
+
+export const subscribeEmployees = (cb) => {
+  if (typeof cb === "function") {
+    listeners.add(cb);
+  }
+  return () => {
+    listeners.delete(cb);
+  };
 };
 
 /**
- * Lấy danh sách nhân viên có bộ lọc
+ * 1. Lấy danh sách toàn bộ nhân viên từ MySQL qua Backend Laravel
+ * Endpoint: GET /api/employees
  */
 export async function list(params = {}) {
-  let result = [...localEmployees];
-  if (params.status && params.status !== "all") {
-    result = result.filter((e) => e.status === params.status);
-  }
-  if (params.search) {
-    const q = params.search.toLowerCase();
-    result = result.filter(
-      (e) => e.name?.toLowerCase().includes(q) || e.id?.toLowerCase().includes(q) || e.phone?.includes(q)
-    );
-  }
-  return result;
+  const res = await httpClient.get("/employees", { params });
+  const data = res.data?.data || res.data || [];
+  return Array.isArray(data) ? data : [];
 }
 export const getEmployees = list;
 
 /**
- * Lấy chi tiết nhân viên theo ID
+ * 2. Lấy chi tiết nhân viên theo ID
  */
 export async function getById(id) {
-  const emp = localEmployees.find((e) => e.id === id);
-  return emp || mockGetEmployeeById(id) || null;
+  const cleanId = String(id).replace(/[^0-9]/g, "");
+  const all = await list();
+  return all.find((e) => String(e.raw_id || e.id) === String(cleanId) || e.id === id) || null;
 }
 export const getEmployeeById = getById;
 
 /**
- * Tạo mới nhân viên và cấp tài khoản ban đầu
+ * 2.1. Lấy mã nhân viên dự kiến tiếp theo từ AUTO_INCREMENT thực tế của Database
+ * Endpoint: GET /api/employees/next-code
+ */
+export async function getNextEmployeeCode() {
+  const res = await httpClient.get("/employees/next-code");
+  return res.data?.data || res.data || {};
+}
+export const getNextCode = getNextEmployeeCode;
+
+/**
+ * 3. Tạo mới nhân viên và cấp tài khoản (US05, US02)
+ * Endpoint: POST /api/employees
  */
 export async function create(data) {
-  // BACKEND: Thêm nhân viên vào DB bảng employees, phân vai trò bảng employee_roles, tạo mã NV tự động (NV00x), tạo tài khoản bảng users, gửi mật khẩu tạm
-  const roles = Array.isArray(data.roles) && data.roles.length > 0
-    ? data.roles
-    : [data.roleTag || data.role || "Phục vụ"];
-  const newEmp = {
-    id: `NV${String(localEmployees.length + 1).padStart(3, "0")}`,
+  const roleVal = data.role || (Array.isArray(data.roles) && data.roles[0]) || "Phục vụ";
+  const payload = {
     name: data.name,
-    email: data.email || (data.account ? data.account.email : ""),
-    phone: data.phone || "",
-    roles,
-    role: roles[0],
-    roleTag: roles[0],
-    status: data.status || "Đang làm việc",
-    joinDate: data.joinDate || new Date().toISOString().slice(0, 10),
-    contractType: data.contractType || data.contract || "Toàn thời gian",
-    contract: data.contract || data.contractType || "Toàn thời gian",
-    hourlyRate: Number(data.hourlyRate || data.hourlyWage) || 25000,
-    hourlyWage: Number(data.hourlyWage || data.hourlyRate) || 25000,
-    avatar: data.avatar || "",
-    account: data.account || null,
+    ho_ten: data.name,
+    expected_code: data.expected_code || data.expectedId || data.id || null,
+    phone: data.phone,
+    so_dien_thoai: data.phone,
+    birthDate: data.birthDate || null,
+    ngay_sinh: data.birthDate || null,
+    contract: data.contract || data.contractType || "Bán thời gian",
+    loai_hop_dong: data.contract || data.contractType || "Bán thời gian",
+    role: roleVal,
+    role_tag_id: data.role_tag_id || null,
+    hourlyWage: Number(data.hourlyWage || data.hourlyRate) || 28000,
+    muc_luong_gio: Number(data.hourlyWage || data.hourlyRate) || 28000,
+    status: data.status || "ACTIVE",
+    trang_thai: data.status === "Nghỉ việc" ? "INACTIVE" : "ACTIVE",
+    createAccount: Boolean(data.createAccount || data.account),
+    create_account: Boolean(data.createAccount || data.account),
+    email: data.account?.email || data.email || null,
   };
 
-  if (data.account) {
-    try {
-      createUserAccount({
-        email: data.account.email,
-        password: data.account.password,
-        name: data.name,
-        roles,
-        employeeId: newEmp.id,
-        mustChangePassword: true,
-      });
-    } catch {
-      /* ignore */
-    }
-  }
+  const res = await httpClient.post("/employees", payload);
+  notifyEmployeesChange();
 
-  localEmployees = [newEmp, ...localEmployees];
-  return newEmp;
+  return {
+    ...res.data,
+    ma_nhan_vien: res.data?.ma_nhan_vien || res.data?.data?.ma_nhan_vien || res.data?.data?.id,
+    nhan_vien_id: res.data?.nhan_vien_id || res.data?.data?.nhan_vien_id,
+    expected_code_matched: res.data?.expected_code_matched ?? true,
+    tempPassword: res.data?.tempPassword || res.data?.temp_password,
+    temp_password: res.data?.temp_password || res.data?.tempPassword,
+    data: res.data?.data || res.data,
+  };
 }
 export const createEmployee = create;
 
 /**
- * Cập nhật thông tin nhân viên
+ * 4. Cập nhật thông tin nhân viên
+ * Endpoint: PUT /api/employees/{id}
  */
 export async function update(id, data) {
-  // BACKEND: Cập nhật thông tin nhân viên vào bảng employees, cập nhật vai trò vào employee_roles
-  localEmployees = localEmployees.map((e) => {
-    if (e.id === id) {
-      const roles = Array.isArray(data.roles) && data.roles.length > 0
-        ? data.roles
-        : (data.roles ? [data.roles] : e.roles || [e.role || "Phục vụ"]);
-      return {
-        ...e,
-        ...data,
-        roles,
-        role: roles[0],
-        roleTag: roles[0],
-      };
-    }
-    return e;
-  });
+  const cleanId = String(id).replace(/[^0-9]/g, "");
+  const roleVal = data.role || (Array.isArray(data.roles) && data.roles[0]) || undefined;
 
-  if (data.account) {
-    try {
-      createUserAccount({
-        email: data.account.email,
-        password: data.account.password,
-        name: data.name || localEmployees.find((e) => e.id === id)?.name,
-        roles: data.roles || ["Phục vụ"],
-        employeeId: id,
-        mustChangePassword: true,
-      });
-    } catch {
-      /* ignore */
-    }
-  }
+  const payload = {
+    ...data,
+    id: cleanId,
+    nhan_vien_id: cleanId,
+    name: data.name,
+    ho_ten: data.name,
+    phone: data.phone,
+    so_dien_thoai: data.phone,
+    birthDate: data.birthDate,
+    ngay_sinh: data.birthDate,
+    contract: data.contract,
+    loai_hop_dong: data.contract,
+    role: roleVal,
+    hourlyWage: data.hourlyWage,
+    muc_luong_gio: data.hourlyWage,
+    status: data.status,
+    trang_thai: data.status === "Nghỉ việc" ? "INACTIVE" : "ACTIVE",
+    email: data.account?.email || data.email || undefined,
+  };
 
-  return localEmployees.find((e) => e.id === id) || { id, ...data };
+  const res = await httpClient.put(`/employees/${cleanId}`, payload);
+  notifyEmployeesChange();
+
+  return {
+    ...res.data,
+    tempPassword: res.data?.tempPassword || res.data?.temp_password,
+    temp_password: res.data?.temp_password || res.data?.tempPassword,
+  };
 }
 export const updateEmployee = update;
 
 /**
- * Cập nhật trạng thái nhân viên ("Đang làm việc", "Nghỉ phép", "Nghỉ việc")
+ * 5. Cấp tài khoản mới cho nhân viên đã có hồ sơ (US02)
+ * Endpoint: POST /api/employees/{id}/grant-account
+ */
+export async function grantAccount(id, email) {
+  const cleanId = String(id).replace(/[^0-9]/g, "");
+  const res = await httpClient.post(`/employees/${cleanId}/grant-account`, { email });
+  notifyEmployeesChange();
+
+  return {
+    ...res.data,
+    tempPassword: res.data?.tempPassword || res.data?.temp_password,
+    temp_password: res.data?.temp_password || res.data?.tempPassword,
+  };
+}
+
+/**
+ * 6. Đặt lại mật khẩu tạm thời cho nhân viên (US02)
+ * Endpoint: POST /api/employees/{id}/reset-password
+ */
+export async function resetPassword(id) {
+  const cleanId = String(id).replace(/[^0-9]/g, "");
+  const res = await httpClient.post(`/employees/${cleanId}/reset-password`);
+  notifyEmployeesChange();
+
+  return {
+    ...res.data,
+    tempPassword: res.data?.tempPassword || res.data?.temp_password,
+    temp_password: res.data?.temp_password || res.data?.tempPassword,
+  };
+}
+
+/**
+ * 7. Khóa / Mở khóa tài khoản nhân viên
+ * Endpoint: PATCH /api/employees/{id}/lock
+ */
+export async function toggleLock(id, locked = true) {
+  const cleanId = String(id).replace(/[^0-9]/g, "");
+  const res = await httpClient.patch(`/employees/${cleanId}/lock`, { locked });
+  notifyEmployeesChange();
+  return res.data;
+}
+
+/**
+ * 8. Cho nhân viên nghỉ việc (US06 - Không xóa cứng, kiểm tra ca làm tương lai)
+ * Endpoint: DELETE /api/employees/{id}
+ */
+export async function terminateEmployee(id) {
+  const cleanId = String(id).replace(/[^0-9]/g, "");
+  const res = await httpClient.delete(`/employees/${cleanId}`);
+  notifyEmployeesChange();
+  return res.data;
+}
+
+/**
+ * 9. Kích hoạt lại nhân viên
+ */
+export async function reactivateEmployee(id) {
+  const cleanId = String(id).replace(/[^0-9]/g, "");
+  const res = await httpClient.put(`/employees/${cleanId}`, {
+    status: "Đang làm việc",
+    trang_thai: "ACTIVE",
+  });
+  // Mở khóa tài khoản nếu có
+  try {
+    await httpClient.patch(`/employees/${cleanId}/lock`, { locked: false });
+  } catch {
+    /* ignore */
+  }
+  notifyEmployeesChange();
+  return res.data;
+}
+
+/**
+ * Cập nhật trạng thái nhân viên
  */
 export async function setStatus(id, status) {
-  // BACKEND: Cập nhật trạng thái nhân viên (active/on_leave/resigned), nếu Nghỉ việc thì vô hiệu hóa tài khoản và gỡ khỏi lịch tương lai
-  localEmployees = localEmployees.map((e) => (e.id === id ? { ...e, status } : e));
-  return { id, status };
+  const cleanId = String(id).replace(/[^0-9]/g, "");
+  const res = await httpClient.put(`/employees/${cleanId}`, {
+    status,
+    trang_thai: status === "Nghỉ việc" ? "INACTIVE" : "ACTIVE",
+  });
+  notifyEmployeesChange();
+  return res.data;
 }
 export const setEmployeeStatus = setStatus;
 
 /**
- * Đặt lại mật khẩu nhân viên (US02)
+ * Lấy hồ sơ cá nhân của nhân viên đang đăng nhập (US07)
+ * Endpoint: GET /api/staff/profile
  */
-export async function resetPassword(id, newPassword) {
-  // BACKEND: Đặt lại mật khẩu tạm thời ngẫu nhiên cho nhân viên (US02): Băm mật khẩu bằng bcrypt, lưu vào bảng users, gắn cờ must_change_password = true, thu hồi token cũ, gửi email thông báo
-  const emp = localEmployees.find((e) => e.id === id);
-  if (emp) {
-    emp.account = {
-      ...(emp.account || {}),
-      email: emp.account?.email || emp.email,
-      password: newPassword,
-      status: "active",
-      mustChangePassword: true,
-    };
-  }
+export async function getMyProfile() {
   try {
-    resetUserPassword(emp?.account?.email || emp?.email || id, newPassword);
-  } catch {
-    /* ignore if user not in mockUsers */
+    const res = await httpClient.get("/staff/profile");
+    return res.data?.data || res.data?.profile || res.data?.user || res.data;
+  } catch (err) {
+    // Dự phòng /auth/me nếu endpoint staff trả 404
+    if (err.response?.status === 404) {
+      const fallbackRes = await httpClient.get("/auth/me");
+      return fallbackRes.data?.user || fallbackRes.data;
+    }
+    throw err;
   }
-  return { success: true, message: "Đặt lại mật khẩu thành công", id, newPassword };
 }
 
 /**
- * Khóa / Mở khóa tài khoản nhân viên
+ * Cập nhật hồ sơ cá nhân của nhân viên đang đăng nhập (chỉ số điện thoại và địa chỉ)
+ * Endpoint: PUT /api/staff/profile
  */
-export async function terminateEmployee(id) {
-  // BACKEND: Cho nhân viên thôi việc (US06): Cập nhật employees.status = 'Nghỉ việc', khóa tài khoản users.status = 'inactive', thu hồi token; tự động gỡ nhân viên khỏi các ca chính thức tương lai trong schedules (chuyển sang Chưa có người / unfilled), gửi thông báo cho Manager: "[Tên NV] đã nghỉ việc. Cần phân công lại N ca tương lai."
-  const emp = localEmployees.find((e) => e.id === id);
-  if (!emp) throw new Error("Không tìm thấy nhân viên.");
-
-  const freedShifts = freeFutureShiftsForEmployee(id);
-
-  localEmployees = localEmployees.map((e) =>
-    e.id === id
-      ? {
-          ...e,
-          status: "Nghỉ việc",
-          account: e.account ? { ...e.account, status: "locked" } : null,
-        }
-      : e
-  );
-
-  const shiftCount = freedShifts.length;
-  const content =
-    shiftCount > 0
-      ? `${emp.name} đã nghỉ việc. Cần phân công lại ${shiftCount} ca tương lai.`
-      : `${emp.name} đã nghỉ việc.`;
-
-  await createNotification({
-    title: "Nhân viên nghỉ việc",
-    content,
-    type: "employee",
-    link: "/manager/schedule",
-    recipientRole: "manager",
-  });
-
-  return { success: true, freedShifts };
-}
-
-export async function reactivateEmployee(id) {
-  // BACKEND: Kích hoạt lại nhân viên (US06): Cập nhật employees.status = 'Đang làm việc', users.status = 'active'; KHÔNG tự gán lại các ca cũ
-  localEmployees = localEmployees.map((e) =>
-    e.id === id
-      ? {
-          ...e,
-          status: "Đang làm việc",
-          account: e.account ? { ...e.account, status: "active" } : null,
-        }
-      : e
-  );
-  return { success: true };
+export async function updateMyProfile(data) {
+  const payload = {
+    phone: data.phone ?? data.so_dien_thoai,
+    so_dien_thoai: data.phone ?? data.so_dien_thoai,
+    address: data.address ?? data.dia_chi,
+    dia_chi: data.address ?? data.dia_chi,
+  };
+  const res = await httpClient.put("/staff/profile", payload);
+  notifyEmployeesChange();
+  return res.data?.data || res.data?.profile || res.data;
 }
 
 /**
- * Thống kê số lượng nhân viên toàn hệ thống: { total, active, onLeave, resigned }
+ * Tải ảnh đại diện (multipart). Endpoint: POST /api/staff/profile/avatar
  */
-export async function getEmployeeCounts() {
-  const total = localEmployees.length;
-  const active = localEmployees.filter((e) => e.status === "Đang làm việc").length;
-  const onLeave = localEmployees.filter((e) => e.status === "Nghỉ phép").length;
-  const resigned = localEmployees.filter((e) => e.status === "Nghỉ việc").length;
-  return { total, active, onLeave, resigned };
+export async function uploadMyAvatar(file) {
+  const form = new FormData();
+  form.append("avatar", file);
+  const res = await httpClient.post("/staff/profile/avatar", form);
+  notifyEmployeesChange();
+  return res.data?.data || res.data?.profile || res.data;
 }
 
 /**
- * Lấy hồ sơ cá nhân của nhân viên đang đăng nhập
+ * Gỡ ảnh đại diện. Endpoint: DELETE /api/staff/profile/avatar
  */
-export async function getMyProfile(userOrParams) {
-  return getMockMyProfile(userOrParams) || localEmployees[0];
+export async function removeMyAvatar() {
+  const res = await httpClient.delete("/staff/profile/avatar");
+  notifyEmployeesChange();
+  return res.data?.data || res.data?.profile || res.data;
 }
 
 /**
- * Cập nhật hồ sơ cá nhân
+ * Đổi email đăng nhập (cần mật khẩu hiện tại). Endpoint: PUT /api/staff/email
  */
-export async function updateMyProfile(data, user) {
-  // BACKEND: Cập nhật thông tin hồ sơ cá nhân của nhân viên vào DB (chỉ các trường cho phép như số điện thoại, ảnh đại diện, địa chỉ)
-  const id = user?.employeeId || user?.id || localEmployees[0]?.id;
-  localEmployees = localEmployees.map((e) => (e.id === id ? { ...e, ...data } : e));
-  return { id, ...data };
+export async function updateMyEmail(email, currentPassword) {
+  const res = await httpClient.put("/staff/email", { email, current_password: currentPassword });
+  return res.data;
+}
+
+/**
+ * Xác nhận đổi email bằng token trong liên kết email. Endpoint: POST /api/auth/confirm-email-change
+ */
+export async function confirmEmailChange(token) {
+  const res = await httpClient.post("/auth/confirm-email-change", { token });
+  notifyEmployeesChange();
+  return res.data;
+}
+
+/**
+ * Đổi mật khẩu cho tài khoản nhân viên đang đăng nhập (US02)
+ * Endpoint: PUT /api/staff/change-password
+ */
+export async function changeStaffPassword(currentPassword, newPassword, confirmPassword) {
+  const payload = {
+    current_password: currentPassword,
+    currentPassword,
+    new_password: newPassword,
+    newPassword,
+    confirm_password: confirmPassword || newPassword,
+    confirmPassword: confirmPassword || newPassword,
+  };
+  try {
+    const res = await httpClient.put("/staff/change-password", payload);
+    return res.data;
+  } catch (err) {
+    if (err.response?.status === 404) {
+      const fallbackRes = await httpClient.post("/auth/change-password", payload);
+      return fallbackRes.data;
+    }
+    throw err;
+  }
 }
 
 export default {
@@ -259,13 +333,20 @@ export default {
   createEmployee,
   update,
   updateEmployee,
-  setStatus,
-  setEmployeeStatus,
+  grantAccount,
+  resetPassword,
+  toggleLock,
   terminateEmployee,
   reactivateEmployee,
-  resetPassword,
-  getEmployeeCounts,
+  setStatus,
+  setEmployeeStatus,
   getMyProfile,
   updateMyProfile,
+  uploadMyAvatar,
+  removeMyAvatar,
+  updateMyEmail,
+  confirmEmailChange,
+  changeStaffPassword,
   subscribeEmployees,
+  notifyEmployeesChange,
 };

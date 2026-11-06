@@ -22,10 +22,13 @@ import {
 import CreatedScheduleGridView from "./components/CreatedScheduleGridView";
 import CreatedScheduleListView from "./components/CreatedScheduleListView";
 import ShiftAssignmentModal from "./components/ShiftAssignmentModal";
+import ConfirmScheduleModal from "./components/ConfirmScheduleModal";
+import { confirmWeeklySchedule, notifyScheduleChange } from "./scheduleShared";
 import { exportScheduleExcel } from "./exportScheduleExcel";
 import { useCreatedScheduleData } from "./hooks/useCreatedScheduleData.js";
 import { usePagination } from "../../../lib/hooks";
 
+import { useRoleTags } from "../../../lib/useRoleTags";
 const PERIOD_OPTIONS = [
   { value: "week", label: "Tuần này" },
   { value: "prev", label: "Tuần trước" },
@@ -33,6 +36,7 @@ const PERIOD_OPTIONS = [
 ];
 
 export default function CreatedSchedulePage() {
+  const liveRoles = useRoleTags();
   const navigate = useNavigate();
   const [notice, setNotice] = useState("");
   const showToast = (msg) => setNotice(msg);
@@ -75,6 +79,20 @@ export default function CreatedSchedulePage() {
     availableEmployees,
   } = useCreatedScheduleData({ showToast });
 
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const canConfirm = hasSchedule && scheduleInfo && scheduleInfo.trangThai !== "CONFIRMED";
+  const handleConfirmApply = async () => {
+    try {
+      const res = await confirmWeeklySchedule(scheduleInfo.weekMonday);
+      showToast(res?.message || "Đã xác nhận và áp dụng lịch làm việc.");
+    } catch (err) {
+      showToast(err?.response?.data?.message || err?.message || "Không thể xác nhận lịch.");
+    } finally {
+      setConfirmOpen(false);
+      notifyScheduleChange();
+    }
+  };
+
   const activeItems = view === "list" ? filteredAssignments : filteredEmployees;
   const {
     page,
@@ -106,13 +124,18 @@ export default function CreatedSchedulePage() {
         icon="calendar"
         breadcrumb={["Lịch làm việc", "Lịch đã tạo"]}
         title="Lịch đã tạo"
-        subtitle="Xem và quản lý chi tiết toàn bộ lịch phân công ca làm việc theo tuần đã được hệ thống tạo hoặc chỉnh sửa từ Backend MySQL."
+        subtitle="Xem và quản lý chi tiết toàn bộ lịch phân công ca làm việc theo tuần đã được hệ thống tạo hoặc chỉnh sửa trong hệ thống."
         tabs={SCHEDULE_TABS}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             <PeriodControl label="Khoảng ngày" options={PERIOD_OPTIONS} value={period} onChange={setPeriod}>
               <span className="whitespace-nowrap tabular-nums">{weekLabel}</span>
             </PeriodControl>
+            {canConfirm && (
+              <Button variant="outline" onClick={() => setConfirmOpen(true)}>
+                <span>Xác nhận & Áp dụng</span>
+              </Button>
+            )}
             <Button onClick={() => navigate("/manager/schedule")}>
               <Cpu size={16} />
               <span>Xếp lịch tự động</span>
@@ -156,9 +179,7 @@ export default function CreatedSchedulePage() {
                 className={`${inputClass} w-44`}
               >
                 <option value="all">Tất cả vai trò</option>
-                <option value="Phục vụ">Phục vụ</option>
-                <option value="Pha chế">Pha chế</option>
-                <option value="Thu ngân">Thu ngân</option>
+                {liveRoles.map((r) => <option key={r} value={r}>{r}</option>)}
               </select>
 
               <select
@@ -216,7 +237,7 @@ export default function CreatedSchedulePage() {
                   </span>
                 </>
               ) : (
-                <span className="text-xs text-slate-400">• Chưa có lịch lưu trong MySQL</span>
+                <span className="text-xs text-slate-400">• Chưa có lịch được lưu</span>
               )}
               <span className="ml-auto hidden lg:inline text-xs text-slate-400">
                 {view === "grid" ? "Bấm vào ô để điều chỉnh phân công ca" : "Bấm vào dòng để xem chi tiết ca"}
@@ -230,7 +251,7 @@ export default function CreatedSchedulePage() {
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-20 bg-white rounded-xl border border-slate-100">
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-[#0F172A]" />
-              <p className="mt-3 text-sm text-slate-500 font-medium">Đang tải lịch làm việc từ MySQL...</p>
+              <p className="mt-3 text-sm text-slate-500 font-medium">Đang tải lịch làm việc...</p>
             </div>
           ) : !hasSchedule ? (
             <div className="flex flex-col items-center justify-center py-16 px-4 text-center bg-white rounded-xl border border-dashed border-slate-200">
@@ -239,7 +260,7 @@ export default function CreatedSchedulePage() {
               </div>
               <h3 className="text-base font-bold text-slate-900">Chưa có lịch làm việc cho tuần này</h3>
               <p className="mt-1 text-xs text-slate-500 max-w-md">
-                Chưa có dữ liệu phân công ca trong cơ sở dữ liệu MySQL cho {weekLabel}. Bạn có thể tiến hành xếp lịch tự động bằng thuật toán Google OR-Tools.
+                Chưa có dữ liệu phân công ca cho {weekLabel}. Bạn có thể tiến hành xếp lịch tự động bằng thuật toán Google OR-Tools.
               </p>
               <div className="mt-5">
                 <Button onClick={() => navigate("/manager/schedule")}>
@@ -278,12 +299,20 @@ export default function CreatedSchedulePage() {
           />
         )}
 
+        <ConfirmScheduleModal
+          open={confirmOpen}
+          assignedEmployeesCount={stats?.uniqueEmployees?.size ?? 0}
+          weekLabel={weekLabel}
+          onClose={() => setConfirmOpen(false)}
+          onConfirm={handleConfirmApply}
+        />
+
         {/* MODAL CHI TIẾT CA & ĐIỀU CHỈNH PHÂN CÔNG */}
         <ShiftAssignmentModal
           key={activeModalShiftKey || "none"}
           modalData={modalData}
           employeeRoster={availableEmployees}
-          isConfirmed={scheduleInfo?.trangThai === "CONFIRMED" || isScheduleConfirmed()}
+          isConfirmed={scheduleInfo?.trangThai === "CONFIRMED"}
           onClose={handleCloseModal}
           onSave={handleSaveModal}
           onGoToOpenShift={handleGoToOpenShift}

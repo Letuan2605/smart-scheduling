@@ -5,16 +5,18 @@ import { PageCard, Pagination, SearchInput, StatusTabs, Toolbar, Alert, inputCla
 import { EmptyState } from "../../../components/TableKit";
 import EmployeeModalsContainer from "./EmployeesModals";
 import EmployeeTable from "./components/EmployeeTable";
-import { ROLES, CONTRACTS } from "./employeeShared";
+import { CONTRACTS } from "./employeeShared";
 import { STATUSES, PAGE_SIZES } from "./employeeData";
 import { useEmployeeList } from "./hooks/useEmployeeList";
 import { usePagination } from "../../../lib/hooks";
 
 
+import { useRoleTags } from "../../../lib/useRoleTags";
 /**
  * Quản lý nhân viên (US03 / US04 / US05)
  */
 export default function EmployeeListPage() {
+  const liveRoles = useRoleTags();
   const {
     employees,
     search,
@@ -44,6 +46,8 @@ export default function EmployeeListPage() {
     handleCreateAccount,
     confirmDelete,
     menuItems,
+    nextCode,
+    loadingNextCode,
   } = useEmployeeList();
 
   const {
@@ -114,7 +118,7 @@ export default function EmployeeListPage() {
                 className={`${inputClass} w-44`}
               >
                 <option value="">Tất cả vai trò</option>
-                {ROLES.map((o) => (
+                {liveRoles.map((o) => (
                   <option key={o} value={o}>{o}</option>
                 ))}
               </select>
@@ -190,6 +194,8 @@ export default function EmployeeListPage() {
         handleUpdate={handleUpdate}
         handleCreateAccount={handleCreateAccount}
         confirmDelete={confirmDelete}
+        nextCode={nextCode}
+        loadingNextCode={loadingNextCode}
       />
     </>
   );

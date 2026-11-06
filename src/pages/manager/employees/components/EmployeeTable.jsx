@@ -42,7 +42,7 @@ export default function EmployeeTable({
               >
                 <td className="px-4 py-3.5">
                   <span className="flex items-center gap-3">
-                    <Avatar name={emp.name} />
+                    <Avatar name={emp.name} src={emp.avatar || emp.hinh_anh || emp.avatarUrl || ""} />
                     <span>
                       <span className="block font-medium">{emp.name}</span>
                       <span className="block text-[12px] text-slate-500">

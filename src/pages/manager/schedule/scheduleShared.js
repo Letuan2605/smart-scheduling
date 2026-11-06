@@ -30,4 +30,7 @@ export {
   generateScheduleORTools,
   getWeeklySchedule,
   confirmWeeklySchedule,
+  addScheduleAssignment,
+  removeScheduleAssignment,
+  notifyScheduleChange,
 } from "../../../services/scheduleService";

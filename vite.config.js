@@ -4,6 +4,10 @@ import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'node:url'
 
 export default defineConfig({
+  // Cho phép mở qua đường hầm HTTPS (cloudflared) để thử GPS/camera trên điện thoại
+  server: {
+    allowedHosts: ['.trycloudflare.com'],
+  },
   plugins: [
     react(),
     tailwindcss(),

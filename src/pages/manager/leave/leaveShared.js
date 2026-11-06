@@ -11,6 +11,7 @@ export const TABS = [
   ["replacement_pending", "Chờ xác nhận"],
   ["replacement_confirmed", "Đã có người thay"],
   ["rejected", "Đã từ chối"],
+  ["expired", "Hết hạn"],
 ];
 
 // Huy hiệu trạng thái trong bảng: nhãn + màu chấm
@@ -18,18 +19,22 @@ export const STATUS_META = {
   pending: { label: "Chờ duyệt", hex: "#f59e0b" },
   approved: { label: "Đã duyệt", hex: "#3b82f6" },
   replacement_pending: { label: "Chờ xác nhận", hex: "#8b5cf6" },
+  replacement_accepted: { label: "Đã có người nhận", hex: "#06b6d4" },
   replacement_confirmed: { label: "Đã có người thay", hex: "#10b981" },
   rejected: { label: "Đã từ chối", hex: "#f43f5e" },
   cancelled: { label: "Đã hủy", hex: "#94a3b8" },
+  expired: { label: "Hết hạn", hex: "#94a3b8" },
 };
 
 export const STATUS = {
   pending: { label: "Chờ duyệt", hex: "#f59e0b" },
   approved: { label: "Đã duyệt, cần người thay", hex: "#0ea5e9" },
   replacement_pending: { label: "Chờ người thay xác nhận", hex: "#8b5cf6" },
+  replacement_accepted: { label: "Đã có người nhận (Chờ duyệt)", hex: "#06b6d4" },
   replacement_confirmed: { label: "Đã có người thay", hex: "#10b981" },
   rejected: { label: "Đã từ chối", hex: "#f43f5e" },
   cancelled: { label: "Đã hủy", hex: "#94a3b8" },
+  expired: { label: "Hết hạn", hex: "#94a3b8" },
 };
 
 import { STANDARD_ROLES } from "../../../services/shiftConfigService";

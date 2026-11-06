@@ -192,7 +192,7 @@ export function getShiftRowHeaderStyle(shiftNameOrType) {
 export const DEFAULT_SHIFT_LEGENDS = [
   { ...SHIFT_COLORS.morning, label: "Ca Sáng (06:00 - 12:00)" },
   { ...SHIFT_COLORS.afternoon, label: "Ca Chiều (12:00 - 17:00)" },
-  { ...SHIFT_COLORS.evening, label: "Ca Tối (17:00 - 22:00)" },
+  { ...SHIFT_COLORS.evening, label: "Ca Tối (17:00 - 21:00)" },
   { ...LEAVE_COLOR, label: "Nghỉ phép" },
 ];
 

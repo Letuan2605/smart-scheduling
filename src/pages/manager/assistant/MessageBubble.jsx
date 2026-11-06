@@ -63,11 +63,17 @@ export default function MessageBubble({ message, onRetry, onAsk }) {
       </div>
     );
 
+  const blocks = Array.isArray(message.blocks) && message.blocks.length > 0
+    ? message.blocks
+    : message.text
+      ? [{ type: "text", text: message.text }]
+      : [];
+
   return (
     <div className="flex gap-3">
       <Avatar />
       <div className="min-w-0 max-w-[88%] flex-1 space-y-3 pt-1 text-[14px] text-slate-800">
-        {message.blocks.map((b, i) => <MessageBlock key={i} block={b} />)}
+        {blocks.map((b, i) => <MessageBlock key={i} block={b} />)}
         {message.suggestions && (
           <div className="flex flex-wrap gap-2">
             {message.suggestions.map((s) => (

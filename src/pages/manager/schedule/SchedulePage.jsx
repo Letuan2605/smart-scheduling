@@ -34,6 +34,7 @@ export default function SchedulePage() {
     useSameConfigForWeekend,
     activeTargetLabel,
     shiftDemands,
+    roleList,
     schedules,
     selectedShiftKey,
     isConfirmedState,
@@ -165,6 +166,7 @@ export default function SchedulePage() {
             onToggleSharedMode={handleToggleSharedMode}
             activeTargetLabel={activeTargetLabel}
             shiftDemands={shiftDemands}
+            roles={roleList}
             onUpdateDemandField={updateDemandField}
             onCopyWeekdayToWeekend={handleCopyWeekdayToWeekend}
             onCustomWeekendDemand={handleCustomWeekendDemand}

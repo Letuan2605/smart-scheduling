@@ -2,6 +2,21 @@ import { Check } from "lucide-react";
 import { Button } from "../../../../components/FormKit";
 import { Avatar } from "../../../../components/TableKit";
 
+// Nguồn gợi ý: AI thật (ai-service / Gemini) hay chấm điểm theo quy tắc nội bộ khi AI không khả dụng
+function SourceBadge({ source, model }) {
+  const isAi = source === "ai_service" || source === "gemini_ai";
+  return (
+    <span
+      title={isAi ? `Xếp hạng bởi AI${model ? ` (${model})` : ""}` : "AI chưa khả dụng, đang dùng chấm điểm theo quy tắc nội bộ"}
+      className={`ml-1 rounded border px-1.5 py-0.5 text-[11.5px] font-medium ${
+        isAi ? "border-violet-200 bg-violet-50 text-violet-700" : "border-slate-300 bg-slate-50 text-slate-600"
+      }`}
+    >
+      {isAi ? "AI" : "Quy tắc nội bộ"}
+    </span>
+  );
+}
+
 // Một ứng viên thay thế do hệ thống gợi ý.
 export default function LeaveCandidateItem({ cand, best, onPick }) {
   return (
@@ -13,7 +28,7 @@ export default function LeaveCandidateItem({ cand, best, onPick }) {
             <span className="block font-medium text-slate-900">
               {cand.name} {best && <span className="ml-1 rounded border border-slate-300 px-1.5 py-0.5 text-[12px] font-medium">Tối ưu nhất</span>}
             </span>
-            <span className="block text-[13px] text-slate-600">{cand.id} • {cand.role}</span>
+            <span className="block text-[13px] text-slate-600">{cand.id} • {cand.role}<SourceBadge source={cand.source} model={cand.model} /></span>
           </span>
         </span>
         <b className="text-[15px] tabular-nums text-slate-900">{cand.matchScore}% phù hợp</b>

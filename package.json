@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:tunnel": "vite --mode tunnel --host --port 5175 --strictPort",
     "build": "vite build",
     "lint": "eslint .",
     "test": "node --test tests/test_mockConsistency.js tests/test_validators.js",

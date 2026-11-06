@@ -57,6 +57,97 @@ export function useScheduleManagement() {
   // 2. Ràng buộc từ Backend MySQL
   const [constraints, setConstraints] = useState(initialConstraints);
 
+  // Danh sách ca mẫu ACTIVE từ Database
+  const [activeShifts, setActiveShifts] = useState([]);
+
+  // Hàm đối chiếu danh sách nhu cầu với danh sách ca mẫu ACTIVE:
+  // - Ca đã có trong cấu hình: giữ nguyên số lượng từng vai trò
+  // - Ca chưa có: bổ sung với số lượng = 0
+  // - Ca ngừng hoạt động: loại bỏ
+  // Danh mục vai trò (động) dùng cho bảng nhu cầu: [{ id, name }]
+  const [roleList, setRoleList] = useState([]);
+
+  const LEGACY_FIELD = (name) => {
+    const n = String(name || "").toLowerCase();
+    if (n.includes("phục vụ")) return "phucVu";
+    if (n.includes("pha chế")) return "phaChe";
+    if (n.includes("thu ngân")) return "thuNgan";
+    return null;
+  };
+
+  // Số lượng theo từng vai trò của một ca: ưu tiên roles[id], sau đó trường cũ, vai trò mới = 0
+  const roleCountsOf = (item, roles) => {
+    const saved = item?.roles && typeof item.roles === "object" ? item.roles : {};
+    const out = {};
+    roles.forEach((r) => {
+      const v = saved[r.id];
+      if (v !== undefined && v !== null && !Number.isNaN(Number(v))) {
+        out[r.id] = Math.max(0, Number(v));
+      } else {
+        const f = LEGACY_FIELD(r.name);
+        out[r.id] = f ? Math.max(0, Number(item?.[f] ?? 0)) : 0;
+      }
+    });
+    return out;
+  };
+
+  // Đồng bộ trường cũ (phucVu/phaChe/thuNgan) + tổng từ roles
+  const withTotals = (item, roles) => {
+    const counts = roleCountsOf(item, roles);
+    const legacy = { phucVu: 0, phaChe: 0, thuNgan: 0 };
+    roles.forEach((r) => {
+      const f = LEGACY_FIELD(r.name);
+      if (f) legacy[f] = counts[r.id];
+    });
+    return { ...item, ...legacy, roles: counts, total: Object.values(counts).reduce((a, b) => a + b, 0) };
+  };
+
+  // Hàm đối chiếu danh sách nhu cầu với danh sách ca mẫu ACTIVE và danh mục vai trò:
+  // - Ca đã có trong cấu hình: giữ nguyên số lượng từng vai trò (vai trò mới = 0)
+  // - Ca chưa có: bổ sung với số lượng = 0
+  // - Ca ngừng hoạt động: loại bỏ
+  const reconcileDemands = (demandsList, shiftsList, rolesArg) => {
+    const roles = rolesArg && rolesArg.length > 0 ? rolesArg : roleList;
+    if (!Array.isArray(shiftsList) || shiftsList.length === 0) {
+      return Array.isArray(demandsList) ? demandsList.map((d) => withTotals(d, roles)) : [];
+    }
+
+    const demandsMap = new Map();
+    (demandsList || []).forEach((d) => {
+      if (d.shiftId !== undefined && d.shiftId !== null) demandsMap.set(`id_${d.shiftId}`, d);
+      if (d.id) demandsMap.set(`code_${d.id}`, d);
+    });
+
+    return shiftsList.map((s) => {
+      const shiftId = s.id;
+      const code = s.code || `shift_${shiftId}`;
+      const existing = demandsMap.get(`id_${shiftId}`) || demandsMap.get(`code_${code}`);
+
+      const timeRange = s.startTime && s.endTime ? `${s.startTime.slice(0, 5)} - ${s.endTime.slice(0, 5)}` : "";
+      const defaultName = s.name ? (timeRange ? `${s.name} (${timeRange})` : s.name) : `Ca ${shiftId}`;
+
+      const base = existing
+        ? {
+            ...existing,
+            id: code,
+            shiftId,
+            name: existing.name || defaultName,
+            shortName: existing.shortName || s.shortName || s.name,
+            time: existing.time || timeRange,
+            color: existing.color || s.color || "blue",
+          }
+        : {
+            id: code,
+            shiftId,
+            name: defaultName,
+            shortName: s.shortName || s.name || `Ca ${shiftId}`,
+            time: timeRange,
+            color: s.color || "blue",
+          };
+      return withTotals(base, roles);
+    });
+  };
+
   // 3. Quản lý nhu cầu nhân sự (Chế độ A - Dùng chung vs Chế độ B - Cuối tuần riêng)
   const [selectedDayId, setSelectedDayId] = useState("T2");
   const [useSameConfigForWeekend, setUseSameConfigForWeekend] = useState(true);
@@ -67,19 +158,23 @@ export function useScheduleManagement() {
   const [isSavingDemand, setIsSavingDemand] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Nhu cầu nhân sự hiển thị và điều chỉnh hiện tại
+  // Nhu cầu nhân sự hiển thị và điều chỉnh hiện tại (luôn đảm bảo đủ ca mẫu ACTIVE)
   const shiftDemands = useMemo(() => {
+    let target = weekdayDemand;
     if (useSameConfigForWeekend) {
-      return weekdayDemand;
+      target = weekdayDemand;
+    } else if (selectedDayId === "T7") {
+      target = saturdayDemand || weekendDemand || weekdayDemand;
+    } else if (selectedDayId === "CN") {
+      target = sundayDemand || weekendDemand || weekdayDemand;
     }
-    if (selectedDayId === "T7") {
-      return saturdayDemand || weekendDemand;
+
+    if (activeShifts.length > 0) {
+      return reconcileDemands(target, activeShifts);
     }
-    if (selectedDayId === "CN") {
-      return sundayDemand || weekendDemand;
-    }
-    return weekdayDemand;
-  }, [useSameConfigForWeekend, selectedDayId, weekdayDemand, weekendDemand, saturdayDemand, sundayDemand]);
+    return target;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [useSameConfigForWeekend, selectedDayId, weekdayDemand, weekendDemand, saturdayDemand, sundayDemand, activeShifts, roleList]);
 
   // Nhãn trạng thái đang điều chỉnh
   const activeTargetLabel = useMemo(() => {
@@ -101,25 +196,46 @@ export function useScheduleManagement() {
     getScheduleInputConfig(currentWeekMonday)
       .then((cfg) => {
         if (!isMounted || !cfg) return;
+
+        const rolesFromApi = Array.isArray(cfg.roles) ? cfg.roles.filter((r) => r && r.id !== undefined) : [];
+        if (rolesFromApi.length > 0) setRoleList(rolesFromApi);
+
+        const shiftsList = Array.isArray(cfg.shifts) && cfg.shifts.length > 0 ? cfg.shifts : [];
+        if (shiftsList.length > 0) {
+          setActiveShifts(shiftsList);
+        }
+
         if (Array.isArray(cfg.constraints) && cfg.constraints.length > 0) {
           setConstraints(cfg.constraints);
         }
+
         if (cfg.demandConfig) {
           const dc = cfg.demandConfig;
           if (dc.useSameConfigForWeekend !== undefined) {
             setUseSameConfigForWeekend(Boolean(dc.useSameConfigForWeekend));
           }
           if (Array.isArray(dc.weekdayDemand) && dc.weekdayDemand.length > 0) {
-            setWeekdayDemand(dc.weekdayDemand);
+            setWeekdayDemand(reconcileDemands(dc.weekdayDemand, shiftsList, rolesFromApi));
+          } else if (shiftsList.length > 0) {
+            setWeekdayDemand(reconcileDemands([], shiftsList, rolesFromApi));
           }
+
           if (Array.isArray(dc.weekendDemand) && dc.weekendDemand.length > 0) {
-            setWeekendDemand(dc.weekendDemand);
+            setWeekendDemand(reconcileDemands(dc.weekendDemand, shiftsList, rolesFromApi));
+          } else if (shiftsList.length > 0) {
+            setWeekendDemand(reconcileDemands([], shiftsList, rolesFromApi));
           }
+
           if (Array.isArray(dc.saturdayDemand)) {
-            setSaturdayDemand(dc.saturdayDemand);
+            setSaturdayDemand(reconcileDemands(dc.saturdayDemand, shiftsList, rolesFromApi));
+          } else {
+            setSaturdayDemand(null);
           }
+
           if (Array.isArray(dc.sundayDemand)) {
-            setSundayDemand(dc.sundayDemand);
+            setSundayDemand(reconcileDemands(dc.sundayDemand, shiftsList, rolesFromApi));
+          } else {
+            setSundayDemand(null);
           }
         }
       })
@@ -131,27 +247,23 @@ export function useScheduleManagement() {
   }, [currentWeekMonday]);
 
   // 4. Các tương tác nhu cầu nhân sự
-  const updateDemandField = (shiftId, field, delta) => {
+  const updateDemandField = (shiftId, roleId, delta) => {
     const updater = (list) =>
       list.map((item) => {
         const idMatches = item.id === shiftId || item.shiftId === shiftId;
         if (!idMatches) return item;
-        const curVal = item[field] ?? 0;
-        const newVal = Math.max(0, curVal + delta);
-        const updated = { ...item, [field]: newVal };
-        updated.total = (updated.phucVu ?? 0) + (updated.phaChe ?? 0) + (updated.thuNgan ?? 0);
-        return updated;
+        const counts = roleCountsOf(item, roleList);
+        counts[roleId] = Math.min(50, Math.max(0, (counts[roleId] ?? 0) + delta));
+        return withTotals({ ...item, roles: counts }, roleList);
       });
 
     if (useSameConfigForWeekend) {
       setWeekdayDemand((prev) => updater(prev));
     } else {
       if (selectedDayId === "T7") {
-        setSaturdayDemand((prev) => updater(prev || weekendDemand));
-        setWeekendDemand((prev) => updater(prev));
+        setSaturdayDemand((prev) => updater(prev || weekendDemand || weekdayDemand));
       } else if (selectedDayId === "CN") {
-        setSundayDemand((prev) => updater(prev || weekendDemand));
-        setWeekendDemand((prev) => updater(prev));
+        setSundayDemand((prev) => updater(prev || weekendDemand || weekdayDemand));
       } else {
         setWeekdayDemand((prev) => updater(prev));
       }
@@ -366,6 +478,7 @@ export function useScheduleManagement() {
     useSameConfigForWeekend,
     activeTargetLabel,
     shiftDemands,
+    roleList,
     schedules,
     selectedShiftKey,
     isConfirmedState,

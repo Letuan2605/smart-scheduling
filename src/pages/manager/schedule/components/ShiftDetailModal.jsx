@@ -1,4 +1,5 @@
 import { Avatar } from "../../../../components/TableKit";
+import { useEmployeeAvatars } from "../../../../lib/useEmployeeAvatars";
 import { Modal } from "../../../../components/FormKit";
 import { Button } from "../../../../components/FormKit";
 import { Calendar, Clock, Edit3, PlusCircle, Users, CheckCircle2, AlertCircle } from "lucide-react";
@@ -10,6 +11,7 @@ export default function ShiftDetailModal({
   onOpenEdit,
   onGoToOpenShift,
 }) {
+  const avatarOf = useEmployeeAvatars();
   if (!selectedInfo) return null;
 
   const assigned = selectedInfo.assigned || [];
@@ -225,7 +227,7 @@ export default function ShiftDetailModal({
                         </td>
                         <td className="px-3 py-2.5">
                           <div className="flex items-center gap-2.5">
-                            <Avatar name={empObj.name} size="sm" />
+                            <Avatar name={empObj.name} size="sm" src={avatarOf(empObj)} />
                             <div>
                               <div className="font-semibold text-slate-900">{empObj.name}</div>
                               {empObj.id && (

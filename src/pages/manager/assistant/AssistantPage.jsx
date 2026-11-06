@@ -14,8 +14,22 @@ import HistoryCard from "./HistoryCard";
 import SuggestedQuestions from "./SuggestedQuestions";
 import TipCard from "./TipCard";
 
-const WELCOME = ["Ai nghỉ tuần này?", "Ca nào đang thiếu người?", "Tổng lương tháng này bao nhiêu?", "Có ca nào thiếu giờ ra không?"];
-const CHIPS = ["Tóm tắt tuần này", "Ai nghỉ tuần này?", "Ca nào đang thiếu người?", "Báo cáo giờ làm"];
+const WELCOME = [
+  "Tóm tắt tình hình tuần này",
+  "Đánh giá nhân viên trong 7 ngày qua",
+  "Ai đi trễ nhiều nhất tuần này?",
+  "Nhân viên nào có ca chưa hoàn thành?",
+  "Tổng hợp giờ làm thực tế trong tuần",
+  "Những ca nào đang thiếu người?",
+];
+
+const CHIPS = [
+  "Tóm tắt tuần này",
+  "Đánh giá nhân viên 7 ngày",
+  "Ai nghỉ tuần này?",
+  "Ai đi trễ tuần này?",
+  "Ca nào đang thiếu người?",
+];
 
 const uid = () => Math.random().toString(36).slice(2);
 
@@ -43,10 +57,17 @@ export default function AssistantPage() {
   const [activeId, setActiveId] = useState(null);
   const scrollRef = useRef(null);
   const requestId = useRef(0);
+  const prevMsgCount = useRef(0);
 
+  // Chỉ cuộn mượt xuống đáy khi có tin nhắn mới hoặc vừa gửi câu hỏi
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (!el) return;
+
+    if (messages.length > prevMsgCount.current || loading) {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    }
+    prevMsgCount.current = messages.length;
   }, [messages, loading]);
 
   useEffect(() => {
@@ -104,6 +125,7 @@ export default function AssistantPage() {
     setMessages([]);
     setInput("");
     setLoading(false);
+    prevMsgCount.current = 0;
   };
 
   const openConversation = (c) => {
@@ -111,6 +133,7 @@ export default function AssistantPage() {
     setMessages(c.messages);
     setActiveId(c.id);
     setInput("");
+    prevMsgCount.current = c.messages.length;
   };
 
   const deleteConversation = (id) => {
@@ -132,90 +155,110 @@ export default function AssistantPage() {
           )}
         </span>
       }
-      subtitle="Hỏi nhanh về nhân sự, lịch làm, chấm công và lương. AI chỉ phân tích và gợi ý, quyết định luôn thuộc về bạn."
+      subtitle="Trợ lý AI hỗ trợ Manager tra cứu và phân tích dữ liệu nhân viên, lịch làm việc, ca trực, nghỉ phép, chấm công và hoạt động vận hành."
       actions={
         <Button type="button" variant="outline" size="lg" onClick={newChat} icon={<Plus size={16} />}>
           Cuộc trò chuyện mới
         </Button>
       }
+      contentClassName="p-0 overflow-hidden"
     >
-      <div className="grid min-h-0 flex-1 pt-2 lg:grid-cols-[1fr_340px]">
-        {/* KHUNG CHAT */}
-        <section className="min-h-0 pb-2">
-          <div className="flex h-[560px] flex-col rounded-2xl bg-slate-100 lg:h-full">
-            <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
-              {messages.length === 0 ? (
-                <div className="mx-auto flex h-full max-w-xl flex-col items-center justify-center text-center">
-                  <span className="grid h-16 w-16 place-items-center rounded-2xl bg-slate-900 text-white shadow-sm"><Sparkles size={28} /></span>
-                  <h2 className="mt-4 text-[18px] font-semibold text-slate-900">Xin chào, mình có thể giúp gì cho bạn?</h2>
-                  <p className="mt-1 text-[14px] text-slate-500">Mình chỉ phân tích và gợi ý. Mọi quyết định vẫn thuộc về bạn.</p>
-                  <div className="mt-6 grid w-full gap-2 sm:grid-cols-2">
-                    {WELCOME.map((q) => (
-                      <button key={q} type="button" onClick={() => send(q)} className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-[14px] text-slate-800 transition-colors hover:bg-slate-50">
-                        {q}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                messages.map((m) => <MessageBubble key={m.id} message={m} onRetry={retry} onAsk={send} />)
-              )}
-              {loading && <Typing />}
-            </div>
-
-            <div className="shrink-0 px-4 pb-4">
-              {messages.length > 0 && (
-                <div className="mb-3 flex flex-wrap justify-center gap-2">
-                  {CHIPS.map((chip) => (
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] h-[calc(100vh-215px)] min-h-[620px] max-h-[880px] overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
+        {/* KHUNG CHAT BÊN TRÁI: CỐ ĐỊNH CHIỀU CAO, CHỈ VÙNG TIN NHẮN ĐƯỢC CUỘN */}
+        <section className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-100">
+          {/* VÙNG CUỘN DUY NHẤT: TIN NHẮN */}
+          <div ref={scrollRef} className="flex-1 min-h-0 space-y-4 overflow-y-auto overflow-x-hidden px-5 py-5 scroll-smooth">
+            {messages.length === 0 ? (
+              <div className="mx-auto flex h-full max-w-xl flex-col items-center justify-center text-center py-6">
+                <span className="grid h-16 w-16 place-items-center rounded-2xl bg-slate-900 text-white shadow-sm">
+                  <Sparkles size={28} />
+                </span>
+                <h2 className="mt-4 text-[18px] font-semibold text-slate-900">Xin chào, mình có thể giúp gì cho bạn?</h2>
+                <p className="mt-1 text-[14px] text-slate-500">
+                  Trợ lý hỗ trợ tra cứu lịch, chấm công, nghỉ phép và đánh giá vận hành từ dữ liệu thực tế của cửa hàng.
+                </p>
+                <div className="mt-6 grid w-full gap-2.5 sm:grid-cols-2">
+                  {WELCOME.map((q) => (
                     <button
-                      key={chip}
+                      key={q}
                       type="button"
-                      disabled={loading}
-                      onClick={() => send(chip)}
-                      className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[12.5px] font-medium text-slate-700 shadow-xs transition-colors hover:border-[#3F62C4]/40 hover:bg-[#EEF2FB] hover:text-[#3F62C4] disabled:opacity-50"
+                      onClick={() => send(q)}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-[13.5px] font-medium text-slate-800 transition-colors hover:border-[#3F62C4]/40 hover:bg-[#EEF2FB] hover:text-[#3F62C4]"
                     >
-                      {chip}
+                      {q}
                     </button>
                   ))}
                 </div>
-              )}
-              {/* Viền gradient nhẹ như ảnh mẫu */}
-              <div className="rounded-2xl bg-gradient-to-r from-sky-300/70 via-white to-rose-300/70 p-[1.5px] shadow-sm">
-                <div className="flex items-end gap-2 rounded-[14px] bg-white p-2">
-                  <textarea
-                    rows={1}
-                    maxLength={500}
-                    value={input}
-                    disabled={loading}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        send();
-                      }
-                    }}
-                    placeholder="Nhập câu hỏi, ví dụ: Ai nghỉ tuần này?"
-                    aria-label="Câu hỏi cho Trợ lý AI"
-                    className="max-h-32 min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-[14px] text-slate-900 outline-none placeholder:text-slate-400 disabled:opacity-60"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => send()}
-                    disabled={loading || !input.trim()}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-[14px] font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <Send size={15} /> Gửi
-                  </button>
-                </div>
               </div>
-              <p className="mt-2 text-center text-[12px] text-slate-500">AI có thể sai. Không gửi mật khẩu, số căn cước hay số tài khoản cho AI. Hãy kiểm tra lại số liệu trước khi quyết định.</p>
+            ) : (
+              messages.map((m) => <MessageBubble key={m.id} message={m} onRetry={retry} onAsk={send} />)
+            )}
+            {loading && <Typing />}
+          </div>
+
+          {/* THANH NHẬP CÂU HỎI: LUÔN CỐ ĐỊNH Ở ĐÁY KHUNG CHAT */}
+          <div className="shrink-0 px-4 pb-4 pt-2 bg-slate-100 border-t border-slate-200/70">
+            {messages.length > 0 && (
+              <div className="mb-2.5 flex flex-wrap justify-center gap-2">
+                {CHIPS.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => send(chip)}
+                    className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[12px] font-medium text-slate-700 shadow-2xs transition-colors hover:border-[#3F62C4]/40 hover:bg-[#EEF2FB] hover:text-[#3F62C4] disabled:opacity-50"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="rounded-2xl bg-gradient-to-r from-sky-300/70 via-white to-rose-300/70 p-[1.5px] shadow-sm">
+              <div className="flex items-end gap-2 rounded-[14px] bg-white p-2">
+                <textarea
+                  rows={1}
+                  maxLength={500}
+                  value={input}
+                  disabled={loading}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      send();
+                    }
+                  }}
+                  placeholder="Nhập câu hỏi, ví dụ: Tóm tắt và đánh giá tình hình làm việc 7 ngày qua..."
+                  aria-label="Câu hỏi cho Trợ lý AI"
+                  className="max-h-32 min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-[14px] text-slate-900 outline-none placeholder:text-slate-400 disabled:opacity-60"
+                />
+                <button
+                  type="button"
+                  onClick={() => send()}
+                  disabled={loading || !input.trim()}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-[14px] font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Send size={15} /> Gửi
+                </button>
+              </div>
             </div>
+            <p className="mt-1.5 text-center text-[11.5px] text-slate-500">
+              Dữ liệu được truy vấn trực tiếp từ dữ liệu thực tế của cửa hàng. Không gửi mật khẩu hoặc thông tin cá nhân nhạy cảm.
+            </p>
+            <p className="mt-0.5 text-center text-[11.5px] text-slate-500">
+              AI có thể mắc lỗi. Câu trả lời chỉ mang tính tham khảo, hãy kiểm tra và xác thực kỹ trước khi ra quyết định. Quyết định cuối cùng thuộc về người thực hiện.
+            </p>
           </div>
         </section>
 
-        {/* CỘT PHẢI: lịch sử, câu hỏi gợi ý và thẻ gợi ý của AI */}
-        <aside className="flex min-h-0 flex-col gap-4 border-t border-slate-200 bg-white p-5 lg:border-l lg:border-t-0">
-          <HistoryCard conversations={conversations} activeId={activeId} disabled={loading} onOpen={openConversation} onDelete={deleteConversation} />
+        {/* CỘT PHẢI: LỊCH SỬ, CÂU HỎI GỢI Ý VÀ THẺ GỢI Ý (CỐ ĐỊNH, KHÔNG BỊ CUỘN THEO TIN NHẮN) */}
+        <aside className="flex flex-col h-full min-h-0 overflow-hidden gap-4 border-t border-slate-200 bg-white p-5 lg:border-l lg:border-t-0">
+          <HistoryCard
+            conversations={conversations}
+            activeId={activeId}
+            disabled={loading}
+            onOpen={openConversation}
+            onDelete={deleteConversation}
+          />
           <SuggestedQuestions disabled={loading} onAsk={send} />
           <TipCard disabled={loading} onAsk={send} />
         </aside>

@@ -6,22 +6,19 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { Modal } from "../../../components/FormKit";
-import { Button } from "../../../components/FormKit";
-import { Loading } from "../../../components/FormKit";
+import { Modal, Button, Loading } from "../../../components/FormKit";
 import { Table } from "../../../components/TableKit";
-import { Field, inputClass } from "../../../components/PageKit";
 import { StatusPill } from "../../../components/TableKit";
-import { initialsOf } from "../../../lib/formatters";
+import { Field, inputClass } from "../../../components/PageKit";
+import { initialsOf, formatShiftName } from "../../../lib/formatters";
 
-import { useAuth } from "../../../context/AuthContext";
 import {
   getAttendanceHistory,
   listExplanationsForManager,
   approveExplanation,
   rejectExplanation,
-  adjustMockAttendance,
-  getAttendanceRecordHistory,
+  adjustAttendance,
+  fetchAttendancePhotoBlobUrl,
 } from "../../../services/attendanceService";
 import {
   STATUS_LIST,
@@ -95,6 +92,44 @@ function DayBar({ row }) {
 // -----------------------------------------------------------------------------
 // 2. TỪNG DÒNG CA LÀM VIỆC TRONG CHI TIẾT
 // -----------------------------------------------------------------------------
+function ShiftPhotoThumbnail({ phanCongCaId, employeeName }) {
+  const [blobUrl, setBlobUrl] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAttendancePhotoBlobUrl(phanCongCaId)
+      .then((url) => {
+        if (!cancelled) setBlobUrl(url);
+        else URL.revokeObjectURL(url);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      });
+    return () => {
+      cancelled = true;
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
+  }, [phanCongCaId]);
+
+  if (loadError) return null;
+  if (!blobUrl) return <span className="text-[12px] text-slate-400">Đang tải ảnh...</span>;
+
+  return (
+    <div className="mt-3 flex items-center gap-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-2.5">
+      <img
+        src={blobUrl}
+        alt={`Ảnh check-in ${employeeName || ""}`}
+        className="h-16 w-16 rounded-lg object-cover border border-slate-200 shadow-2xs modal-photo-thumb"
+      />
+      <div className="text-[12px] text-slate-600">
+        <p className="font-semibold text-slate-800">Ảnh check-in đối soát</p>
+        <p className="text-slate-500">Đã xác thực qua camera máy chủ</p>
+      </div>
+    </div>
+  );
+}
+
 function AttendanceShiftItem({ row: r, onAdjust, onHistory }) {
   const [s, e] = schedParts(r);
   const a = toMin(r.checkIn);
@@ -106,12 +141,12 @@ function AttendanceShiftItem({ row: r, onAdjust, onHistory }) {
         <p className="text-[15px] font-semibold text-slate-900">
           {dayLabel(r.date)}
           <span className="ml-2 text-[14px] font-normal text-slate-600">
-            Ca {String(r.shiftName).toLowerCase()} • {r.scheduled}
+            {formatShiftName(r.shiftName)} • {r.scheduled}
           </span>
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[14px] text-slate-600">
-            Thời lượng: <b className="font-semibold text-slate-900">{a != null && b != null ? fmtDuration(b - a) : "—"}</b>
+            Thời lượng: <b className="font-semibold text-slate-900">{r.actualMin > 0 ? fmtDuration(r.actualMin) : (a != null && b != null && b > a ? fmtDuration(b - a) : "—")}</b>
           </span>
           <StatusPill hex={STATUS_HEX[r.status]}>{STATUS_VI[r.status] ?? r.status}</StatusPill>
           {r.hasExplanation && (
@@ -161,6 +196,10 @@ function AttendanceShiftItem({ row: r, onAdjust, onHistory }) {
           </Button>
         </div>
       </div>
+
+      {(r.has_photo || r.photo_url || r.photo_status === "available") && (
+        <ShiftPhotoThumbnail phanCongCaId={r.phan_cong_ca_id || r.id} employeeName={r.employeeName} />
+      )}
     </li>
   );
 }
@@ -212,7 +251,6 @@ function AttendanceDetailStats({ stats }) {
 // 4. HỘP THOẠI ĐIỀU CHỈNH CHẤM CÔNG (US26 & GIẢI TRÌNH)
 // -----------------------------------------------------------------------------
 export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
-  const { user } = useAuth();
   const [form, setForm] = useState({
     checkIn: adjusting?.checkIn || "",
     checkOut: adjusting?.checkOut || "",
@@ -239,11 +277,25 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
     );
   }, [adjusting]);
 
-  // Lấy lịch sử điều chỉnh của ca này
-  const historyList = useMemo(() => {
-    if (!adjusting?.id) return [];
-    return getAttendanceRecordHistory(adjusting.id);
-  }, [adjusting?.id, saving]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Lấy lịch sử điều chỉnh từ Backend Laravel
+  const [historyList, setHistoryList] = useState([]);
+  useEffect(() => {
+    if (!adjusting?.id) {
+      setHistoryList([]);
+      return;
+    }
+    let cancelled = false;
+    getAttendanceHistory(adjusting.id)
+      .then((list) => {
+        if (!cancelled) setHistoryList(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        if (!cancelled) setHistoryList([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [adjusting?.id, saving]);
 
   useEffect(() => {
     if (adjusting) {
@@ -265,16 +317,16 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
     setSaving(true);
     setFormError("");
     try {
-      adjustMockAttendance(adjusting.id, {
-        checkIn: form.checkIn,
-        checkOut: form.checkOut,
-        reason: form.reason,
-        modifier: user?.name || user?.id || "Quản lý",
+      await adjustAttendance(adjusting.id, {
+        check_in: form.checkIn,
+        check_out: form.checkOut,
+        ly_do: form.reason,
       });
       onClose();
       onSaved?.("Đã lưu điều chỉnh chấm công. Số liệu tổng hợp giờ làm đã được cập nhật.");
     } catch (err) {
-      setFormError(err?.message ?? "Không lưu được điều chỉnh. Vui lòng thử lại.");
+      const msg = err?.response?.data?.message || err?.message || "Không lưu được điều chỉnh. Vui lòng thử lại.";
+      setFormError(msg);
     } finally {
       setSaving(false);
     }
@@ -286,7 +338,7 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
     setSaving(true);
     setFormError("");
     try {
-      const res = approveExplanation(pendingExp.id, {
+      const res = await approveExplanation(pendingExp.id, {
         inTime: form.checkIn,
         outTime: form.checkOut,
         note: form.reason || pendingExp.reason,
@@ -314,7 +366,7 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
     setSaving(true);
     setFormError("");
     try {
-      const res = rejectExplanation(pendingExp.id, { reason: rejectReason.trim() });
+      const res = await rejectExplanation(pendingExp.id, { reason: rejectReason.trim() });
       if (res && res.ok === false) {
         setFormError(res.message || "Không thể từ chối giải trình.");
         return;
@@ -346,7 +398,7 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
           </div>
           <div>
             <p className="text-[13px] text-slate-600">Ca làm việc</p>
-            <p className="font-medium text-slate-900">{adjusting.shiftName} • {adjusting.date} • {adjusting.scheduled}</p>
+            <p className="font-medium text-slate-900">{formatShiftName(adjusting.shiftName)} • {adjusting.date} • {adjusting.scheduled}</p>
           </div>
         </div>
 
@@ -401,7 +453,7 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
             disabled={adjusting.locked || saving}
             onChange={(e) => setForm({ ...form, reason: e.target.value })}
             placeholder="Ví dụ: nhân viên quên chấm công ra, đã xác nhận với quản lý ca"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[14px] text-slate-900 focus:border-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/20"
+            className={inputClass}
           />
         </Field>
 
@@ -416,7 +468,7 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               placeholder="Nhập lý do từ chối để thông báo cho nhân viên..."
-              className="w-full rounded-lg border border-rose-300 bg-white px-3 py-2 text-[13.5px] text-slate-900 focus:border-rose-600 focus:outline-none"
+              className={inputClass}
             />
             <div className="flex justify-end gap-2 pt-1">
               <Button type="button" variant="outline" size="sm" onClick={() => setShowRejectInput(false)}>
@@ -432,8 +484,8 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
         {formError && <p className="text-[13px] text-rose-700">{formError}</p>}
 
         {/* Nút hành động */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-100">
-          <Button type="button" variant="outline" size="md" onClick={onClose} disabled={saving}>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+          <Button type="button" variant="outline" size="lg" onClick={onClose} disabled={saving}>
             Đóng
           </Button>
 
@@ -444,7 +496,7 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
                   <Button
                     type="button"
                     variant="outline"
-                    size="md"
+                    size="lg"
                     onClick={() => setShowRejectInput(true)}
                     disabled={adjusting.locked || saving}
                     className="text-rose-700 hover:bg-rose-50"
@@ -455,7 +507,7 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
                 <Button
                   type="button"
                   variant="primary"
-                  size="md"
+                  size="lg"
                   onClick={handleApprove}
                   disabled={adjusting.locked || saving}
                   loading={saving}
@@ -467,7 +519,7 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
               <Button
                 type="button"
                 variant="primary"
-                size="md"
+                size="lg"
                 onClick={handleSave}
                 disabled={adjusting.locked || saving}
                 loading={saving}
@@ -509,7 +561,7 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
               {/* Giờ gốc ban đầu ở mục cuối cùng */}
               <div className="relative pt-2 text-[12.5px] text-slate-500 border-t border-slate-100">
                 <span className="font-medium text-slate-700">Giờ gốc ghi nhận ban đầu:</span>{" "}
-                Vào: {adjusting.originalCheckIn || adjusting.checkIn || "—"} – Ra: {adjusting.originalCheckOut || adjusting.checkOut || "—"}
+                Vào: {adjusting.originalCheckIn || "—"} – Ra: {adjusting.originalCheckOut || "—"}
               </div>
             </div>
           )}
@@ -610,7 +662,7 @@ export default function AttendanceDetailModal({
       counts[r.status] = (counts[r.status] ?? 0) + 1;
       const a = toMin(r.checkIn);
       const b = toMin(r.checkOut);
-      if (a != null && b != null && b > a) actualMin += b - a;
+      actualMin += r.actualMin != null ? Number(r.actualMin) : (a != null && b != null && b > a ? b - a : 0);
     });
     return { counts, actualMin };
   }, [list]);
@@ -633,7 +685,7 @@ export default function AttendanceDetailModal({
         className="fixed inset-0 z-[45] flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 sm:items-center"
         onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}
       >
-        <div role="dialog" aria-modal="true" aria-label={`Chi tiết chấm công - ${name}`} className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-white shadow-xl">
+        <div role="dialog" aria-modal="true" aria-label={`Chi tiết chấm công - ${name}`} className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xl">
           {/* Tiêu đề & Điều hướng */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
             <div className="flex min-w-0 items-center gap-3">
@@ -649,7 +701,7 @@ export default function AttendanceDetailModal({
             <div className="flex items-center gap-2">
               <button type="button" aria-label="Nhân viên trước" onClick={() => go(-1)} disabled={employees.length <= 1} className={navBtn}><ChevronLeft size={18} /></button>
               <button type="button" aria-label="Nhân viên tiếp theo" onClick={() => go(1)} disabled={employees.length <= 1} className={navBtn}><ChevronRight size={18} /></button>
-              <button type="button" aria-label="Đóng" onClick={onClose} className="ml-2 grid h-9 w-9 place-items-center rounded-md text-slate-500 hover:bg-slate-100"><X size={20} /></button>
+              <button type="button" aria-label="Đóng" onClick={onClose} className="ml-2 grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"><X size={16} /></button>
             </div>
           </div>
 

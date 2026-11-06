@@ -28,7 +28,6 @@ import { Sparkles, CalendarDays, Check, X, Clock } from "lucide-react";
 import { Button } from "../../../components/FormKit";
 import { Avatar } from "../../../components/TableKit";
 import {
-  ROLE_OPTIONS,
   STATUS_TABS,
   calculateShiftShortages,
   getSlotStatus,
@@ -39,6 +38,7 @@ import { NoticeBar } from "../../../components/NoticeKit";
 import { stripAccents } from "../../../lib/formatters.js";
 
 
+import { useRoleTags } from "../../../lib/useRoleTags";
 /**
  * Cụm nút hành động trên PageHeader của trang Khả năng làm việc Manager
  */
@@ -280,6 +280,7 @@ export default function AvailabilityPage() {
   });
 
   const [search, setSearch] = useState("");
+  const liveRoles = useRoleTags();
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedEmp, setSelectedEmp] = useState(null);
@@ -518,7 +519,7 @@ export default function AvailabilityPage() {
               onChange={(e) => setRoleFilter(e.target.value)}
               className={`${inputClass} w-44`}
             >
-              {ROLE_OPTIONS.map((opt) => (
+              {[{ value: "all", label: "Tất cả vai trò" }, ...liveRoles.map((r) => ({ value: r, label: r }))].map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>

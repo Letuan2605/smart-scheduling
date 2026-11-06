@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Calendar, Clock, RotateCcw, Save } from "lucide-react";
+import { Calendar, Clock, LocateFixed, MapPin, RotateCcw, Save } from "lucide-react";
 import { Button } from "../../../../components/FormKit";
 import { Field, inputClass } from "../../../../components/PageKit";
 import { initialGeneralSettings } from "../shiftConfigData";
@@ -21,13 +21,56 @@ export default function GeneralSettingsTab({ saved, onSave }) {
     setDirty(true);
   };
 
+  // Đặt lại mặc định KHÔNG xóa vị trí cửa hàng (tránh làm mất cấu hình chấm công)
   const handleReset = () => {
-    setSettings(initialGeneralSettings);
+    setSettings((prev) => ({
+      ...initialGeneralSettings,
+      storeLat: prev.storeLat ?? "",
+      storeLng: prev.storeLng ?? "",
+      storeAddress: prev.storeAddress ?? "",
+      allowedRadiusMeters: prev.allowedRadiusMeters ?? 50,
+    }));
     setDirty(true);
   };
 
+  const [geoState, setGeoState] = useState({ loading: false, error: "" });
+
+  const useMyLocation = () => {
+    if (!navigator.geolocation) {
+      setGeoState({ loading: false, error: "Trình duyệt không hỗ trợ định vị." });
+      return;
+    }
+    setGeoState({ loading: true, error: "" });
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        update("storeLat", Number(pos.coords.latitude.toFixed(6)));
+        update("storeLng", Number(pos.coords.longitude.toFixed(6)));
+        setGeoState({ loading: false, error: "" });
+      },
+      () => setGeoState({ loading: false, error: "Không lấy được vị trí. Hãy cấp quyền vị trí cho trình duyệt hoặc nhập tay." }),
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  };
+
+  const toNum = (v) => (v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? "" : Number(v));
+  const latNum = toNum(settings.storeLat);
+  const lngNum = toNum(settings.storeLng);
+  const latErr = latNum !== "" && (latNum < -90 || latNum > 90) ? "Vĩ độ từ -90 đến 90" : "";
+  const lngErr = lngNum !== "" && (lngNum < -180 || lngNum > 180) ? "Kinh độ từ -180 đến 180" : "";
+  const pairErr = (latNum === "") !== (lngNum === "") ? "Cần nhập đủ cả vĩ độ và kinh độ" : "";
+  const radius = Number(settings.allowedRadiusMeters);
+  const radiusErr = !(radius >= 10 && radius <= 1000) ? "Bán kính từ 10 đến 1000 mét" : "";
+  const locationInvalid = Boolean(latErr || lngErr || pairErr || radiusErr);
+
   const handleSave = () => {
-    onSave(settings);
+    if (locationInvalid) return;
+    onSave({
+      ...settings,
+      storeLat: toNum(settings.storeLat),
+      storeLng: toNum(settings.storeLng),
+      storeAddress: String(settings.storeAddress || "").trim(),
+      allowedRadiusMeters: radius,
+    });
     setDirty(false);
   };
 
@@ -107,6 +150,92 @@ export default function GeneralSettingsTab({ saved, onSave }) {
         </p>
       </div>
 
+      {/* 2b. Vị trí cửa hàng cho chấm công */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-4 flex items-center gap-2.5 border-b border-slate-100 pb-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+            <MapPin size={18} />
+          </div>
+          <div>
+            <h3 className="text-[15px] font-semibold text-slate-900">Vị trí chấm công của cửa hàng</h3>
+            <p className="text-[13px] text-slate-500">
+              Nhân viên chỉ chấm công được khi đang ở trong bán kính quanh vị trí này. Hệ thống chỉ kiểm tra tại thời điểm bấm chấm công.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Vĩ độ (latitude)" error={latErr || pairErr}>
+            <input
+              type="number"
+              step="any"
+              inputMode="decimal"
+              placeholder="Ví dụ 16.05079"
+              value={settings.storeLat ?? ""}
+              onChange={(e) => update("storeLat", e.target.value)}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Kinh độ (longitude)" error={lngErr}>
+            <input
+              type="number"
+              step="any"
+              inputMode="decimal"
+              placeholder="Ví dụ 108.18267"
+              value={settings.storeLng ?? ""}
+              onChange={(e) => update("storeLng", e.target.value)}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Địa chỉ cửa hàng (hiển thị)">
+            <input
+              type="text"
+              maxLength={200}
+              placeholder="Số nhà, đường, quận, thành phố"
+              value={settings.storeAddress ?? ""}
+              onChange={(e) => update("storeAddress", e.target.value)}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Bán kính cho phép (10 – 1000 m)" error={radiusErr}>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min="10"
+                max="1000"
+                value={settings.allowedRadiusMeters ?? 50}
+                onChange={(e) => update("allowedRadiusMeters", e.target.value)}
+                className={inputClass}
+              />
+              <span className="shrink-0 text-[14px] font-medium text-slate-600">mét</span>
+            </div>
+          </Field>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Button type="button" variant="outline" icon={<LocateFixed size={16} />} onClick={useMyLocation} disabled={geoState.loading}>
+            {geoState.loading ? "Đang lấy vị trí..." : "Dùng vị trí hiện tại của tôi"}
+          </Button>
+          {latNum !== "" && lngNum !== "" && !latErr && !lngErr && (
+            <a
+              href={`https://www.google.com/maps?q=${latNum},${lngNum}`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-[13px] font-medium text-sky-700 hover:underline"
+            >
+              Xem trên Google Maps
+            </a>
+          )}
+          {geoState.error && <span className="text-[13px] text-rose-600">{geoState.error}</span>}
+        </div>
+        {latNum === "" && lngNum === "" && (
+          <p className="mt-2 text-[13px] text-amber-600">Chưa cấu hình vị trí: nhân viên sẽ không chấm công được cho tới khi bạn nhập tọa độ.</p>
+        )}
+        <p className="mt-2 text-[13px] text-slate-500">
+          Mẹo: dùng điện thoại tại cửa hàng rồi bấm "Dùng vị trí hiện tại" cho chính xác. Máy tính thường định vị lệch hàng trăm mét.
+        </p>
+      </div>
+
       {/* 3. Danh sách ngày lễ & Hệ số lương */}
       <HolidaysConfigCard
         holidays={settings.holidays || []}
@@ -122,7 +251,7 @@ export default function GeneralSettingsTab({ saved, onSave }) {
           type="button"
           size="lg"
           icon={<Save size={16} />}
-          disabled={!dirty}
+          disabled={!dirty || locationInvalid}
           onClick={handleSave}
         >
           Lưu cấu hình chung

@@ -1,16 +1,14 @@
-import { RowActions, StatusPill } from "../../../components/TableKit";
+import { RowActions, StatusPill, Avatar } from "../../../components/TableKit";
 import { STATUS_META, dateBrief, initialsOf, shiftBrief } from "./exchangeShared";
 
 const th = "whitespace-nowrap px-4 py-3.5 text-left text-[13px] font-semibold text-slate-600 bg-slate-50 border-b border-slate-200";
 const td = "whitespace-nowrap px-4 py-3.5 align-middle";
 
 // Người trong yêu cầu: avatar chữ cái + tên + vai trò
-function Person({ name, role, tag }) {
+function Person({ name, role, tag, avatar }) {
   return (
     <span className="flex items-center gap-2.5">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[12px] font-semibold text-slate-600">
-        {initialsOf(name)}
-      </span>
+      <Avatar name={name} src={avatar} size="sm" className="!h-8 !w-8" />
       <span>
         <span className="block font-medium">{name}</span>
         <span className="block text-[12px] text-slate-500">{role} • {tag}</span>
@@ -73,9 +71,9 @@ export default function ExchangeTable({ rows, onOpen, onApprove, onReject }) {
                   onClick={() => onOpen(req)}
                   className="cursor-pointer transition-colors hover:bg-slate-50/80"
                 >
-                  <td className={td}><Person name={req.requesterName} role={req.requesterRole} tag={req.requesterRoleTag} /></td>
+                  <td className={td}><Person name={req.requesterName} avatar={req.requesterAvatar} role={req.requesterRole} tag={req.requesterRoleTag} /></td>
                   <td className={td}><Shift shift={req.requesterShift} /></td>
-                  <td className={td}><Person name={req.targetEmployeeName} role={req.targetEmployeeRole} tag={req.targetEmployeeRoleTag} /></td>
+                  <td className={td}><Person name={req.targetEmployeeName} avatar={req.targetEmployeeAvatar} role={req.targetEmployeeRole} tag={req.targetEmployeeRoleTag} /></td>
                   <td className={td}><Shift shift={req.targetShift} /></td>
                   <td className="min-w-[170px] max-w-xs px-2.5 py-3.5 align-middle">
                     <span className="block font-medium">{req.exchangeType === "swap" ? "Hoán đổi 2 ca" : "Nhờ làm thay ca"}</span>

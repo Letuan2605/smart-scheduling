@@ -9,22 +9,57 @@ export const STATUS_LABELS = {
   pending: "Chờ duyệt",
   pending_approval: "Chờ duyệt",
   approved: "Đã duyệt",
-  replacement_confirmed: "Đã duyệt",
+  replacement_pending: "Chờ người thay xác nhận",
+  replacement_accepted: "Chờ duyệt (Đã có người nhận)",
+  replacement_confirmed: "Đã có người thay",
   rejected: "Bị từ chối",
   cancelled: "Đã hủy",
+  expired: "Hết hạn",
 };
 
 export const STATUS_TONES = {
   pending: "warning",
   pending_approval: "warning",
   approved: "success",
+  replacement_pending: "warning",
+  replacement_accepted: "info",
   replacement_confirmed: "success",
   rejected: "error",
   cancelled: "neutral",
+  expired: "neutral",
 };
 
 export function statusOf(request) {
   return String(request?.status || "pending").toLowerCase();
+}
+
+/**
+ * Chuẩn hóa ID đơn xin nghỉ về số nguyên dương duy nhất
+ * Nhận diện đồng nhất: "LV-049", "049", 49, "49", { raw_id: 49 }, { id: "LV-049" } => 49
+ * Duyệt lần lượt theo thứ tự ưu tiên: yeu_cau_nghi_id, raw_id, id. Bỏ qua chuỗi rỗng/không hợp lệ.
+ * Trả về null nếu không hợp lệ hoặc rỗng (ngăn chặn việc xóa nhầm hoặc xóa hàng loạt state)
+ */
+export function normalizeLeaveId(val) {
+  if (val === null || val === undefined) return null;
+  let raw = val;
+  if (typeof val === "object") {
+    const candidates = [val.yeu_cau_nghi_id, val.raw_id, val.id];
+    raw = null;
+    for (const c of candidates) {
+      if (c !== null && c !== undefined && String(c).trim() !== "") {
+        const digits = String(c).replace(/[^0-9]/g, "");
+        if (digits.length > 0) {
+          raw = digits;
+          break;
+        }
+      }
+    }
+  }
+  if (raw === null || raw === undefined) return null;
+  const digits = String(raw).replace(/[^0-9]/g, "");
+  if (!digits) return null;
+  const num = parseInt(digits, 10);
+  return Number.isNaN(num) || num <= 0 || num > Number.MAX_SAFE_INTEGER ? null : num;
 }
 
 export function stripAccents(str) {
@@ -220,33 +255,24 @@ export function formatSubmittedAt(request) {
   return `${d}/${m}/${y} · ${time}`;
 }
 
-export function getCancelEligibility(req, openShifts = []) {
+export function getCancelEligibility(req) {
   const s = statusOf(req);
-  if (["cancelled", "rejected"].includes(s)) {
-    return { canCancel: false, reason: null };
+  if (["cancelled", "da_huy"].includes(s)) {
+    return { canCancel: false, reason: "Đơn này đã được hủy trước đó." };
+  }
+  if (["rejected", "tu_choi"].includes(s)) {
+    return { canCancel: false, reason: "Không thể hủy đơn đã bị từ chối." };
   }
   if (s === "replacement_confirmed") {
-    return { canCancel: false, reason: "Không thể hủy vì đã có người thay thế" };
+    return { canCancel: false, reason: "Không thể hủy vì đã có người thay thế." };
   }
-  const reqDate = req.date || req.shift_date;
-  const linkedOpen = openShifts.find(
-    (os) => !os.cancelled && os.date === reqDate && (os.shiftName === req.shiftName || os.shiftId === req.shiftId || os.shiftCode === req.shiftId)
-  );
-  if (linkedOpen) {
-    const isFilled = linkedOpen.status === "filled" || (linkedOpen.claims && linkedOpen.claims.length > 0);
-    if (isFilled) {
-      return { canCancel: false, reason: "Không thể hủy vì đã có người nhận ca" };
-    }
-    return {
-      canCancel: true,
-      hasOpenShift: true,
-      reason: null,
-    };
+  if (["approved", "da_duyet", "replacement_pending", "replacement_accepted"].includes(s)) {
+    return { canCancel: false, reason: "Đơn xin nghỉ đã được phê duyệt, không thể tự hủy." };
   }
-  if (["pending", "pending_approval", "approved", "replacement_pending"].includes(s)) {
+  if (["pending", "pending_approval", "cho_duyet"].includes(s)) {
     return { canCancel: true, reason: null };
   }
-  return { canCancel: false, reason: null };
+  return { canCancel: false, reason: "Không thể hủy đơn ở trạng thái hiện tại." };
 }
 
 export function errorText(error) {

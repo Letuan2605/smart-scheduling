@@ -30,8 +30,10 @@ export function ShiftFormModal({ shift, shifts = [], onClose, onSubmit, onSave }
 
   const submit = (e) => {
     e.preventDefault();
-    const err = validateShift(form, shifts || []);
-    return err ? setError(err) : handleSubmit({ ...form, name: form.name.trim(), multiplier: Number(form.multiplier) || 1.0 });
+    // Hệ thống tự thêm chữ "Ca" khi hiển thị nên bỏ chữ "Ca" nếu người dùng lỡ nhập ở đầu tên
+    const cleanName = form.name.trim().replace(/^ca\s+/i, "");
+    const err = validateShift({ ...form, name: cleanName }, shifts || []);
+    return err ? setError(err) : handleSubmit({ ...form, name: cleanName, multiplier: Number(form.multiplier) || 1.0 });
   };
 
   // Giờ hợp lệ thì hiện thời lượng; trùng giờ với ca đang hoạt động khác thì nhắc (không chặn).
@@ -50,7 +52,8 @@ export function ShiftFormModal({ shift, shifts = [], onClose, onSubmit, onSave }
         {error && <p role="alert" className="rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-[14px] text-slate-900">{error}</p>}
 
         <Field label="Tên ca">
-          <input value={form.name} onChange={set("name")} maxLength={30} placeholder="Ví dụ: Sáng" className={inputClass} />
+          <input value={form.name} onChange={set("name")} maxLength={30} placeholder="Ví dụ: sáng" className={inputClass} />
+          <p className="mt-1 text-[12.5px] text-slate-500">Chỉ cần ghi tên ca (sáng, chiều, tối), không cần ghi chữ “ca”.</p>
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">

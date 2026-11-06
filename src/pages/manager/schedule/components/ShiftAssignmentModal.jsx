@@ -1,4 +1,5 @@
 import { Avatar } from "../../../../components/TableKit";
+import { useEmployeeAvatars } from "../../../../lib/useEmployeeAvatars";
 import { useState } from "react";
 import { Plus, AlertTriangle, UserPlus, CalendarDays } from "lucide-react";
 import { Modal } from "../../../../components/FormKit";
@@ -15,6 +16,7 @@ export default function ShiftAssignmentModal({
   onSave,
   onGoToOpenShift,
 }) {
+  const avatarOf = useEmployeeAvatars();
   const [editList, setEditList] = useState(modalData ? [...modalData.assigned] : []);
   const [showAddDropdown, setShowAddDropdown] = useState(false);
 
@@ -143,7 +145,7 @@ export default function ShiftAssignmentModal({
                         className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-[#E8EEFB]"
                       >
                         <div className="flex items-center gap-2">
-                          <Avatar name={emp.name} size="sm" />
+                          <Avatar name={emp.name} size="sm" src={avatarOf(emp)} />
                           <span className="font-medium text-slate-800">{emp.name}</span>
                         </div>
                         <span className="text-[10px] text-slate-400">{emp.role}</span>

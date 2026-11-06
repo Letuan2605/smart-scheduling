@@ -44,7 +44,7 @@ export function EmployeeDetailModal({ employee, onClose }) {
         {/* Thông tin vai trò & thời điểm gửi */}
         <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 text-[13.5px]">
           <div>
-            <span className="text-[12px] font-medium text-slate-500">Vai trò (Role_Tag):</span>
+            <span className="text-[12px] font-medium text-slate-500">Vai trò:</span>
             <p className="font-semibold text-slate-900">{roleLabel(employee.roleTag)} ({employee.roleTag})</p>
           </div>
           <div>

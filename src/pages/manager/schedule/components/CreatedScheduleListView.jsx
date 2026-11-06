@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { Table } from "../../../../components/TableKit";
+import { useEmployeeAvatars } from "../../../../lib/useEmployeeAvatars";
 import { Person, StatusPill, RowActions } from "../../../../components/TableKit";
 
 // Bảng danh sách phân công ca làm việc chi tiết (List View)
@@ -9,13 +10,14 @@ export default function CreatedScheduleListView({
   pageListRows,
   onOpenShiftModal,
 }) {
+  const avatarOf = useEmployeeAvatars();
   const navigate = useNavigate();
 
   const columns = [
     {
       key: "employee",
       label: "Nhân viên",
-      render: (r) => <Person name={r.employeeName} sub={`${r.employeeId} • ${r.role}`} />,
+      render: (r) => <Person name={r.employeeName} avatar={avatarOf({ id: r.employeeId, name: r.employeeName })} sub={`${r.employeeId} • ${r.role}`} />,
     },
     {
       key: "date",

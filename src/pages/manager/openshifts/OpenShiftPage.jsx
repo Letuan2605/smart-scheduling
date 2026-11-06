@@ -4,18 +4,19 @@
  * Quy tắc: Dùng chung PageCard (tiêu đề h1 + nút hành động ở hàng 1, mô tả ở hàng 2)
  */
 
-import { Plus } from "lucide-react";
+import { Plus, Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "../../../components/FormKit";
 import { PageCard, Pagination, SearchInput, StatusTabs, Toolbar, inputClass } from "../../../components/PageKit";
 import { RowActions, StatusPill, EmptyState } from "../../../components/TableKit";
 import { formatMoney } from "../../../lib/formatters";
 
-import { ROLES, dayLabel, statusOf, weekdayOf, fmtDate } from "../../../services/openShiftService";
-import { CancelOpenShiftModal, OpenShiftFormModal } from "./OpenShiftModals";
-import ShiftDetailModal from "./ShiftDetailModal";
-import { PAGE_SIZES, STATUS, TABS, prefillFromSchedule } from "./openShiftData";
-import { useOpenShifts } from "./hooks/useOpenShifts";
+import { dayLabel, statusOf, weekdayOf, fmtDate } from "../../../services/openShiftService.js";
+import { CancelOpenShiftModal, OpenShiftFormModal } from "./OpenShiftModals.jsx";
+import ShiftDetailModal from "./ShiftDetailModal.jsx";
+import { PAGE_SIZES, STATUS, TABS, prefillFromSchedule } from "./openShiftData.js";
+import { useOpenShifts } from "./hooks/useOpenShifts.js";
 
+import { useRoleTags } from "../../../lib/useRoleTags";
 const th = "px-4 py-3.5 text-left text-[13px] font-semibold text-slate-600 bg-slate-50 border-b border-slate-200";
 const NOTICE = {
   success: "border-emerald-200 bg-emerald-50 text-emerald-900",
@@ -23,8 +24,13 @@ const NOTICE = {
 };
 
 export default function OpenShiftPage() {
+  const liveRoles = useRoleTags();
   const {
     fromSchedule,
+    weekMonday,
+    handlePrevWeek,
+    handleNextWeek,
+    weekLabel,
     shifts,
     catalog,
     loading,
@@ -38,12 +44,15 @@ export default function OpenShiftPage() {
     setPageSize,
     form,
     setForm,
+    detailId,
     setDetailId,
     cancelling,
     setCancelling,
     notice,
     saveForm,
     confirmCancel,
+    approveClaim,
+    rejectClaim,
     countOf,
     rows,
     pageCount,
@@ -61,14 +70,42 @@ export default function OpenShiftPage() {
       title="Ca trực mở"
       subtitle={
         <>
-          Các ca còn thiếu nhân viên. Nhân viên đủ điều kiện tự nhận ca, ai nhận trước được trước. Đang mở:{" "}
+          Các ca còn thiếu nhân viên trong <b className="font-semibold text-slate-700">{weekLabel}</b>. Nhân viên đủ điều kiện tự nhận ca. Đang mở:{" "}
           <b className="font-semibold tabular-nums text-slate-700">{openCount}</b> ca
         </>
       }
       actions={
-        <Button type="button" size="md" icon={<Plus size={16} />} onClick={() => setForm({ shift: null })}>
-          Mở ca trực
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Bộ chọn tuần chuẩn theo đúng tuần Manager đang thao tác */}
+          <div className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white shadow-sm">
+            <span className="flex items-center gap-2 pl-3 pr-2 text-[13.5px] font-medium text-slate-800">
+              <Calendar size={15} className="text-slate-500" />
+              <span className="tabular-nums">{weekLabel}</span>
+            </span>
+            <span className="h-5 w-px bg-slate-200" />
+            <button
+              type="button"
+              onClick={handlePrevWeek}
+              className="flex h-full w-8 items-center justify-center text-slate-500 hover:bg-slate-50 hover:text-slate-800 cursor-pointer"
+              title="Tuần trước"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span className="h-5 w-px bg-slate-200" />
+            <button
+              type="button"
+              onClick={handleNextWeek}
+              className="flex h-full w-8 items-center justify-center text-slate-500 hover:bg-slate-50 hover:text-slate-800 cursor-pointer"
+              title="Tuần sau"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+
+          <Button type="button" size="md" icon={<Plus size={16} />} onClick={() => setForm({ shift: null })}>
+            Mở ca trực
+          </Button>
+        </div>
       }
     >
       <div>
@@ -96,9 +133,9 @@ export default function OpenShiftPage() {
             />
           }
           filters={
-            <select aria-label="Role_Tag" value={filters.role} onChange={(e) => setFilters({ ...filters, role: e.target.value })} className={`${inputClass} w-44`}>
-              <option value="all">Tất cả Role_Tag</option>
-              {ROLES.map((r) => (
+            <select aria-label="Vai trò" value={filters.role} onChange={(e) => setFilters({ ...filters, role: e.target.value })} className={`${inputClass} w-44`}>
+              <option value="all">Tất cả vai trò</option>
+              {liveRoles.map((r) => (
                 <option key={r} value={r}>
                   {r}
                 </option>
@@ -117,7 +154,7 @@ export default function OpenShiftPage() {
         ) : rows.length === 0 ? (
           <EmptyState
             title="Không tìm thấy kết quả phù hợp"
-            description="Thử thay đổi từ khóa hoặc bộ lọc"
+            description="Thử thay đổi từ khóa, bộ lọc hoặc chuyển sang tuần khác"
             onClear={resetFilters}
             canClear={Boolean(canClear)}
           />
@@ -128,7 +165,7 @@ export default function OpenShiftPage() {
                 <tr className="bg-slate-50 border-b border-slate-200">
                   <th className={th}>Ngày</th>
                   <th className={th}>Ca làm việc</th>
-                  <th className={th}>Role_Tag</th>
+                  <th className={th}>Vai trò</th>
                   <th className={`${th} text-right`}>Thưởng</th>
                   <th className={`${th} text-center`}>Đã nhận / Cần</th>
                   <th className={th}>Người nhận</th>
@@ -160,12 +197,21 @@ export default function OpenShiftPage() {
                         {s.bonus > 0 ? formatMoney(s.bonus) : <span className="text-slate-400">—</span>}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-center tabular-nums text-slate-700">
-                        {s.claims?.length || 0} / {s.needed}
+                        {s.claimed !== undefined && s.claimed !== null
+                          ? s.claimed
+                          : (s.claims || []).filter((c) => c.status === "approved" || c.status === "claimed").length} / {s.needed}
                       </td>
                       <td className="px-4 py-3.5">
-                        {s.claims && s.claims.length > 0 ? (
+                        {s.claims && s.claims.filter((c) => c.status === "approved" || c.status === "claimed").length > 0 ? (
                           <span className="font-medium text-slate-900">
-                            {s.claims.map((c) => c.name).join(", ")}
+                            {s.claims
+                              .filter((c) => c.status === "approved" || c.status === "claimed")
+                              .map((c) => c.name)
+                              .join(", ")}
+                          </span>
+                        ) : s.claims && s.claims.some((c) => c.status === "pending") ? (
+                          <span className="font-medium text-amber-600">
+                            {s.claims.filter((c) => c.status === "pending").length} người chờ duyệt
                           </span>
                         ) : (
                           <span className="text-slate-400">—</span>
@@ -207,7 +253,8 @@ export default function OpenShiftPage() {
           shift={form.shift ?? undefined}
           shifts={shifts}
           catalog={catalog}
-          prefill={fromSchedule && !form.shift ? prefillFromSchedule(fromSchedule, catalog) : undefined}
+          weekMonday={weekMonday}
+          prefill={fromSchedule && !form.shift ? prefillFromSchedule(fromSchedule, catalog, weekMonday) : undefined}
           onClose={() => setForm(null)}
           onSubmit={saveForm}
         />
@@ -215,6 +262,8 @@ export default function OpenShiftPage() {
       <ShiftDetailModal
         shift={detail}
         onClose={() => setDetailId(null)}
+        onApprove={approveClaim}
+        onReject={rejectClaim}
         onEdit={(s) => {
           setDetailId(null);
           setForm({ shift: s });

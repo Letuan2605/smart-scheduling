@@ -612,6 +612,7 @@ export default function LandingPage() {
             <div className="mt-8 flex justify-center">
               <Button
                 size="lg"
+                variant="secondary"
                 onClick={() => navigate("/login")}
                 className="bg-white text-[#0F172A] hover:bg-slate-100 px-8 py-3.5 text-[15.5px] font-bold rounded-xl shadow-md"
               >

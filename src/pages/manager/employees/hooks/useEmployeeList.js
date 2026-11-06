@@ -1,45 +1,51 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import {
   getEmployees,
   createEmployee,
   updateEmployee,
+  grantAccount,
+  resetPassword,
+  toggleLock,
   terminateEmployee,
   reactivateEmployee,
-  resetPassword,
   subscribeEmployees,
+  getNextEmployeeCode,
 } from "../../../../services/employeeService";
-import { generateTempPassword } from "../../../../lib/formatters";
 import { matchesSearch } from "../../../../lib/searchUtils";
 import {
   validateName,
   validatePhone,
   validateEmail,
   validateHourlyWage,
+  validateBirthDate,
 } from "../../../../lib/validators";
 
 /**
- * Hook quản lý danh sách và nghiệp vụ CRUD nhân viên (US03 / US04 / US05)
+ * Hook quản lý danh sách và nghiệp vụ CRUD nhân viên (US03 / US04 / US05 / US02)
  */
 export function useEmployeeList() {
   const [employees, setEmployees] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const data = await getEmployees();
+      setEmployees(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error("Lỗi tải danh sách nhân viên:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const loadData = () => {
-      getEmployees()
-        .then((data) => {
-          if (isMounted) setEmployees(data || []);
-        })
-        .catch((err) => console.error("Lỗi tải danh sách nhân viên:", err));
-    };
-
     loadData();
     const unsub = subscribeEmployees(loadData);
     return () => {
-      isMounted = false;
       unsub();
     };
-  }, []);
+  }, [loadData]);
 
   // Bộ lọc
   const [search, setSearch] = useState("");
@@ -54,6 +60,25 @@ export function useEmployeeList() {
   const [error, setError] = useState("");
   const [created, setCreated] = useState(null);
   const [notice, setNotice] = useState("");
+  const [nextEmployeeCode, setNextEmployeeCode] = useState("");
+  const [loadingNextCode, setLoadingNextCode] = useState(false);
+
+  const fetchNextCode = useCallback(async () => {
+    try {
+      setLoadingNextCode(true);
+      const res = await getNextEmployeeCode();
+      const code = res?.next_code || res?.ma_nhan_vien || res?.data?.next_code || "";
+      if (code) {
+        setNextEmployeeCode(code);
+      }
+      return code;
+    } catch (err) {
+      console.error("Lỗi lấy mã nhân viên dự kiến:", err);
+      return "";
+    } finally {
+      setLoadingNextCode(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -68,14 +93,17 @@ export function useEmployeeList() {
           matchesSearch(search, [
             e.id,
             e.name,
-            ...(Array.isArray(e.roles) ? e.roles : [e.role]),
+            e.ho_ten,
+            e.role,
+            e.roleTag,
             e.phone,
+            e.so_dien_thoai,
             e.email,
             e.account?.email,
             e.contract,
             e.status,
           ]) &&
-          (!roleFilter || (e.roles ? e.roles.includes(roleFilter) : e.role === roleFilter)) &&
+          (!roleFilter || e.role === roleFilter || e.roleTag === roleFilter) &&
           (!contractFilter || e.contract === contractFilter)
       ),
     [employees, search, roleFilter, contractFilter]
@@ -106,21 +134,27 @@ export function useEmployeeList() {
   const openModal = (type, emp = null) => {
     setSelected(emp);
     setError("");
-    const defaultRoles = emp?.roles || (emp?.role ? [emp.role] : ["Phục vụ"]);
+    if (type === "add") {
+      fetchNextCode();
+    }
+    const roleVal = emp?.role || emp?.roleTag || (Array.isArray(emp?.roles) ? emp.roles[0] : "Phục vụ");
     setForm(
       emp
         ? {
             ...emp,
-            roles: defaultRoles,
-            role: defaultRoles[0] || "Phục vụ",
+            roles: [roleVal],
+            role: roleVal,
             email: emp.account?.email || emp.email || "",
             password: "", // Để trống khi sửa theo yêu cầu bảo mật
             hourlyWage: emp.hourlyWage ?? 28000,
-            changePasswordFirstLogin: true,
           }
         : {
             roles: ["Phục vụ"],
             role: "Phục vụ",
+            contract: "Bán thời gian",
+            hourlyWage: 28000,
+            createAccount: true,
+            email: "",
           }
     );
     setModal(type);
@@ -140,34 +174,51 @@ export function useEmployeeList() {
 
   const isEmailTaken = (email, exceptId) =>
     employees.some(
-      (e) => e.id !== exceptId && e.account?.email?.toLowerCase() === email.trim().toLowerCase()
+      (e) =>
+        e.id !== exceptId &&
+        String(e.raw_id || e.id) !== String(exceptId) &&
+        e.account?.email?.toLowerCase() === email?.trim().toLowerCase()
     );
 
   const handleAdd = async (emp) => {
-    const roles = emp.roles || (emp.role ? [emp.role] : []);
-    if (roles.length === 0) {
-      setError("Nhân viên phải có ít nhất một Role_Tag");
-      return;
-    }
+    const roleVal = emp.role || (Array.isArray(emp.roles) ? emp.roles[0] : "Phục vụ");
+    const expectedCode = emp.expected_code || emp.expectedId || emp.id || nextEmployeeCode;
     try {
-      const added = await createEmployee({
+      const res = await createEmployee({
         ...emp,
-        roles,
-        role: roles[0] || "Phục vụ",
+        expected_code: expectedCode,
+        role: roleVal,
+        roles: [roleVal],
       });
-      if (emp.account) {
+      const createdData = res.data || res;
+      const actualCode = res.ma_nhan_vien || createdData.ma_nhan_vien || createdData.id;
+      const tempPass = res.tempPassword || res.temp_password;
+
+      // Bước 3: Đối chiếu kết quả giữa mã dự kiến và mã thực tế
+      if (expectedCode && actualCode && expectedCode !== actualCode) {
+        setNotice(`Đã thêm nhân viên ${createdData.name || createdData.ho_ten || emp.name}. Lưu ý: Mã nhân viên thực tế được cấp là ${actualCode} (khác mã dự kiến ${expectedCode}).`);
+      } else {
+        setNotice(`Đã thêm nhân viên ${createdData.name || createdData.ho_ten || emp.name} (${actualCode || ""}) thành công.`);
+      }
+
+      if (tempPass || res.email_sent === true || res.emailSent === true) {
         setCreated({
-          name: added.name,
-          email: emp.account.email,
-          tempPassword: emp.account.tempPassword,
+          name: createdData.name || createdData.ho_ten || emp.name,
+          email: createdData.account?.email || emp.account?.email || emp.email,
+          tempPassword: tempPass,
+          emailSent: res.email_sent ?? res.emailSent ?? null,
           isReset: false,
+          actualCode: actualCode,
         });
         setModal("success");
       } else {
-        setNotice(`Đã thêm nhân viên ${added.name}.`);
+        closeModal();
       }
+      await loadData();
+      fetchNextCode();
     } catch (err) {
-      setError(err.message || "Lỗi khi thêm nhân viên.");
+      setError(err.response?.data?.message || err.message || "Lỗi khi thêm nhân viên.");
+      throw err;
     }
   };
 
@@ -178,9 +229,12 @@ export function useEmployeeList() {
     if (!nameCheck.valid) return setError(nameCheck.error);
     const phoneCheck = validatePhone(form.phone);
     if (!phoneCheck.valid) return setError(phoneCheck.error);
-    const roles = form.roles || (form.role ? [form.role] : []);
-    if (roles.length === 0) return setError("Nhân viên phải có ít nhất một Role_Tag");
-    if (hasAccount) {
+    const birthCheck = validateBirthDate(form.birthDate);
+    if (!birthCheck.valid) return setError(birthCheck.error);
+
+    const roleVal = form.role || (Array.isArray(form.roles) ? form.roles[0] : "Phục vụ");
+
+    if (hasAccount && form.email) {
       const emailCheck = validateEmail(form.email);
       if (!emailCheck.valid) return setError(emailCheck.error);
       if (isEmailTaken(form.email, selected.id))
@@ -194,19 +248,23 @@ export function useEmployeeList() {
       await updateEmployee(selected.id, {
         ...selected,
         name: nameCheck.value,
+        ho_ten: nameCheck.value,
         phone: phoneCheck.value,
-        birthDate: form.birthDate,
+        so_dien_thoai: phoneCheck.value,
+        birthDate: form.birthDate || null,
+        ngay_sinh: form.birthDate || null,
         contract: form.contract,
-        roles,
-        role: roles[0] || "Phục vụ",
+        role: roleVal,
+        roles: [roleVal],
         hourlyWage: wageCheck.value,
         status: form.status || selected.status,
         email: hasAccount ? form.email.trim() : selected.email,
       });
       setNotice(`Đã lưu thay đổi cho ${form.name.trim()}.`);
       closeModal();
+      await loadData();
     } catch (err) {
-      setError(err.message || "Lỗi khi cập nhật nhân viên.");
+      setError(err.response?.data?.message || err.message || "Lỗi khi cập nhật nhân viên.");
     }
   };
 
@@ -214,108 +272,75 @@ export function useEmployeeList() {
     e.preventDefault();
     const emailCheck = validateEmail(form.email);
     if (!emailCheck.valid) return setError(emailCheck.error);
-    if (isEmailTaken(form.email)) return setError("Email này đã được dùng cho tài khoản khác.");
+    if (isEmailTaken(form.email, selected.id)) return setError("Email này đã được dùng cho tài khoản khác.");
 
-    const tempPassword = generateTempPassword(10);
     try {
-      await updateEmployee(selected.id, {
-        account: {
-          email: form.email.trim(),
-          password: tempPassword,
-          status: "active",
-          mustChangePassword: true,
-        },
-      });
-      setEmployees((prev) =>
-        prev.map((emp) =>
-          emp.id === selected.id
-            ? {
-                ...emp,
-                account: {
-                  email: form.email.trim(),
-                  password: tempPassword,
-                  status: "active",
-                  mustChangePassword: true,
-                },
-              }
-            : emp
-        )
-      );
+      const res = await grantAccount(selected.id, form.email.trim());
+      const tempPass = res.tempPassword || res.temp_password;
+
       setCreated({
         name: selected.name,
         email: form.email.trim(),
-        tempPassword,
+        tempPassword: tempPass,
+          emailSent: res.email_sent ?? res.emailSent ?? null,
         isReset: false,
       });
       setSelected(null);
       setModal("success");
+      await loadData();
     } catch (err) {
-      setError(err.message || "Lỗi khi cấp tài khoản.");
+      setError(err.response?.data?.message || err.message || "Lỗi khi cấp tài khoản.");
     }
   };
 
   const handleResetPassword = async (emp) => {
-    const tempPassword = generateTempPassword(10);
     try {
-      await resetPassword(emp.id, tempPassword);
-      setEmployees((prev) =>
-        prev.map((e) =>
-          e.id === emp.id
-            ? {
-                ...e,
-                account: {
-                  ...(e.account || {}),
-                  email: e.account?.email || e.email,
-                  password: tempPassword,
-                  status: "active",
-                  mustChangePassword: true,
-                },
-              }
-            : e
-        )
-      );
+      const res = await resetPassword(emp.id);
+      const tempPass = res.tempPassword || res.temp_password;
+
       setCreated({
         name: emp.name,
         email: emp.account?.email || emp.email,
-        tempPassword,
+        tempPassword: tempPass,
+          emailSent: res.email_sent ?? res.emailSent ?? null,
         isReset: true,
       });
       setModal("success");
+      await loadData();
     } catch (err) {
-      setNotice(`Lỗi khi đặt lại mật khẩu: ${err.message}`);
+      setNotice(`Lỗi khi đặt lại mật khẩu: ${err.response?.data?.message || err.message}`);
+    }
+  };
+
+  const handleToggleLock = async (emp) => {
+    try {
+      const isCurrentlyLocked = emp.account?.status === "locked";
+      await toggleLock(emp.id, !isCurrentlyLocked);
+      setNotice(isCurrentlyLocked ? `Đã mở khóa tài khoản cho ${emp.name}.` : `Đã khóa tài khoản của ${emp.name}.`);
+      await loadData();
+    } catch (err) {
+      setNotice(`Lỗi thay đổi trạng thái tài khoản: ${err.response?.data?.message || err.message}`);
     }
   };
 
   const confirmDelete = async () => {
     try {
-      await terminateEmployee(selected.id);
-      setEmployees((prev) =>
-        prev.map((e) =>
-          e.id === selected.id
-            ? { ...e, status: "Nghỉ việc", account: e.account ? { ...e.account, status: "locked" } : null }
-            : e
-        )
-      );
-      setNotice(`Đã chuyển ${selected.name} sang trạng thái nghỉ việc và giải phóng ca tương lai.`);
+      const res = await terminateEmployee(selected.id);
+      setNotice(res.message || `Đã chuyển ${selected.name} sang trạng thái nghỉ việc.`);
       closeModal();
+      await loadData();
     } catch (err) {
-      setError(err.message || "Lỗi khi cho nghỉ việc.");
+      setError(err.response?.data?.message || err.message || "Lỗi khi cho nghỉ việc.");
     }
   };
 
   const handleReactivate = async (emp) => {
     try {
       await reactivateEmployee(emp.id);
-      setEmployees((prev) =>
-        prev.map((e) =>
-          e.id === emp.id
-            ? { ...e, status: "Đang làm việc", account: e.account ? { ...e.account, status: "active" } : null }
-            : e
-        )
-      );
       setNotice(`Đã kích hoạt lại nhân viên ${emp.name}.`);
+      await loadData();
     } catch (err) {
-      setError(err.message || "Lỗi khi kích hoạt lại.");
+      setError(err.response?.data?.message || err.message || "Lỗi khi kích hoạt lại.");
     }
   };
 
@@ -323,6 +348,12 @@ export function useEmployeeList() {
     { label: "Sửa thông tin", onClick: () => openModal("edit", emp) },
     ...(!emp.account ? [{ label: "Cấp tài khoản", onClick: () => openModal("account", emp) }] : []),
     ...(emp.account ? [{ label: "Đặt lại mật khẩu", onClick: () => handleResetPassword(emp) }] : []),
+    ...(emp.account && emp.status !== "Nghỉ việc"
+      ? [{
+          label: emp.account.status === "locked" ? "Mở khóa tài khoản" : "Khóa tài khoản",
+          onClick: () => handleToggleLock(emp),
+        }]
+      : []),
     ...(emp.status !== "Nghỉ việc"
       ? [{ label: "Cho nghỉ việc", danger: true, onClick: () => openModal("delete", emp) }]
       : [{ label: "Kích hoạt lại", onClick: () => handleReactivate(emp) }]),
@@ -330,6 +361,7 @@ export function useEmployeeList() {
 
   return {
     employees,
+    loading,
     search,
     setSearch,
     roleFilter,
@@ -357,5 +389,9 @@ export function useEmployeeList() {
     handleCreateAccount,
     confirmDelete,
     menuItems,
+    nextEmployeeCode,
+    nextCode: nextEmployeeCode,
+    loadingNextCode,
+    fetchNextCode,
   };
 }

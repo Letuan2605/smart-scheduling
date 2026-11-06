@@ -15,6 +15,7 @@ dist-ssr
 # Environment
 .env
 .env.local
+.env.tunnel
 
 # Temp / Scratch / To Delete / Artifacts
 _to_delete

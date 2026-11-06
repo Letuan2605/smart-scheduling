@@ -160,18 +160,16 @@ export default function WorkHoursPage() {
           ),
         },
         {
-          key: "night",
+          key: "holiday",
           icon: <Moon size={16} strokeWidth={1.8} className="text-[#0F172A]" />,
           dot: "#8B5CF6",
-          label: "Ca đêm và ngày lễ",
-          value: `${round1(totals.nightHours + totals.holidayHours)}h`,
-          note: "Phụ cấp ngoài giờ chuẩn",
+          label: "Giờ ngày lễ",
+          value: `${round1(totals.holidayHours)}h`,
+          note: "Áp dụng hệ số lương ngày lễ",
           footer: (
             <>
-              <span>Đêm / Lễ:</span>
-              <span className="font-semibold text-[#0F172A] tabular-nums">
-                {totals.nightHours}h / {totals.holidayHours}h
-              </span>
+              <span>Số giờ lễ:</span>
+              <span className="font-semibold text-[#0F172A] tabular-nums">{round1(totals.holidayHours)}h</span>
             </>
           ),
         },

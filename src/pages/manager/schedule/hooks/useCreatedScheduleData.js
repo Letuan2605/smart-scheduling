@@ -19,6 +19,10 @@ import {
   isScheduleConfirmed,
   getWeeklySchedule,
   confirmWeeklySchedule,
+  subscribeSchedule,
+  addScheduleAssignment,
+  removeScheduleAssignment,
+  notifyScheduleChange,
 } from "../scheduleShared";
 import { getNow, addDays, toISO, mondayOf } from "../../../../lib/dateUtils";
 import { stripAccents } from "../../../../lib/formatters";
@@ -103,6 +107,35 @@ export function useCreatedScheduleData({ showToast }) {
     };
   }, [currentWeekMonday]);
 
+  // Lắng nghe cập nhật lịch làm việc khi Manager duyệt ca mở hoặc có thay đổi phân công
+  useEffect(() => {
+    const unsub = subscribeSchedule(() => {
+      getWeeklySchedule(currentWeekMonday)
+        .then((res) => {
+          if (res && res.status && res.has_schedule && res.schedules) {
+            setSchedules(res.schedules);
+            setHasSchedule(true);
+            setScheduleInfo({
+              lichId: res.lich_id,
+              trangThai: res.trang_thai,
+              phienBan: res.phien_ban,
+              weekMonday: res.weekMonday,
+              weekSunday: res.weekSunday,
+              totalAssignments: res.total_assignments,
+              totalRequired: res.total_required,
+              deficientShifts: res.deficient_shifts,
+            });
+            if (Array.isArray(res.employees) && res.employees.length > 0) {
+              setServerEmployees(res.employees);
+            }
+            saveSchedules(res.schedules);
+          }
+        })
+        .catch(() => {});
+    });
+    return unsub;
+  }, [currentWeekMonday]);
+
   // Danh sách nhân sự khả dụng (ưu tiên nhân viên thật từ MySQL)
   const availableEmployees = useMemo(() => {
     if (serverEmployees.length > 0) return serverEmployees;
@@ -127,23 +160,35 @@ export function useCreatedScheduleData({ showToast }) {
   const handleOpenShiftModal = (shiftKey) => setActiveModalShiftKey(shiftKey);
   const handleCloseModal = () => setActiveModalShiftKey(null);
 
-  const handleSaveModal = (shiftKey, updatedList) => {
+  const SHIFT_ID_BY_CODE = { morning: 1, afternoon: 2, evening: 3 };
+
+  const handleSaveModal = async (shiftKey, updatedList) => {
     if (scheduleInfo?.trangThai === "CONFIRMED") {
       showToast?.("Lịch tuần này đã được xác nhận chính thức, không thể sửa đổi.");
       handleCloseModal();
       return;
     }
-    const updated = {
-      ...schedules,
-      [shiftKey]: {
-        ...(schedules[shiftKey] || {}),
-        assigned: updatedList,
-      },
-    };
-    setSchedules(updated);
-    saveSchedules(updated);
-    handleCloseModal();
-    showToast?.("Đã cập nhật phân công ca thành công!");
+    const cell = schedules[shiftKey] || {};
+    const oldList = Array.isArray(cell.assigned) ? cell.assigned : [];
+    const removed = oldList.filter((o) => !updatedList.some((n) => n.id === o.id));
+    const added = updatedList.filter((n) => !oldList.some((o) => o.id === n.id));
+    const shiftId = SHIFT_ID_BY_CODE[cell.shiftId] ?? cell.shiftId;
+
+    try {
+      for (const emp of removed) {
+        if (emp.phan_cong_ca_id) await removeScheduleAssignment(emp.phan_cong_ca_id);
+      }
+      for (const emp of added) {
+        await addScheduleAssignment({ date: cell.date, shiftId, employeeId: emp.id });
+      }
+      handleCloseModal();
+      showToast?.("Đã cập nhật phân công ca thành công!");
+    } catch (err) {
+      // Backend từ chối (Bận, chồng ca, nghỉ phép, sai vai trò...) - hiển thị lý do và giữ nguyên dữ liệu
+      showToast?.(err?.response?.data?.message || err?.message || "Không thể lưu phân công ca.");
+    } finally {
+      notifyScheduleChange();
+    }
   };
 
   const handleGoToOpenShift = (shiftInfo) => {

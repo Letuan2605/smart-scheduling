@@ -82,7 +82,7 @@ export default function AssistantPanel({ suggestions = [] }) {
               Trợ lý AI
               {IS_MOCK && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-medium text-amber-800">Dữ liệu mẫu</span>}
             </h2>
-            <p className="text-[13px] text-slate-500">Hỏi nhanh về giờ làm, chấm công, lương hoặc xếp lịch. AI chỉ phân tích và gợi ý.</p>
+            <p className="text-[13px] text-slate-500">Trợ lý AI hỗ trợ Manager tra cứu và phân tích dữ liệu nhân viên, lịch làm việc, ca trực, nghỉ phép, chấm công và hoạt động vận hành.</p>
           </div>
         </div>
         <div className="flex items-center gap-2">

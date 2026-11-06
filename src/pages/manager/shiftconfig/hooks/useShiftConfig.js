@@ -104,7 +104,7 @@ export function useShiftConfig() {
       setRoleTags(updated);
       notify(`Đã xóa vai trò “${roleName}”.`);
     } catch (err) {
-      setRoleError(err.response?.data?.message || err.message || "Role_Tag đang được sử dụng");
+      setRoleError(err.response?.data?.message || err.message || "Vai trò đang được sử dụng");
     }
   };
 

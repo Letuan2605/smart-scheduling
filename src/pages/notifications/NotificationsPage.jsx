@@ -11,12 +11,15 @@ import {
   CheckCheck,
   ChevronRight,
   CheckCircle2,
+  Settings2,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import {
   getNotifications,
   markAsRead,
   markAllAsRead,
+  getPreferences,
+  setPreference,
 } from "../../services/notificationService.js";
 import { usePagination, useLiveData } from "../../lib/hooks.js";
 import { formatRelativeTime } from "../../lib/formatters.js";
@@ -24,11 +27,27 @@ import { PageHeader, PageCard, SearchInput, StatusTabs, Pagination } from "../..
 import { Button } from "../../components/FormKit.jsx";
 import { getNotificationIcon } from "../../components/NoticeKit.jsx";
 
+// Nhóm thông báo (tab lọc) riêng cho từng vai trò
+const MANAGER_CATEGORIES = [
+  { id: "leave", label: "Đơn nghỉ", types: ["leave", "replacement"] },
+  { id: "exchange", label: "Đổi ca", types: ["exchange", "shift_exchange"] },
+  { id: "open_shift", label: "Ca trực mở", types: ["open_shift"] },
+  { id: "schedule", label: "Lịch làm việc", types: ["schedule", "availability", "reminder"] },
+];
+const EMPLOYEE_CATEGORIES = [
+  { id: "schedule", label: "Lịch làm việc", types: ["schedule", "availability", "reminder"] },
+  { id: "leave", label: "Nghỉ & thay ca", types: ["leave", "replacement"] },
+  { id: "exchange", label: "Đổi ca", types: ["exchange", "shift_exchange"] },
+  { id: "open_shift", label: "Ca trực mở", types: ["open_shift"] },
+  { id: "payroll", label: "Lương", types: ["payroll"] },
+];
+
 export default function NotificationsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
   const isManager = user?.role === "manager";
+  const categories = isManager ? MANAGER_CATEGORIES : EMPLOYEE_CATEGORIES;
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("all");
@@ -53,7 +72,31 @@ export default function NotificationsPage() {
 
   useLiveData(() => {
     loadData();
-  }, [loadData]);
+  }, [loadData], { intervalMs: 60_000 });
+
+  // Tuỳ chọn nhận email theo loại thông báo
+  const [showPrefs, setShowPrefs] = useState(false);
+  const [prefs, setPrefs] = useState([]);
+
+  const togglePrefs = async () => {
+    const next = !showPrefs;
+    setShowPrefs(next);
+    if (next && prefs.length === 0) {
+      try {
+        setPrefs(await getPreferences());
+      } catch {
+        showToast("Không thể tải tuỳ chọn email.");
+      }
+    }
+  };
+
+  const handleTogglePref = async (p) => {
+    try {
+      setPrefs(await setPreference(p.type, !p.email_enabled));
+    } catch {
+      showToast("Không thể lưu tuỳ chọn. Vui lòng thử lại.");
+    }
+  };
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -98,6 +141,10 @@ export default function NotificationsPage() {
     return notifications.filter((n) => {
       const isUnread = !n.read_at && !n.is_read;
       if (tab === "unread" && !isUnread) return false;
+      if (tab !== "all" && tab !== "unread") {
+        const cat = categories.find((c) => c.id === tab);
+        if (cat && !cat.types.includes(String(n.type || "").toLowerCase())) return false;
+      }
 
       if (search.trim()) {
         const q = search.toLowerCase();
@@ -108,7 +155,7 @@ export default function NotificationsPage() {
 
       return true;
     });
-  }, [notifications, tab, search]);
+  }, [notifications, tab, search, categories]);
 
   const {
     page,
@@ -126,6 +173,11 @@ export default function NotificationsPage() {
   const tabsConfig = [
     { id: "all", label: "Tất cả", count: notifications.length },
     { id: "unread", label: "Chưa đọc", count: unreadCount },
+    ...categories.map((c) => ({
+      id: c.id,
+      label: c.label,
+      count: notifications.filter((n) => c.types.includes(String(n.type || "").toLowerCase())).length,
+    })),
   ];
 
   const breadcrumbs = isManager
@@ -150,9 +202,24 @@ export default function NotificationsPage() {
         breadcrumbs={breadcrumbs}
         icon="bell"
         title="Thông báo"
-        subtitle="Theo dõi các hoạt động, yêu cầu đổi ca, đơn nghỉ phép và lịch làm việc."
+        subtitle={
+          isManager
+            ? "Theo dõi đơn nghỉ phép, yêu cầu đổi ca, ca trực mở và các cảnh báo vận hành cần xử lý."
+            : "Theo dõi lịch làm việc của bạn, kết quả đơn nghỉ, đổi ca, ca trực mở và bảng lương."
+        }
         actions={
-          unreadCount > 0 && (
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={togglePrefs}
+              className="flex items-center gap-1.5"
+            >
+              <Settings2 size={16} className="text-slate-600" />
+              <span>Cài đặt thông báo</span>
+            </Button>
+          {unreadCount > 0 && (
             <Button
               type="button"
               variant="outline"
@@ -163,16 +230,57 @@ export default function NotificationsPage() {
               <CheckCheck size={16} className="text-slate-600" />
               <span>Đánh dấu tất cả đã đọc</span>
             </Button>
-          )
+          )}
+          </div>
         }
       />
+
+      {showPrefs && (
+        <PageCard>
+          <div className="mb-3">
+            <h3 className="text-[15px] font-semibold text-slate-900">
+              Cài đặt thông báo {isManager ? "của quản lý" : "của nhân viên"}
+            </h3>
+            <p className="mt-0.5 text-[13px] text-slate-500">
+              Thông báo trong ứng dụng luôn hiển thị. Bật hoặc tắt việc gửi thêm email cho từng loại bên dưới; loại đã tắt sẽ không gửi email về nữa.
+            </p>
+          </div>
+          {prefs.length === 0 ? (
+            <p className="py-4 text-[13px] text-slate-500">Đang tải cài đặt...</p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {prefs.map((p) => (
+                <label key={p.type} className="flex cursor-pointer items-start justify-between gap-4 py-3">
+                  <span className="min-w-0">
+                    <span className="block text-[14px] font-medium text-slate-800">{p.label}</span>
+                    {p.description && <span className="mt-0.5 block text-[12.5px] leading-relaxed text-slate-500">{p.description}</span>}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2 pt-0.5">
+                    <span className={`text-[12px] ${p.email_enabled ? "text-emerald-700" : "text-slate-400"}`}>
+                      {p.email_enabled ? "Gửi email" : "Đã tắt email"}
+                    </span>
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-sky-600"
+                      checked={p.email_enabled}
+                      onChange={() => handleTogglePref(p)}
+                      aria-label={`Gửi email: ${p.label}`}
+                    />
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+        </PageCard>
+      )}
 
       <PageCard>
         {/* Thanh công cụ: Tabs trạng thái & Ô tìm kiếm */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <StatusTabs
             tabs={tabsConfig}
-            activeTab={tab}
+            counts={Object.fromEntries(tabsConfig.map((t) => [t.id, t.count]))}
+            value={tab}
             onChange={setTab}
           />
           <div className="w-full sm:w-64">
@@ -196,7 +304,7 @@ export default function NotificationsPage() {
             </div>
             <p className="text-[14px] font-medium text-slate-800">Không có thông báo nào</p>
             <p className="mt-1 text-[13px] text-slate-500">
-              {tab === "unread" ? "Bạn đã đọc hết mọi thông báo." : "Chưa có thông báo nào được gửi tới bạn."}
+              {tab === "unread" ? "Bạn đã đọc hết mọi thông báo." : tab === "all" ? "Chưa có thông báo nào được gửi tới bạn." : "Chưa có thông báo nào trong nhóm này."}
             </p>
           </div>
         ) : (

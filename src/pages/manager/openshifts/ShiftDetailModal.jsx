@@ -22,8 +22,13 @@ export default function ShiftDetailModal({ shift, busy, onClose, onApprove, onRe
   const status = shift ? statusOf(shift) : "open";
   const edit = shift && getEditRule(shift);
   const cancel = shift && getCancelRule(shift);
-  const canDecide = status === "open";
   const attendees = shift ? (shift.claims || shift.registrations || []) : [];
+  const approvedAttendees = attendees.filter((r) => r.status === "approved" || r.status === "claimed");
+  const approvedCount = shift?.claimed !== undefined && shift?.claimed !== null
+    ? Number(shift.claimed)
+    : approvedAttendees.length;
+  const isFilled = approvedCount >= (shift?.needed || 1);
+  const canDecide = (status === "open" || !isFilled) && status !== "closed" && status !== "cancelled";
 
   return (
     <Modal open={!!shift} title="Chi tiết ca trực mở" onClose={onClose}>
@@ -32,8 +37,8 @@ export default function ShiftDetailModal({ shift, busy, onClose, onApprove, onRe
           <div className="grid grid-cols-2 gap-4 rounded-lg border border-slate-200 p-4 sm:grid-cols-3">
             <Info label="Ngày">{dayLabel(shift.date)}</Info>
             <Info label="Ca">{shift.shiftName} ({shift.startTime} – {shift.endTime})</Info>
-            <Info label="Role_Tag">{shift.role}</Info>
-            <Info label="Đã nhận / Cần">{attendees.length} / {shift.needed} người</Info>
+            <Info label="Vai trò">{shift.role}</Info>
+            <Info label="Đã nhận / Cần">{approvedCount} / {shift.needed} người</Info>
             <Info label="Tiền thưởng">{shift.bonus > 0 ? formatMoney(shift.bonus) : "Không có"}</Info>
             <div>
               <p className="mb-1 text-[13px] text-slate-600">Trạng thái</p>
@@ -44,7 +49,10 @@ export default function ShiftDetailModal({ shift, busy, onClose, onApprove, onRe
           {!canDecide && (
             <p className="rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-[14px] text-slate-900">
               {status === "filled" && "Ca đã đủ người được duyệt."}
-              {status === "closed" && "Ca đã quá giờ bắt đầu, không còn duyệt thêm."}
+              {status === "closed" &&
+                (shift.closed_reason
+                  ? `Ca đã tự đóng${shift.closed_at ? ` lúc ${shift.closed_at.slice(11, 16)} ${shift.closed_at.slice(0, 10).split("-").reverse().join("/")}` : ""}: ${shift.closed_reason} Ca được lưu vào lịch sử.`
+                  : "Ca đã quá giờ bắt đầu, không còn duyệt thêm.")}
               {status === "cancelled" && "Ca đã bị hủy, chỉ để xem lịch sử."}
             </p>
           )}
@@ -63,10 +71,26 @@ export default function ShiftDetailModal({ shift, busy, onClose, onApprove, onRe
                       <Person name={r.name} sub={`${r.employeeId || ""} • ${r.phone || ""}`} />
                       <span className="flex items-center gap-2">
                         <StatusPill hex={regConfig.hex}>{regConfig.label}</StatusPill>
-                        {canDecide && r.status === "pending" && onApprove && onReject && (
+                        {r.status === "pending" && onApprove && onReject && status !== "cancelled" && status !== "closed" && (
                           <>
-                            <Button type="button" size="sm" disabled={busy} onClick={() => onApprove(shift.id, r.id)}>Duyệt</Button>
-                            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onReject(shift.id, r.id)}>Từ chối</Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={busy || isFilled}
+                              title={isFilled ? "Ca đã đủ số lượng người nhận" : undefined}
+                              onClick={() => onApprove(shift.id, r.id)}
+                            >
+                              Duyệt
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => onReject(shift.id, r.id)}
+                            >
+                              Từ chối
+                            </Button>
                           </>
                         )}
                       </span>

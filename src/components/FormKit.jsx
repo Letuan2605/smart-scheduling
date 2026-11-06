@@ -152,6 +152,8 @@ export function Modal({
   const isVisible = open ?? isOpen ?? false;
   const previousFocusRef = useRef(null);
   const modalBoxRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (isVisible) {
@@ -161,13 +163,15 @@ export function Modal({
 
       const timer = setTimeout(() => {
         if (modalBoxRef.current) {
-          const focusable = modalBoxRef.current.querySelector(
-            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-          );
-          if (focusable) {
-            focusable.focus();
-          } else {
-            modalBoxRef.current.focus?.();
+          if (!modalBoxRef.current.contains(document.activeElement)) {
+            const focusable = modalBoxRef.current.querySelector(
+              'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+            );
+            if (focusable) {
+              focusable.focus();
+            } else {
+              modalBoxRef.current.focus?.();
+            }
           }
         }
       }, 50);
@@ -175,7 +179,7 @@ export function Modal({
       const handleKeyDown = (e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
-          onClose?.();
+          onCloseRef.current?.();
         }
       };
       window.addEventListener("keydown", handleKeyDown);
@@ -189,7 +193,7 @@ export function Modal({
         }
       };
     }
-  }, [isVisible, onClose]);
+  }, [isVisible]);
 
   if (!isVisible) return null;
 

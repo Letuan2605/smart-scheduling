@@ -16,6 +16,8 @@ import {
   UserX,
   CalendarDays,
   ExternalLink,
+  Wallet,
+  CalendarPlus,
 } from "lucide-react";
 import logoUrl from "../assets/logo.png";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -29,9 +31,17 @@ import { formatRelativeTime } from "../lib/formatters.js";
 export function getNotificationIcon(type) {
   switch (type) {
     case "leave":
+    case "replacement":
       return <Calendar className="h-4 w-4 text-amber-500 shrink-0" />;
     case "exchange":
+    case "shift_exchange":
       return <ArrowLeftRight className="h-4 w-4 text-sky-500 shrink-0" />;
+    case "reminder":
+      return <BellRing className="h-4 w-4 text-orange-500 shrink-0" />;
+    case "open_shift":
+      return <CalendarPlus className="h-4 w-4 text-violet-500 shrink-0" />;
+    case "payroll":
+      return <Wallet className="h-4 w-4 text-teal-500 shrink-0" />;
     case "availability":
       return <Clock className="h-4 w-4 text-emerald-500 shrink-0" />;
     case "employee":
@@ -420,9 +430,10 @@ export function NotificationBell() {
     loadNotifications();
   }, [loadNotifications]);
 
+  // Tự làm mới mỗi 60 giây để nhận thông báo mới từ server
   useLiveData(() => {
     loadNotifications();
-  }, [loadNotifications]);
+  }, [loadNotifications], { intervalMs: 60_000 });
 
   const updateCoords = useCallback(() => {
     if (!buttonRef.current) return;

@@ -11,8 +11,41 @@ import { ROLES } from "../lib/constants.js";
 
 let inMemorySession = null;
 
+// Phiên đăng nhập tối đa 3 giờ kể từ lúc đăng nhập (khớp với thời hạn token ở Backend)
+export const SESSION_MAX_MS = 3 * 60 * 60 * 1000;
+const LOGIN_AT_KEY = "loginAt";
+
+function readLoginAt() {
+  try {
+    const v = (typeof sessionStorage !== "undefined" && sessionStorage.getItem(LOGIN_AT_KEY)) ||
+      (typeof localStorage !== "undefined" && localStorage.getItem(LOGIN_AT_KEY));
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Phiên đã quá 3 giờ chưa (phiên cũ chưa có mốc thời gian thì tính từ lần kiểm tra đầu tiên) */
+export function isSessionExpired() {
+  const at = readLoginAt();
+  if (!at) return false;
+  return Date.now() - at >= SESSION_MAX_MS;
+}
+
+/** Số mili-giây còn lại của phiên (0 nếu đã hết hạn, null nếu chưa có mốc) */
+export function sessionRemainingMs() {
+  const at = readLoginAt();
+  return at ? Math.max(0, SESSION_MAX_MS - (Date.now() - at)) : null;
+}
+
 export function getSession() {
   try {
+    // Quá 3 giờ kể từ lúc đăng nhập: xóa phiên, buộc đăng nhập lại
+    if (isSessionExpired()) {
+      clearSession();
+      return null;
+    }
     if (typeof sessionStorage !== "undefined") {
       const sUser = sessionStorage.getItem("user");
       const sToken = sessionStorage.getItem("token");
@@ -50,38 +83,98 @@ export function getSession() {
 }
 
 export function saveSession(user, token, rememberMe = false) {
+  // Chỉ đặt lại mốc 3 giờ khi là một lần đăng nhập mới (token mới); lưu lại thông tin người dùng thì giữ nguyên mốc
+  const prevToken =
+    (typeof sessionStorage !== "undefined" && sessionStorage.getItem("token")) ||
+    (typeof localStorage !== "undefined" && localStorage.getItem("token")) ||
+    inMemorySession?.token ||
+    null;
+  const loginAt = prevToken === token && readLoginAt() ? readLoginAt() : Date.now();
   inMemorySession = { user, token };
 
   if (typeof sessionStorage !== "undefined") {
     sessionStorage.setItem("user", JSON.stringify(user));
     sessionStorage.setItem("token", token);
+    sessionStorage.setItem(LOGIN_AT_KEY, String(loginAt));
   }
 
   if (typeof localStorage !== "undefined") {
     if (rememberMe) {
       localStorage.setItem("user", JSON.stringify(user));
       localStorage.setItem("token", token);
+      localStorage.setItem(LOGIN_AT_KEY, String(loginAt));
       localStorage.setItem("rememberMe", "true");
-    } else {
+    } else if (prevToken && localStorage.getItem("token") === prevToken) {
+      // Chỉ xóa bản lưu của chính phiên cũ trong tab này, không đụng tới phiên của tab khác
       localStorage.removeItem("user");
       localStorage.removeItem("token");
+      localStorage.removeItem(LOGIN_AT_KEY);
       localStorage.removeItem("rememberMe");
     }
   }
 }
 
 export function clearSession() {
+  const myToken =
+    (typeof sessionStorage !== "undefined" && sessionStorage.getItem("token")) ||
+    inMemorySession?.token ||
+    null;
   inMemorySession = null;
   if (typeof sessionStorage !== "undefined") {
     sessionStorage.removeItem("user");
     sessionStorage.removeItem("token");
+    sessionStorage.removeItem(LOGIN_AT_KEY);
   }
 
   if (typeof localStorage !== "undefined") {
-    localStorage.removeItem("user");
-    localStorage.removeItem("token");
-    localStorage.removeItem("rememberMe");
-    localStorage.removeItem("SMART_SCHEDULING_REMEMBERED_EMAIL");
+    // Chỉ xóa localStorage nếu nó thuộc phiên của tab này (hoặc tab không có token riêng)
+    const stored = localStorage.getItem("token");
+    if (!stored || !myToken || stored === myToken) {
+      localStorage.removeItem("user");
+      localStorage.removeItem("token");
+      localStorage.removeItem(LOGIN_AT_KEY);
+      localStorage.removeItem("rememberMe");
+      localStorage.removeItem("SMART_SCHEDULING_REMEMBERED_EMAIL");
+    }
+  }
+}
+
+/** Quên mật khẩu bước 1: Backend gửi mã xác nhận 6 số về email. */
+export async function forgotPassword(email) {
+  try {
+    const res = await httpClient.post("/auth/forgot-password", { email });
+    return res.data?.message || "Nếu email tồn tại trong hệ thống, mã xác nhận đã được gửi.";
+  } catch (err) {
+    const status = err.response?.status;
+    const msg =
+      err.response?.data?.errors?.email?.[0] ||
+      err.response?.data?.message ||
+      (status === 429 ? "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút." : "Không thể gửi yêu cầu. Vui lòng thử lại.");
+    throw new AppError(ERROR_CODES.INTERNAL_ERROR, msg, status || 500);
+  }
+}
+
+/** Quên mật khẩu bước 2: kiểm tra mã 6 số. */
+export async function verifyResetCode(email, code) {
+  try {
+    await httpClient.post("/auth/verify-reset-code", { email, code });
+    return true;
+  } catch (err) {
+    const status = err.response?.status;
+    const msg = err.response?.data?.message || (status === 429 ? "Bạn thao tác quá nhanh. Vui lòng thử lại sau." : "Không thể kiểm tra mã. Vui lòng thử lại.");
+    throw new AppError(ERROR_CODES.INTERNAL_ERROR, msg, status || 500);
+  }
+}
+
+/** Quên mật khẩu bước 3: đặt mật khẩu mới (kèm mã đã xác nhận). */
+export async function resetPasswordWithCode(email, code, newPassword) {
+  try {
+    const res = await httpClient.post("/auth/reset-password", { email, code, new_password: newPassword });
+    return res.data?.message || "Đặt lại mật khẩu thành công.";
+  } catch (err) {
+    const status = err.response?.status;
+    const msg = err.response?.data?.message || (status === 429 ? "Bạn thao tác quá nhanh. Vui lòng thử lại sau." : "Không thể đặt lại mật khẩu. Vui lòng thử lại.");
+    throw new AppError(ERROR_CODES.INTERNAL_ERROR, msg, status || 500);
   }
 }
 
@@ -146,24 +239,42 @@ export async function logout() {
 }
 
 /**
- * Đổi mật khẩu cho người dùng hiện tại (US02)
+ * Đổi mật khẩu cho người dùng hiện tại (US02) - Gọi API Backend Laravel
  */
 export async function changePassword(currentPassword, newPassword) {
-  // BACKEND: Xác thực mật khẩu hiện tại bằng bcrypt, băm mật khẩu mới, cập nhật bảng users, đặt must_change_password = false, ghi audit log
   const session = getSession();
   const currentUser = session?.user;
   if (!currentUser) {
     throw new AppError(ERROR_CODES.UNAUTHORIZED, "Vui lòng đăng nhập để đổi mật khẩu.", 401);
   }
 
-  const identifier = currentUser.email || currentUser.userId || currentUser.id;
-  const result = changeUserPassword(identifier, currentPassword, newPassword);
+  try {
+    const res = await httpClient.post("/auth/change-password", {
+      current_password: currentPassword,
+      currentPassword,
+      new_password: newPassword,
+      newPassword,
+      confirm_password: newPassword,
+      confirmPassword: newPassword,
+    });
 
-  // Cập nhật lại phiên với mustChangePassword = false
-  const updatedUser = { ...currentUser, mustChangePassword: false };
-  saveSession(updatedUser, session.token, true);
+    // Cập nhật lại phiên với mustChangePassword = false
+    const updatedUser = { ...currentUser, mustChangePassword: false, must_change_password: false };
+    saveSession(updatedUser, session.token, true);
 
-  return { ...result, user: updatedUser };
+    return {
+      status: true,
+      message: res.data?.message || "Đổi mật khẩu thành công.",
+      user: updatedUser,
+    };
+  } catch (err) {
+    const resData = err.response?.data;
+    const msg = resData?.message || err.message || "Lỗi khi đổi mật khẩu.";
+    const field = resData?.field;
+    const error = new AppError(ERROR_CODES.VALIDATION_ERROR, msg, err.response?.status || 400);
+    if (field) error.field = field;
+    throw error;
+  }
 }
 
 export async function getSessionAsync() {
@@ -218,6 +329,9 @@ export default {
   login,
   logout,
   changePassword,
+  forgotPassword,
+  resetPasswordWithCode,
+  verifyResetCode,
   getSession,
   getSessionAsync,
   saveSession,

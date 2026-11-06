@@ -182,11 +182,12 @@ export const PERIOD_OPTIONS = [
   { value: "range", label: "Tùy chọn" },
 ];
 
-export function Field({ label, className = "", children }) {
+export function Field({ label, className = "", error = "", children }) {
   return (
     <div className={`w-full ${className}`}>
       <label className="mb-1 block text-xs font-medium text-slate-500">{label}</label>
       {children}
+      {error ? <p className="mt-1 text-xs text-rose-600">{error}</p> : null}
     </div>
   );
 }

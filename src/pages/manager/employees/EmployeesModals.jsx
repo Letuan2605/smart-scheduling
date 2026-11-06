@@ -16,6 +16,7 @@ import {
   validatePhone,
   validateEmail,
   validateHourlyWage,
+  validateBirthDate,
 } from "../../../lib/validators";
 
 const emptyAddForm = {
@@ -34,7 +35,7 @@ const emptyAddForm = {
 /**
  * 1. Hộp thoại thêm nhân viên mới (US05 / US02)
  */
-export function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, onCreate }) {
+export function AddEmployeeModal({ open, nextId, loadingNextId, isEmailTaken, onClose, onCreate }) {
   const [form, setForm] = useState(emptyAddForm);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
@@ -44,13 +45,22 @@ export function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, onCreate
     if (open) {
       setForm({
         ...emptyAddForm,
-        id: nextId,
+        id: nextId || "",
         roles: ["Phục vụ"],
         role: "Phục vụ",
       });
       setError("");
       setFieldErrors({});
       setSubmitting(false);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (open && nextId) {
+      setForm((prev) => ({
+        ...prev,
+        id: nextId,
+      }));
     }
   }, [open, nextId]);
 
@@ -79,6 +89,9 @@ export function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, onCreate
       } else {
         setFieldErrors((prev) => ({ ...prev, email: "" }));
       }
+    } else if (name === "birthDate") {
+      const res = validateBirthDate(value);
+      setFieldErrors((prev) => ({ ...prev, birthDate: res.valid ? "" : res.error }));
     } else if (name === "hourlyWage" && value) {
       const res = validateHourlyWage(value);
       setFieldErrors((prev) => ({ ...prev, hourlyWage: res.valid ? "" : res.error }));
@@ -102,10 +115,13 @@ export function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, onCreate
       }
     }
 
+    const birthCheck = validateBirthDate(form.birthDate);
+
     const errors = {};
+    if (!birthCheck.valid) errors.birthDate = birthCheck.error;
     if (!nameCheck.valid) errors.name = nameCheck.error;
     if (!phoneCheck.valid) errors.phone = phoneCheck.error;
-    if (roles.length === 0) errors.roles = "Nhân viên phải có ít nhất một Role_Tag";
+    if (roles.length === 0) errors.roles = "Nhân viên phải có ít nhất một vai trò";
     if (!wageCheck.valid) errors.hourlyWage = wageCheck.error;
     if (!emailCheck.valid) errors.email = emailCheck.error;
 
@@ -116,29 +132,23 @@ export function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, onCreate
     }
 
     setSubmitting(true);
-    let tempPassword = null;
-    if (createAccount) {
-      tempPassword = generateTempPassword(10);
-    }
-
     try {
       await onCreate({
-        id: form.id,
+        id: form.id || nextId,
+        expectedId: form.id || nextId,
+        expected_code: form.id || nextId,
         name: nameCheck.value,
         phone: phoneCheck.value,
         birthDate: form.birthDate,
-        roles: form.roles,
-        role: form.roles[0],
+        role: form.role || (form.roles ? form.roles[0] : "Phục vụ"),
+        roles: [form.role || (form.roles ? form.roles[0] : "Phục vụ")],
         contract: form.contract,
         hourlyWage: wageCheck.value,
         status: "Đang làm việc",
+        createAccount,
         account: createAccount
           ? {
               email: email.trim(),
-              password: tempPassword,
-              status: "active",
-              mustChangePassword: true,
-              tempPassword,
             }
           : null,
       });
@@ -197,9 +207,9 @@ export function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, onCreate
                 />
               </Field>
               <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 text-[13px] text-sky-900 leading-relaxed">
-                <p className="font-semibold text-sky-950">Mật khẩu tạm thời tự động (US02)</p>
+                <p className="font-semibold text-sky-950">Mật khẩu tạm thời tự động</p>
                 <p className="mt-0.5 text-sky-800">
-                  Hệ thống tự động sinh mật khẩu tạm thời ngẫu nhiên (chữ + số, tối thiểu 8 ký tự). Mật khẩu chỉ hiển thị 1 lần duy nhất sau khi lưu để sao chép. Nhân viên bắt buộc phải đổi mật khẩu khi đăng nhập lần đầu.
+                  Hệ thống tự động sinh mật khẩu tạm thời ngẫu nhiên (chữ + số, tối thiểu 8 ký tự) và gửi tới email của nhân viên. Nhân viên bắt buộc phải đổi mật khẩu khi đăng nhập lần đầu.
                 </p>
               </div>
             </div>
@@ -296,9 +306,9 @@ export function GrantAccountModal({
           />
         </Field>
         <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 text-[13px] text-sky-900 leading-relaxed">
-          <p className="font-semibold text-sky-950">Mật khẩu tạm thời tự động (US02)</p>
+          <p className="font-semibold text-sky-950">Mật khẩu tạm thời tự động</p>
           <p className="mt-0.5 text-sky-800">
-            Hệ thống sẽ tự động sinh mật khẩu tạm thời ngẫu nhiên (chữ + số, tối thiểu 8 ký tự). Mật khẩu chỉ hiển thị 1 lần duy nhất sau khi lưu để bạn sao chép và gửi cho nhân viên. Nhân viên bắt buộc phải đổi mật khẩu khi đăng nhập lần đầu.
+            Hệ thống sẽ tự động sinh mật khẩu tạm thời ngẫu nhiên (chữ + số, tối thiểu 8 ký tự) và gửi tới email của nhân viên. Nhân viên bắt buộc phải đổi mật khẩu khi đăng nhập lần đầu.
           </p>
         </div>
         <div className="flex justify-end gap-2 pt-2">
@@ -328,6 +338,7 @@ export function TempPasswordModal({ open, data, created, onClose }) {
   };
 
   if (!open || !payload) return null;
+  const sent = payload.emailSent === true;
 
   return (
     <Modal
@@ -336,15 +347,27 @@ export function TempPasswordModal({ open, data, created, onClose }) {
       onClose={onClose}
     >
       <div className="space-y-4">
-        <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 text-[13px] text-amber-900 flex items-start gap-2.5">
-          <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-          <div>
-            <p className="font-semibold text-amber-950">Mật khẩu chỉ hiển thị 1 lần duy nhất!</p>
-            <p className="mt-0.5 text-amber-800 leading-relaxed">
-              Hãy sao chép và gửi mật khẩu này cho nhân viên. Sau khi đóng hộp thoại này, bạn sẽ <strong>không thể xem lại</strong> mật khẩu này được nữa.
-            </p>
+        {sent ? (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 p-3.5 text-[13px] text-emerald-900 flex items-start gap-2.5">
+            <Check className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-emerald-950">Đã gửi mật khẩu tạm thời tới email của nhân viên</p>
+              <p className="mt-0.5 text-emerald-800 leading-relaxed">
+                Mật khẩu không hiển thị tại đây để đảm bảo bí mật. Nhân viên phải đổi mật khẩu ở lần đăng nhập đầu tiên.
+              </p>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 text-[13px] text-amber-900 flex items-start gap-2.5">
+            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-amber-950">Chưa gửi được email tự động</p>
+              <p className="mt-0.5 text-amber-800 leading-relaxed">
+                Hãy gửi mật khẩu bên dưới trực tiếp cho nhân viên. Mật khẩu chỉ hiển thị <strong>1 lần duy nhất</strong>, sau khi đóng sẽ không xem lại được.
+              </p>
+            </div>
+          </div>
+        )}
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
           <div>
@@ -352,32 +375,34 @@ export function TempPasswordModal({ open, data, created, onClose }) {
             <p className="font-semibold text-slate-900">{payload.name}</p>
           </div>
           <div>
-            <p className="text-[12px] font-medium text-slate-500">Email đăng nhập</p>
+            <p className="text-[12px] font-medium text-slate-500">{sent ? "Đã gửi tới email" : "Email đăng nhập"}</p>
             <p className="text-[14px] text-slate-800">{payload.email}</p>
           </div>
-          <div>
-            <p className="text-[12px] font-medium text-slate-500">Mật khẩu tạm thời</p>
-            <div className="mt-1 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-              <span className="font-mono text-[16px] font-bold tracking-wider text-slate-900 select-all">
-                {payload.tempPassword}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleCopy}
-                className="flex items-center gap-1.5"
-              >
-                {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
-                <span>{copied ? "Đã sao chép" : "Sao chép"}</span>
-              </Button>
+          {!sent && payload.tempPassword && (
+            <div>
+              <p className="text-[12px] font-medium text-slate-500">Mật khẩu tạm thời</p>
+              <div className="mt-1 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                <span className="font-mono text-[16px] font-bold tracking-wider text-slate-900 select-all">
+                  {payload.tempPassword}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleCopy}
+                  className="flex items-center gap-1.5"
+                >
+                  {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                  <span>{copied ? "Đã sao chép" : "Sao chép"}</span>
+                </Button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <div className="flex justify-end pt-2">
           <Button type="button" onClick={onClose}>
-            Đã sao chép & Đóng
+            {sent ? "Đóng" : "Đã sao chép & Đóng"}
           </Button>
         </div>
       </div>
@@ -463,12 +488,15 @@ export default function EmployeeModalsContainer({
   handleUpdate,
   handleCreateAccount,
   confirmDelete,
+  nextCode,
+  loadingNextCode,
 }) {
   return (
     <>
       <AddEmployeeModal
         open={modal === "add"}
-        nextId={`NV${String(employees.length + 1).padStart(3, "0")}`}
+        nextId={nextCode || ""}
+        loadingNextId={loadingNextCode}
         isEmailTaken={isEmailTaken}
         onClose={closeModal}
         onCreate={handleAdd}

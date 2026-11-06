@@ -8,6 +8,55 @@ import httpClient from "./httpClient";
 // Danh mục vai trò mặc định dự phòng toàn hệ thống
 export const STANDARD_ROLES = ["Phục vụ", "Pha chế", "Thu ngân"];
 
+// Kho vai trò dùng chung: mọi trang đọc từ đây, khi thêm/sửa/xóa vai trò thì tất cả trang tự cập nhật.
+// Mảng STANDARD_ROLES được cập nhật tại chỗ để các nơi đang giữ tham chiếu vẫn thấy dữ liệu mới.
+const roleListeners = new Set();
+let roleVersion = 0;
+let roleLoadPromise = null;
+const NON_SCHEDULABLE_ROLES = new Set(["quản lý"]);
+
+export const subscribeRoleTags = (cb) => {
+  roleListeners.add(cb);
+  return () => roleListeners.delete(cb);
+};
+export const getRoleVersion = () => roleVersion;
+
+export function setSharedRoleTags(list) {
+  if (!Array.isArray(list)) return;
+  const clean = [...new Set(list.map((r) => String(r || "").trim()).filter((r) => r && !NON_SCHEDULABLE_ROLES.has(r.toLowerCase())))];
+  if (clean.length === 0) return;
+  STANDARD_ROLES.splice(0, STANDARD_ROLES.length, ...clean);
+  roleVersion += 1;
+  roleListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch (e) {
+      console.error(e);
+    }
+  });
+}
+
+/** Nạp danh mục vai trò từ Backend (1 lần, hoặc force=true để nạp lại) */
+export function ensureRoleTagsLoaded(force = false) {
+  if (!roleLoadPromise || force) {
+    roleLoadPromise = httpClient
+      .get("/role-tags")
+      .then((res) => {
+        if (Array.isArray(res.data?.roles)) setSharedRoleTags(res.data.roles);
+        else if (Array.isArray(res.data?.data)) setSharedRoleTags(res.data.data.map((r) => r.name || r.ten_role || r));
+      })
+      .catch(() => {
+        roleLoadPromise = null;
+      });
+  }
+  return roleLoadPromise;
+}
+
+const publishRoles = (list) => {
+  setSharedRoleTags(list);
+  return list;
+};
+
 /**
  * 1. Lấy dữ liệu cấu hình tổng hợp: Ca mẫu + 11 Ràng buộc + Cấu hình chung + Role_Tags
  * Endpoint: GET /api/shift-config
@@ -33,10 +82,10 @@ export const saveShiftConfig = async (payload) => {
 export const getRoleTags = async () => {
   const res = await httpClient.get("/role-tags");
   if (Array.isArray(res.data?.roles)) {
-    return res.data.roles;
+    return publishRoles(res.data.roles);
   }
   if (Array.isArray(res.data?.data)) {
-    return res.data.data.map((r) => r.name || r.ten_role || r);
+    return publishRoles(res.data.data.map((r) => r.name || r.ten_role || r));
   }
   return STANDARD_ROLES;
 };
@@ -48,10 +97,10 @@ export const getRoleTags = async () => {
 export const addRoleTag = async (roleName) => {
   const res = await httpClient.post("/role-tags", { name: roleName });
   if (Array.isArray(res.data?.roles)) {
-    return res.data.roles;
+    return publishRoles(res.data.roles);
   }
   if (Array.isArray(res.data?.data)) {
-    return res.data.data.map((r) => r.name || r.ten_role || r);
+    return publishRoles(res.data.data.map((r) => r.name || r.ten_role || r));
   }
   return [];
 };
@@ -63,10 +112,10 @@ export const addRoleTag = async (roleName) => {
 export const updateRoleTag = async (oldRole, newRole) => {
   const res = await httpClient.put("/role-tags", { oldRole, newRole });
   if (Array.isArray(res.data?.roles)) {
-    return res.data.roles;
+    return publishRoles(res.data.roles);
   }
   if (Array.isArray(res.data?.data)) {
-    return res.data.data.map((r) => r.name || r.ten_role || r);
+    return publishRoles(res.data.data.map((r) => r.name || r.ten_role || r));
   }
   return [];
 };
@@ -78,10 +127,10 @@ export const updateRoleTag = async (oldRole, newRole) => {
 export const deleteRoleTag = async (roleName) => {
   const res = await httpClient.delete("/role-tags", { data: { roleName } });
   if (Array.isArray(res.data?.roles)) {
-    return res.data.roles;
+    return publishRoles(res.data.roles);
   }
   if (Array.isArray(res.data?.data)) {
-    return res.data.data.map((r) => r.name || r.ten_role || r);
+    return publishRoles(res.data.data.map((r) => r.name || r.ten_role || r));
   }
   return [];
 };

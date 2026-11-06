@@ -34,6 +34,7 @@ import EmployeeLeavePage from "./pages/employees/leave/LeavePage";
 import EmployeeAttendancePage from "./pages/employees/attendance/AttendancePage";
 
 import NotificationsPage from "./pages/notifications/NotificationsPage";
+import ConfirmEmailPage from "./pages/login/ConfirmEmailPage";
 
 export default function App() {
   const { user } = useAuth();
@@ -57,6 +58,8 @@ export default function App() {
         }
       />
 
+      <Route path="/confirm-email" element={<ConfirmEmailPage />} />
+
       <Route path="/manager" element={<Protected role={ROLES.MANAGER}><ManagerLayout /></Protected>}>
         <Route index element={<Navigate to="schedule" replace />} />
         <Route path="employees" element={<EmployeeListPage />} />
@@ -74,6 +77,7 @@ export default function App() {
         <Route path="reports" element={<ReportPage />} />
         <Route path="assistant" element={<AssistantPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="profile" element={<EmployeeProfilePage />} />
       </Route>
 
       <Route path="/employees" element={<Protected role={ROLES.STAFF}><EmployeeLayout /></Protected>}>

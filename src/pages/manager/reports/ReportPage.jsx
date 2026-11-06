@@ -84,8 +84,8 @@ export default function ReportPage() {
               ))}
             </select>
 
-            <select aria-label="Role_Tag" value={roleTag} onChange={(e) => setRoleTag(e.target.value)} className={`${inputClass} w-44`}>
-              <option value="all">Tất cả Role_Tag</option>
+            <select aria-label="Vị trí công việc" value={roleTag} onChange={(e) => setRoleTag(e.target.value)} className={`${inputClass} w-44`}>
+              <option value="all">Tất cả vị trí công việc</option>
               {roleTags.map((tag) => (
                 <option key={tag} value={tag}>
                   {tag}

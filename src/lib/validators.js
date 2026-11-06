@@ -45,6 +45,35 @@ export function isValidPhone(raw) {
   return /^0(3|5|7|8|9)\d{8}$/.test(clean);
 }
 
+export const MIN_EMPLOYEE_AGE = 15;
+export const MAX_EMPLOYEE_AGE = 120;
+
+const pad2 = (n) => String(n).padStart(2, "0");
+const toIsoLocal = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+/** Khoảng ngày sinh hợp lệ (ISO yyyy-mm-dd): đủ 15 tuổi và không quá 120 tuổi tính đến hôm nay */
+export function getBirthDateLimits(now = new Date()) {
+  const max = new Date(now.getFullYear() - MIN_EMPLOYEE_AGE, now.getMonth(), now.getDate());
+  const min = new Date(now.getFullYear() - MAX_EMPLOYEE_AGE, now.getMonth(), now.getDate());
+  return { min: toIsoLocal(min), max: toIsoLocal(max) };
+}
+
+/** Ngày sinh: tùy chọn; nếu nhập thì phải là ngày thật, đủ 15 tuổi và không quá 120 tuổi */
+export function validateBirthDate(raw, { required = false } = {}) {
+  const v = String(raw ?? "").trim();
+  if (!v) return required ? { valid: false, error: "Vui lòng nhập ngày sinh.", value: "" } : { valid: true, error: "", value: "" };
+  const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+  if (!d || d.getFullYear() !== Number(m[1]) || d.getMonth() !== Number(m[2]) - 1 || d.getDate() !== Number(m[3])) {
+    return { valid: false, error: "Ngày sinh không hợp lệ.", value: v };
+  }
+  const { min, max } = getBirthDateLimits();
+  if (v > toIsoLocal(new Date())) return { valid: false, error: "Ngày sinh không được lớn hơn ngày hiện tại.", value: v };
+  if (v > max) return { valid: false, error: `Nhân viên phải đủ ${MIN_EMPLOYEE_AGE} tuổi trở lên.`, value: v };
+  if (v < min) return { valid: false, error: `Tuổi không được vượt quá ${MAX_EMPLOYEE_AGE}.`, value: v };
+  return { valid: true, error: "", value: v };
+}
+
 export function validatePhone(raw) {
   if (raw === null || raw === undefined || String(raw).trim() === "") {
     return { valid: false, error: "Vui lòng nhập số điện thoại.", value: "" };

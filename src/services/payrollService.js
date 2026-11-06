@@ -1,137 +1,144 @@
 // =============================================================================
 // File: src/services/payrollService.js
-// Tầng: Dịch Vụ Tính Lương (US27, US28)
+// Tầng: Dịch Vụ Tính Lương Manager (US27, US28) - Kết nối Backend Laravel
 // =============================================================================
 
-import {
-  computePayroll as mockComputePayroll,
-  computeTotals as mockComputeTotals,
-  computeEmployeeDetail as mockComputeEmployeeDetail,
-  getSavedWageRates as mockGetSavedWageRates,
-  saveWageRates as mockSaveWageRates,
-  PAYROLL_COLUMNS,
-  getPayrollLocks as mockGetPayrollLocks,
-  isPeriodLocked as mockIsPeriodLocked,
-  lockPayrollPeriod as mockLockPayrollPeriod,
-  unlockPayrollPeriod as mockUnlockPayrollPeriod,
-} from "../mocks/payrollMock.js";
-import { resolvePeriod, listShifts } from "../mocks/workHoursMock.js";
+import httpClient from "./httpClient.js";
 
-export const getSavedWageRates = () => mockGetSavedWageRates();
+const listeners = new Set();
 
-export const saveWageRates = (rates) => {
-  // BACKEND: Cập nhật bảng đơn giá lương giờ theo vị trí trong bảng wage_rates
-  return mockSaveWageRates(rates);
+export const subscribePayroll = (listener) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 };
 
-export const computeTotals = mockComputeTotals;
-export { PAYROLL_COLUMNS };
-
-export const getPayrollLocks = () => mockGetPayrollLocks();
-export const isPeriodLocked = (periodKey) => mockIsPeriodLocked(periodKey);
-
-export const subscribePayroll = () => () => {};
-
-export const lockPayrollPeriod = async (periodKey) => {
-  // BACKEND: Khóa kỳ lương trong bảng payroll_periods, chụp snapshot bảng lương cố định, ngăn chặn mọi thao tác sửa đổi chấm công hoặc duyệt đơn trong kỳ
-  return mockLockPayrollPeriod(periodKey);
+export const notifyPayrollChange = () => {
+  listeners.forEach((fn) => {
+    try {
+      fn();
+    } catch (e) {
+      console.error("Payroll listener error:", e);
+    }
+  });
 };
 
-export const unlockPayrollPeriod = async (periodKey) => {
-  // BACKEND: Mở khóa kỳ lương (chỉ Quản lý cấp cao), ghi log lý do mở khóa vào audit log
-  return mockUnlockPayrollPeriod(periodKey);
-};
+/**
+ * Định nghĩa các cột cho xuất file Excel chuẩn
+ */
+export const PAYROLL_COLUMNS = [
+  { key: "stt", label: "STT", width: 8 },
+  { key: "employeeId", label: "Mã NV", width: 12 },
+  { key: "name", label: "Họ tên", width: 26 },
+  { key: "contract", label: "Hợp đồng", width: 16 },
+  { key: "actualHours", label: "Giờ thực tế", align: "right", format: "hours", width: 14 },
+  { key: "holidayHours", label: "Giờ lễ", align: "right", format: "hours", width: 12 },
+  { key: "hourlyWage", label: "Lương giờ", align: "right", format: "money", width: 16 },
+  { key: "basePay", label: "Lương thường", align: "right", format: "money", width: 18 },
+  { key: "holidayPay", label: "Tiền lễ", align: "right", format: "money", width: 16 },
+  { key: "openShiftBonus", label: "Thưởng ca mở", align: "right", format: "money", width: 18 },
+  { key: "total", label: "Tổng lương", align: "right", format: "money", width: 20 },
+  { key: "periodStatus", label: "Trạng thái kỳ", width: 16 },
+];
+
+/**
+ * Tính tổng các chỉ số từ danh sách dòng nhân viên
+ */
+export function computeTotals(rows = []) {
+  const rowList = Array.isArray(rows) ? rows : (rows?.rows || []);
+  return {
+    actualHours: Math.round(rowList.reduce((s, r) => s + (r.actualHours || 0), 0) * 10) / 10,
+    holidayHours: Math.round(rowList.reduce((s, r) => s + (r.holidayHours || 0), 0) * 10) / 10,
+    basePay: rowList.reduce((s, r) => s + (r.basePay || 0), 0),
+    holidayPay: rowList.reduce((s, r) => s + (r.holidayPay || 0), 0),
+    openShiftBonus: rowList.reduce((s, r) => s + (r.openShiftBonus || 0), 0),
+    total: rowList.reduce((s, r) => s + (r.total || 0), 0),
+    payrollCost: rowList.reduce((s, r) => s + (r.total || 0), 0),
+    employeeCount: rowList.length,
+    shiftCount: rowList.reduce((s, r) => s + (r.shiftCount || 0), 0),
+  };
+}
+
+/**
+ * 1. Lấy dữ liệu tổng hợp bảng lương từ Backend Laravel
+ */
+export async function getPayrollSummary(params = {}) {
+  const queryParams = {
+    period: params.period || "month",
+    from: params.from || "",
+    to: params.to || "",
+    month: params.monthKey || params.month || "",
+    periodKey: params.periodKey || "",
+  };
+
+  const res = await httpClient.get("/manager/payroll/summary", { params: queryParams });
+  const data = res?.data || {};
+
+  return {
+    periodKey: data.periodKey || "",
+    periodLabel: data.periodLabel || "Bảng lương",
+    from: data.from || "",
+    to: data.to || "",
+    rows: Array.isArray(data.rows) ? data.rows : [],
+    totals: data.totals || computeTotals(data.rows || []),
+    isLocked: Boolean(data.isLocked),
+    lockedAt: data.lockedAt || null,
+    lockedBy: data.lockedBy || null,
+    issues: data.issues || { missingCheckout: 0, missingShifts: [] },
+  };
+}
+
+/**
+ * 2. Lấy chi tiết phiếu lương nhân viên từ Backend Laravel
+ */
+export async function getEmployeePayslip(employeeId, params = {}) {
+  const rawId = String(employeeId).replace(/\D/g, "") || employeeId;
+  const queryParams = {
+    period: params.period || "month",
+    from: params.from || "",
+    to: params.to || "",
+    month: params.monthKey || params.month || "",
+    periodKey: params.periodKey || "",
+  };
+
+  const res = await httpClient.get(`/manager/payroll/${rawId}/payslip`, { params: queryParams });
+  const d = res?.data || {};
+
+  return {
+    employee: d.employee || { id: employeeId, name: `Nhân viên #${employeeId}` },
+    periodLabel: d.periodLabel || "",
+    from: d.from || "",
+    to: d.to || "",
+    shifts: Array.isArray(d.shifts) ? d.shifts : [],
+    totalHours: d.totalHours ?? 0,
+    holidayHours: d.holidayHours ?? 0,
+    basePay: d.basePay ?? 0,
+    holidayPay: d.holidayPay ?? 0,
+    openShiftBonus: d.openShiftBonus ?? 0,
+    totalSalary: d.totalSalary ?? 0,
+    netPay: d.netPay ?? 0,
+    isLocked: Boolean(d.isLocked),
+  };
+}
+
+/**
+ * 3. Chốt kỳ lương (Manager) - Backend chụp snapshot bất biến trong Transaction
+ */
+export async function lockPayrollPeriod(payload) {
+  const reqData = typeof payload === "string" ? { periodKey: payload } : payload;
+  const res = await httpClient.post("/manager/payroll/lock", reqData);
+  notifyPayrollChange();
+  return res.data;
+}
 
 export const lockPayroll = lockPayrollPeriod;
-export const unlockPayroll = unlockPayrollPeriod;
-
-export async function getPayrollSummary({ period = "month", from = "", to = "", label, periodType, monthKey } = {}) {
-  const range = resolvePeriod({ period, from, to });
-  const targetFrom = range.from || from || "2026-10-26";
-  const targetTo = range.to || to || "2026-11-01";
-
-  let periodKey;
-  if (periodType === "month" || (period === "month" && !from)) {
-    periodKey = monthKey || (range.from ? range.from.slice(0, 7) : "2026-10");
-  } else if (range.from && range.to) {
-    periodKey = `${range.from}_${range.to}`;
-  } else {
-    periodKey = range.from && range.to ? `${range.from}_${range.to}` : "2026-10";
-  }
-
-  const locks = getPayrollLocks();
-  const isLocked = Boolean(periodKey && locks.includes(periodKey));
-
-  // Xác định tuần tính lương dựa theo khoảng ngày truy vấn:
-  // - Nếu kỳ bao gồm tuần mẫu 26/10/2026 - 01/11/2026 (hoặc Tháng 10/2026): lấy theo tuần 26/10
-  // - Nếu kỳ là Tháng 11/2026 hoặc từ 02/11/2026: lấy theo tuần 02/11
-  let targetMon = "2026-10-26";
-  if (periodKey === "2026-11" || targetFrom >= "2026-11-02") {
-    targetMon = "2026-11-02";
-  } else if (targetFrom < "2026-10-26") {
-    targetMon = "2026-10-19";
-  }
-
-  const result = mockComputePayroll({ from: targetMon, periodKey: isLocked ? periodKey : null });
-  const allRows = result.rows || [];
-
-  // Chỉ tính ca ĐÃ KẾT THÚC: nếu tuần chưa có ca nào kết thúc (như tuần 02/11 ở thời điểm hiện tại), bảng rỗng
-  const hasEndedData = allRows.some((r) => r.actualHours > 0);
-  const rows = hasEndedData ? allRows : [];
-  const totals = hasEndedData ? result.totals : mockComputeTotals([]);
-
-  const shifts = listShifts({ period, from: targetFrom, to: targetTo });
-  const missingShifts = shifts
-    .filter((s) => s.status === "Missing-Checkout")
-    .map((s) => ({ id: s.id, employeeId: s.employeeId, iso: s.iso, shiftName: s.shiftName }));
-
-  return {
-    periodKey,
-    periodLabel: label ?? range.label ?? "Tháng 10/2026",
-    from: targetFrom,
-    to: targetTo,
-    rows,
-    totals,
-    isLocked,
-    isEnded: hasEndedData,
-    overlapError: "",
-    issues: {
-      missingCheckout: missingShifts.length,
-      missingShifts,
-    },
-  };
-}
-
-export async function getEmployeePayslip(employeeId, { period = "month", from = "", to = "", label } = {}) {
-  const range = resolvePeriod({ period, from, to });
-  const d = mockComputeEmployeeDetail(listShifts({ period, from, to, employeeId }), employeeId);
-  if (!d) throw new Error("Không tìm thấy nhân viên.");
-  return {
-    employee: d.employee,
-    periodLabel: label ?? range.label,
-    from: range.from,
-    to: range.to,
-    shifts: d.shifts,
-    bonuses: d.bonuses,
-    totalHours: d.summary?.actualHours ?? 0,
-    totalSalary: d.shifts.reduce((a, s) => a + s.totalPay, 0),
-    openShiftBonus: d.summary?.openShiftBonus ?? 0,
-    netPay: d.summary?.total ?? 0,
-  };
-}
 
 export default {
-  getSavedWageRates,
-  saveWageRates,
-  computeTotals,
-  PAYROLL_COLUMNS,
-  getPayrollLocks,
-  isPeriodLocked,
-  subscribePayroll,
-  lockPayrollPeriod,
-  unlockPayrollPeriod,
-  lockPayroll,
-  unlockPayroll,
   getPayrollSummary,
   getEmployeePayslip,
+  lockPayrollPeriod,
+  lockPayroll,
+  computeTotals,
+  subscribePayroll,
+  notifyPayrollChange,
+  PAYROLL_COLUMNS,
 };

@@ -5,17 +5,20 @@ import {
   createOpenShift,
   getOpenShifts,
   updateOpenShift,
+  approveOpenShiftClaim,
+  rejectOpenShiftClaim,
   subscribeOpenShift,
   getCancelRule,
   getEditRule,
   statusOf,
   weekdayOf,
   fmtDate,
-} from "../../../../services/openShiftService";
-import { getShiftConfig } from "../../../../services/shiftConfigService";
-import { fromPayload } from "../../shiftconfig/shiftConfigData";
-import { PAGE_SIZES, compareShifts } from "../openShiftData";
-import { matchesSearch } from "../../../../lib/searchUtils";
+  addDaysISO,
+} from "../../../../services/openShiftService.js";
+import { getShiftConfig } from "../../../../services/shiftConfigService.js";
+import { fromPayload } from "../../shiftconfig/shiftConfigData.js";
+import { PAGE_SIZES, compareShifts, getWeekLabel, getMondayOf, currentMondayISO } from "../openShiftData.js";
+import { matchesSearch } from "../../../../lib/searchUtils.js";
 
 const DEFAULT_FILTERS = { status: "all", q: "", role: "all" };
 
@@ -23,6 +26,15 @@ export function useOpenShifts() {
   const location = useLocation();
   const navigate = useNavigate();
   const fromSchedule = location.state?.shift;
+
+  // Tuần đang thao tác: ưu tiên từ location.state, URL query ?week=, hoặc ngày ca chuyển từ lịch, mặc định là tuần hiện tại
+  const [weekMonday, setWeekMonday] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    const fromParam = params.get("week");
+    const fromState = location.state?.weekMonday;
+    const fromShift = fromSchedule?.date ? getMondayOf(fromSchedule.date) : null;
+    return fromParam || fromState || fromShift || currentMondayISO();
+  });
 
   const [shifts, setShifts] = useState([]);
   const [catalog, setCatalog] = useState([]);
@@ -37,24 +49,34 @@ export function useOpenShifts() {
   const [cancelling, setCancelling] = useState(null);
   const [notice, setNotice] = useState(null);
 
+  // Điều hướng tuần
+  const handlePrevWeek = () => setWeekMonday((prev) => addDaysISO(prev, -7));
+  const handleNextWeek = () => setWeekMonday((prev) => addDaysISO(prev, 7));
+  const weekLabel = getWeekLabel(weekMonday);
+
   useEffect(() => {
-    Promise.all([getOpenShifts(), getShiftConfig().catch(() => ({}))])
+    setLoading(true);
+    Promise.all([
+      getOpenShifts({ week: weekMonday }),
+      getShiftConfig().catch(() => ({})),
+    ])
       .then(([list, cfg]) => {
         setShifts(list);
         setCatalog(fromPayload(cfg).shifts.filter((s) => s.status === "active"));
       })
       .catch(() => setLoadError("Không tải được danh sách ca trực mở."))
       .finally(() => setLoading(false));
+
     if (fromSchedule) navigate(location.pathname, { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [weekMonday]);
 
   useEffect(() => {
     const unsub = subscribeOpenShift(() => {
-      getOpenShifts().then((list) => setShifts(list)).catch(() => {});
+      getOpenShifts({ week: weekMonday }).then((list) => setShifts(list)).catch(() => {});
     });
     return unsub;
-  }, []);
+  }, [weekMonday]);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -63,7 +85,7 @@ export function useOpenShifts() {
   }, [notice]);
 
   const [prevFilterKey, setPrevFilterKey] = useState("");
-  const currentFilterKey = `${JSON.stringify(filters)}|${pageSize}`;
+  const currentFilterKey = `${JSON.stringify(filters)}|${pageSize}|${weekMonday}`;
   if (prevFilterKey !== currentFilterKey) {
     setPrevFilterKey(currentFilterKey);
     setPage(1);
@@ -72,12 +94,12 @@ export function useOpenShifts() {
   const act = async (fn, success) => {
     try {
       await fn();
-      setShifts(await getOpenShifts());
+      setShifts(await getOpenShifts({ week: weekMonday }));
       setNotice({ message: success, type: "success" });
       return true;
     } catch (err) {
       setNotice({
-        message: err.business ? err.message : "Không thực hiện được, vui lòng thử lại.",
+        message: err.business ? err.message : (err?.response?.data?.message || "Không thực hiện được, vui lòng thử lại."),
         type: "error",
       });
       return false;
@@ -85,9 +107,10 @@ export function useOpenShifts() {
   };
 
   const saveForm = async (payload) => {
+    const payloadWithWeek = { ...payload, week: weekMonday };
     const ok = await act(
-      () => (payload.id ? updateOpenShift(payload) : createOpenShift(payload)),
-      payload.id ? "Đã cập nhật ca trực mở." : "Đã mở ca trực mới."
+      () => (payloadWithWeek.id ? updateOpenShift(payloadWithWeek) : createOpenShift(payloadWithWeek)),
+      payloadWithWeek.id ? "Đã cập nhật ca trực mở." : "Đã mở ca trực mới."
     );
     if (ok) setForm(null);
   };
@@ -97,24 +120,50 @@ export function useOpenShifts() {
     if (ok) setCancelling(null);
   };
 
-  const baseFiltered = useMemo(() => {
-    return shifts.filter(
-      (s) =>
-        (filters.role === "all" ||
-          (s.roles ? s.roles.includes(filters.role) : (s.role === filters.role || s.roleTag === filters.role))) &&
-        matchesSearch(filters.q, [
-          s.shiftName,
-          s.role,
-          s.roleTag,
-          ...(Array.isArray(s.roles) ? s.roles : []),
-          fmtDate(s.date),
-          weekdayOf(s.date),
-          s.note,
-          ...s.claims.map((c) => c.name),
-          ...s.claims.map((c) => c.employeeId),
-        ])
+  const approveClaim = async (shiftId, registrationId) => {
+    const ok = await act(
+      () => approveOpenShiftClaim(shiftId, registrationId),
+      "Đã duyệt nhân viên nhận ca thành công và cập nhật lịch làm việc."
     );
-  }, [shifts, filters.q, filters.role]);
+    if (ok) setDetailId(null);
+    return ok;
+  };
+
+  const rejectClaim = async (shiftId, registrationId, reason) => {
+    const ok = await act(
+      () => rejectOpenShiftClaim(shiftId, registrationId, reason),
+      "Đã từ chối đăng ký nhận ca."
+    );
+    if (ok) setDetailId(null);
+    return ok;
+  };
+
+  const weekSunday = addDaysISO(weekMonday, 6);
+
+  const baseFiltered = useMemo(() => {
+    return shifts.filter((s) => {
+      // Giới hạn hiển thị ca trong tuần đang thao tác (Thứ Hai đến Chủ Nhật)
+      const d = (s.date || "").slice(0, 10);
+      if (d && (d < weekMonday || d > weekSunday)) return false;
+
+      if (filters.role !== "all") {
+        const matchRole = s.roles ? s.roles.includes(filters.role) : (s.role === filters.role || s.roleTag === filters.role);
+        if (!matchRole) return false;
+      }
+
+      return matchesSearch(filters.q, [
+        s.shiftName,
+        s.role,
+        s.roleTag,
+        ...(Array.isArray(s.roles) ? s.roles : []),
+        fmtDate(s.date),
+        weekdayOf(s.date),
+        s.note,
+        ...(s.claims || []).map((c) => c.name),
+        ...(s.claims || []).map((c) => c.employeeId),
+      ]);
+    });
+  }, [shifts, filters.q, filters.role, weekMonday, weekSunday]);
 
   const countOf = (tab) =>
     (tab === "all" ? baseFiltered : baseFiltered.filter((s) => statusOf(s) === tab)).length;
@@ -136,8 +185,11 @@ export function useOpenShifts() {
 
   const canClear = filters.q !== "" || filters.role !== "all" || filters.status !== "all";
   const openCount = useMemo(
-    () => shifts.filter((s) => statusOf(s) === "open").length,
-    [shifts]
+    () => shifts.filter((s) => {
+      const d = (s.date || "").slice(0, 10);
+      return (!d || (d >= weekMonday && d <= weekSunday)) && statusOf(s) === "open";
+    }).length,
+    [shifts, weekMonday, weekSunday]
   );
   const detail = shifts.find((s) => s.id === detailId) ?? null;
 
@@ -160,6 +212,11 @@ export function useOpenShifts() {
 
   return {
     fromSchedule,
+    weekMonday,
+    setWeekMonday,
+    handlePrevWeek,
+    handleNextWeek,
+    weekLabel,
     shifts,
     catalog,
     loading,
@@ -180,6 +237,8 @@ export function useOpenShifts() {
     notice,
     saveForm,
     confirmCancel,
+    approveClaim,
+    rejectClaim,
     countOf,
     rows,
     pageCount,

@@ -20,16 +20,19 @@ httpClient.interceptors.response.use(
     if (err.response?.status === 401) {
       const isLoginRequest = err.config?.url?.includes("/login");
       if (!isLoginRequest) {
-        if (typeof sessionStorage !== "undefined") {
+        const sentToken = String(err.config?.headers?.Authorization || "").replace(/^Bearer\s+/i, "");
+        if (typeof sessionStorage !== "undefined" && sessionStorage.getItem("token") === sentToken) {
           sessionStorage.removeItem("token");
           sessionStorage.removeItem("user");
         }
-        if (typeof localStorage !== "undefined") {
+        // Chỉ xóa localStorage nếu token hết hạn chính là token đang lưu ở đó
+        if (typeof localStorage !== "undefined" && localStorage.getItem("token") === sentToken) {
           localStorage.removeItem("token");
           localStorage.removeItem("user");
         }
         if (typeof window !== "undefined" && window.location.pathname !== "/login") {
-          window.location.href = "/login?expired=1";
+          window.location.href =
+            err.response?.data?.code === "SESSION_REPLACED" ? "/login?replaced=1" : "/login?expired=1";
         }
       }
     }
@@ -38,3 +41,15 @@ httpClient.interceptors.response.use(
 );
 
 export default httpClient;
+
+/** Chuyển đường dẫn tương đối của Backend (vd: /api/avatars/x.jpg) thành URL tuyệt đối để dùng trong <img> */
+export function resolveAssetUrl(url) {
+  if (!url || typeof url !== "string") return "";
+  if (/^(https?:|blob:|data:)/i.test(url)) return url;
+  try {
+    const origin = new URL(httpClient.defaults.baseURL, window.location.origin).origin;
+    return origin + (url.startsWith("/") ? url : "/" + url);
+  } catch {
+    return url;
+  }
+}

@@ -8,7 +8,7 @@ export const mockAssistantResponses = {
     blocks: [
       {
         type: "text",
-        text: "Xin chào! Tôi là Trợ lý AI Smart Scheduling. Tôi có thể giúp bạn giải đáp thắc mắc về lịch làm việc, quy chế đổi ca, định biên nhân sự hoặc tính toán lương.",
+        text: "Xin chào! Tôi là Trợ lý AI Smart Scheduling. Tôi có thể giúp bạn giải đáp thắc mắc về lịch làm việc, quy chế đổi ca, định biên nhân sự, chấm công và nghỉ phép.",
       },
       {
         type: "list",

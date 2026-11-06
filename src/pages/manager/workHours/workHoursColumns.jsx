@@ -14,7 +14,7 @@ export function getWorkHoursColumns({ onOpenDetail }) {
     {
       key: "employee",
       label: "Nhân viên",
-      render: (r) => <Person name={r.name} sub={`${r.employeeId} • ${roleLabel(r.roleTag)}`} />,
+      render: (r) => <Person name={r.name} avatar={r.avatar} sub={`${r.employeeId} • ${roleLabel(r.roleTag)}`} />,
     },
     { key: "shifts", label: "Số ca", align: "right", className: num, render: (r) => `${r.shiftCount} ca` },
     { key: "scheduled", label: "Theo lịch", align: "right", className: num, render: (r) => fmtHours(r.scheduledHours) },
@@ -31,8 +31,7 @@ export function getWorkHoursColumns({ onOpenDetail }) {
           <span className={`font-semibold ${r.diff > 0 ? "text-emerald-700" : "text-rose-700"}`}>{signed(r.diff)}h</span>
         ),
     },
-    { key: "night", label: "Ca đêm (x1.2)", align: "right", className: num, render: (r) => hoursOrZero(r.nightHours) },
-    { key: "holiday", label: "Ngày lễ (x1.5)", align: "right", className: num, render: (r) => hoursOrZero(r.holidayHours) },
+    { key: "holiday", label: "Ngày lễ", align: "right", className: num, render: (r) => hoursOrZero(r.holidayHours) },
     {
       key: "ratio",
       label: "Hoàn thành",
@@ -58,7 +57,6 @@ export function getWorkHoursFooter({ rows, totals, overallRatio }) {
     scheduled: fmtHours(totals.scheduledHours),
     actual: fmtHours(totals.actualHours),
     diff: `${signed(totals.diff)}h`,
-    night: fmtHours(totals.nightHours),
     holiday: fmtHours(totals.holidayHours),
     ratio: `${overallRatio}%`,
   };

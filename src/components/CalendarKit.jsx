@@ -586,7 +586,7 @@ export function WeekShiftGrid({
       : [
           { id: "morning", code: "morning", name: "Sáng", start: "06:00", end: "12:00", startTime: "06:00", endTime: "12:00" },
           { id: "afternoon", code: "afternoon", name: "Chiều", start: "12:00", end: "17:00", startTime: "12:00", endTime: "17:00" },
-          { id: "evening", code: "evening", name: "Tối", start: "17:00", end: "22:00", startTime: "17:00", endTime: "22:00" },
+          { id: "evening", code: "evening", name: "Tối", start: "17:00", end: "21:00", startTime: "17:00", endTime: "21:00" },
         ];
 
   const shouldShowLegend = showLegend !== undefined ? showLegend : !renderCell;

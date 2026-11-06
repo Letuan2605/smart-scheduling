@@ -7,12 +7,15 @@
  */
 
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { NotificationBell, MenuIcon } from "../components/NoticeKit";
 import { SidebarBrand } from "../components/SidebarBrand";
 import AppShell from "../components/AppShell";
+import FindInPage from "../components/FindInPage";
 import { MENU_GROUPS } from "../lib/menuConfig";
+import { getMyProfile, subscribeEmployees } from "../services/employeeService";
+import { resolveAssetUrl } from "../services/httpClient";
 import { getNow, isDemoNowActive, isDemoGpsActive, clearDemoNow } from "../lib/dateUtils";
 
 
@@ -85,12 +88,12 @@ function MenuLink({ item, collapsed }) {
       title={collapsed ? item.label : undefined}
       className={({ isActive }) =>
         `flex items-center rounded-xl px-3 py-2.5 text-[14px] transition-colors outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]/20 ${
-          collapsed ? "gap-0 md:justify-center md:px-0" : "gap-3"
+          collapsed ? "gap-0 lg:justify-center lg:px-0" : "gap-3"
         } ${isActive ? ACTIVE_PILL : IDLE_PILL}`
       }
     >
       <MenuIcon name={item.icon} size={18} />
-      <span className={collapsed ? "md:hidden" : ""}>{item.label}</span>
+      <span className={collapsed ? "lg:hidden" : ""}>{item.label}</span>
     </NavLink>
   );
 }
@@ -112,20 +115,20 @@ function MenuGroup({ item, collapsed, isOpen, onToggle }) {
         aria-expanded={isOpen}
         title={collapsed ? item.label : undefined}
         className={`flex w-full items-center rounded-xl px-3 py-2.5 text-left text-[14px] transition-colors outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]/20 cursor-pointer ${
-          collapsed ? "justify-center md:px-0" : "justify-between"
+          collapsed ? "justify-center lg:px-0" : "justify-between"
         } ${active ? "font-semibold text-[#0F172A]" : IDLE_PILL}`}
       >
         <span className={`flex items-center ${collapsed ? "gap-0" : "gap-3"}`}>
           <MenuIcon name={item.icon} size={18} />
-          <span className={collapsed ? "md:hidden" : ""}>{item.label}</span>
+          <span className={collapsed ? "lg:hidden" : ""}>{item.label}</span>
         </span>
-        <span className={collapsed ? "md:hidden" : ""}>
+        <span className={collapsed ? "lg:hidden" : ""}>
           <Chevron open={isOpen} />
         </span>
       </button>
 
       {isOpen && (
-        <div className={`ml-[21px] mt-1 flex flex-col gap-0.5 border-l-2 border-[#CBE3F0] pl-3 ${collapsed ? "md:hidden" : ""}`}>
+        <div className={`ml-[21px] mt-1 flex flex-col gap-0.5 border-l-2 border-[#CBE3F0] pl-3 ${collapsed ? "lg:hidden" : ""}`}>
           {item.children.map((c) => (
             <NavLink
               key={c.to}
@@ -184,7 +187,7 @@ function findActiveGroupName(path) {
 }
 
 export default function ManagerLayout() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
@@ -194,6 +197,28 @@ export default function ManagerLayout() {
     logout();
     navigate("/login", { replace: true });
   };
+
+  // Nạp ảnh đại diện cho góc trên phải (và cập nhật khi hồ sơ thay đổi)
+  useEffect(() => {
+    let cancelled = false;
+    const loadAvatar = () => {
+      getMyProfile()
+        .then((res) => {
+          if (cancelled) return;
+          const raw = res?.avatar_url ?? res?.avatarUrl ?? res?.hinh_anh ?? res?.avatar ?? "";
+          const url = resolveAssetUrl(typeof raw === "string" ? raw : "");
+          if (url !== (user?.avatarUrl || "")) updateUser({ avatarUrl: url, avatar_url: url });
+        })
+        .catch(() => {});
+    };
+    loadAvatar();
+    const unsub = subscribeEmployees?.(loadAvatar);
+    return () => {
+      cancelled = true;
+      if (typeof unsub === "function") unsub();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   // Accordion state: chỉ 1 nhóm mở tại một thời điểm (chuỗi khóa nhóm hoặc null)
   const [openGroup, setOpenGroup] = useState(() => findActiveGroupName(pathname));
@@ -222,13 +247,13 @@ export default function ManagerLayout() {
   const sidebarContent = (
     <div className="flex h-full flex-col min-h-0">
       {/* Đầu sidebar: Brand Block Manager + Nút đóng trên Mobile */}
-      <div className={`flex h-[72px] shrink-0 items-center justify-between border-b border-slate-100 px-4 transition-all ${collapsed ? "md:justify-center md:px-0" : ""}`}>
+      <div className={`flex h-[72px] shrink-0 items-center justify-between border-b border-slate-100 px-4 transition-all ${collapsed ? "lg:justify-center lg:px-0" : ""}`}>
         <SidebarBrand
           subtitle="CỔNG QUẢN LÝ"
           collapsed={collapsed}
           to="/manager/dashboard"
         />
-        <IconButton label="Đóng menu" onClick={() => setMobileOpen(false)} className="md:hidden">
+        <IconButton label="Đóng menu" onClick={() => setMobileOpen(false)} className="lg:hidden">
           <svg {...svgProps} className="h-5 w-5">
             <path d="M18 6 6 18M6 6l12 12" />
           </svg>
@@ -238,7 +263,7 @@ export default function ManagerLayout() {
       <nav className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden px-3.5 pb-4 pt-2 [scrollbar-width:thin]">
         {MENU_GROUPS.map((g) => (
           <div key={g.title} className="flex flex-col gap-1">
-            <p className={`px-3 pb-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider ${collapsed ? "md:hidden" : ""}`}>
+            <p className={`px-3 pb-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider ${collapsed ? "lg:hidden" : ""}`}>
               {g.title}
             </p>
             {g.items.map((m) =>
@@ -273,7 +298,7 @@ export default function ManagerLayout() {
             <path d="m16 17 5-5-5-5" />
             <path d="M21 12H9" />
           </svg>
-          <span className={collapsed ? "md:hidden" : ""}>Đăng xuất</span>
+          <span className={collapsed ? "lg:hidden" : ""}>Đăng xuất</span>
         </button>
       </div>
     </div>
@@ -287,7 +312,7 @@ export default function ManagerLayout() {
       onMobileClose={() => setMobileOpen(false)}
       headerLeft={
         <>
-          <IconButton label="Mở menu" onClick={() => setMobileOpen(true)} className="md:hidden">
+          <IconButton label="Mở menu" onClick={() => setMobileOpen(true)} className="lg:hidden">
             <svg {...svgProps} className="h-5 w-5">
               <path d="M4 6h16M4 12h16M4 18h16" />
             </svg>
@@ -295,7 +320,7 @@ export default function ManagerLayout() {
           <IconButton
             label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
             onClick={() => setCollapsed((c) => !c)}
-            className="hidden md:grid"
+            className="hidden lg:grid"
           >
             <svg {...svgProps} className="h-5 w-5">
               <rect x="3" y="4" width="18" height="16" rx="3" />
@@ -322,37 +347,30 @@ export default function ManagerLayout() {
           )}
         </>
       }
-      headerSearch={
-        <div className="relative w-full">
-          <svg
-            {...svgProps}
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-          <input
-            type="search"
-            placeholder="Tìm kiếm nhanh..."
-            className="h-9 w-full rounded-full border border-slate-200 bg-white pl-10 pr-4 text-[13.5px] outline-none placeholder:text-slate-400 focus:border-[#0F172A] focus:ring-2 focus:ring-[#0F172A]/10 transition-all shadow-2xs"
-          />
-        </div>
-      }
+      headerSearch={<FindInPage />}
       headerRight={
         <>
           <NotificationBell />
 
-          <div className="flex items-center gap-2 pl-1">
-            <span
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[13px] font-bold bg-[#CBE3F0] text-[#0F172A] shadow-2xs"
-              title={`${user?.name || "Quản lý"}`}
-            >
-              {initials(user?.name)}
-            </span>
+          <Link
+            to="/manager/profile"
+            title="Thông tin cá nhân"
+            className="flex items-center gap-2 rounded-full py-0.5 pl-1 pr-2 transition-colors hover:bg-slate-100 outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]/20"
+          >
+            {user?.avatarUrl ? (
+              <img src={user.avatarUrl} alt={user?.name || "Quản lý"} onError={() => updateUser({ avatarUrl: "", avatar_url: "" })} className="h-9 w-9 shrink-0 rounded-full object-cover shadow-2xs" />
+            ) : (
+              <span
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[13px] font-bold bg-[#CBE3F0] text-[#0F172A] shadow-2xs"
+                title={`${user?.name || "Quản lý"}`}
+              >
+                {initials(user?.name)}
+              </span>
+            )}
             <span className="hidden sm:inline-block text-[14px] font-medium text-slate-800 truncate max-w-[140px]">
               {user?.name || "Quản lý"}
             </span>
-          </div>
+          </Link>
         </>
       }
     >

@@ -52,6 +52,19 @@ export function stripAccents(str) {
 }
 
 /**
+ * Định dạng tên ca làm việc: Nếu tên ca đã bắt đầu bằng "Ca " (không phân biệt hoa thường)
+ * thì giữ nguyên, ngược lại thêm "Ca " phía trước.
+ */
+export function formatShiftName(name) {
+  if (!name) return "";
+  const str = String(name).trim();
+  if (/^ca(\s+|$)/i.test(str)) {
+    return str;
+  }
+  return `Ca ${str}`;
+}
+
+/**
  * Sinh mật khẩu tạm thời ngẫu nhiên (chữ + số, tối thiểu 8 ký tự)
  */
 export function generateTempPassword(length = 10) {
@@ -108,6 +121,7 @@ export default {
   fmtHours,
   initialsOf,
   stripAccents,
+  formatShiftName,
   generateTempPassword,
   formatRelativeTime,
 };

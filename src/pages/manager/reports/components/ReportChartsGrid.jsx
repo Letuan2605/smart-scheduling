@@ -13,17 +13,25 @@ import {
 } from "recharts";
 import { AXIS_TICK, GRID_COLOR, PIE_COLORS, fmtNum, fmtMoney } from "../reportData";
 
-function ChartCard({ title, subtitle, children }) {
+// Màu cố định theo trạng thái để không đổi khi có trạng thái bằng 0 bị ẩn
+const ATTENDANCE_COLORS = { "Đúng giờ": "#6EE7B7", "Đi trễ": "#FCD34D", "Vắng mặt": "#FDA4AF" };
+
+function ChartCard({ title, subtitle, empty = false, emptyText = "Chưa có dữ liệu trong kỳ này", children }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4">
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4">
       <div className="mb-3">
         <h2 className="text-[15px] font-semibold text-slate-900">{title}</h2>
         {subtitle && <p className="text-[13px] text-slate-600">{subtitle}</p>}
       </div>
-      <div className="h-60">
-        <ResponsiveContainer width="100%" height="100%">
-          {children}
-        </ResponsiveContainer>
+      {/* Chiều cao cố định bằng style để biểu đồ luôn có kích thước, không phụ thuộc class CSS */}
+      <div style={{ height: 240, width: "100%", minWidth: 0 }}>
+        {empty ? (
+          <div className="flex h-full items-center justify-center rounded-lg bg-slate-50 text-[13px] text-slate-500">{emptyText}</div>
+        ) : (
+          <ResponsiveContainer width="100%" height={240} minWidth={0} initialDimension={{ width: 320, height: 240 }}>
+            {children}
+          </ResponsiveContainer>
+        )}
       </div>
     </section>
   );
@@ -32,11 +40,15 @@ function ChartCard({ title, subtitle, children }) {
 export default function ReportChartsGrid({ overview }) {
   if (!overview || overview.empty) return null;
 
+  const payrollData = (overview.charts?.payrollPerEmployee || []).filter((r) => Number(r.total) > 0);
+  const hoursData = overview.charts?.hoursPerEmployee || [];
+  const attendanceData = (overview.charts?.attendance || []).filter((r) => Number(r.value) > 0);
+
   return (
-    <div className="grid gap-4 border-b border-slate-200 py-5 lg:grid-cols-3">
+    <div className="grid min-w-0 gap-4 border-b border-slate-200 py-5 lg:grid-cols-3">
       {/* 1. Chi phí lương */}
-      <ChartCard title="Chi phí lương theo nhân viên" subtitle={overview.periodLabel}>
-        <BarChart data={overview.charts.payrollPerEmployee}>
+      <ChartCard title="Chi phí lương theo nhân viên" subtitle={overview.periodLabel} empty={payrollData.length === 0} emptyText="Chưa có chi phí lương trong kỳ này">
+        <BarChart data={payrollData}>
           <CartesianGrid stroke={GRID_COLOR} vertical={false} />
           <XAxis
             dataKey="name"
@@ -59,8 +71,8 @@ export default function ReportChartsGrid({ overview }) {
       </ChartCard>
 
       {/* 2. Giờ làm */}
-      <ChartCard title="Giờ theo lịch so với giờ thực tế" subtitle={overview.periodLabel}>
-        <BarChart data={overview.charts.hoursPerEmployee}>
+      <ChartCard title="Giờ theo lịch so với giờ thực tế" subtitle={overview.periodLabel} empty={hoursData.length === 0}>
+        <BarChart data={hoursData}>
           <CartesianGrid stroke={GRID_COLOR} vertical={false} />
           <XAxis
             dataKey="name"
@@ -83,10 +95,10 @@ export default function ReportChartsGrid({ overview }) {
       </ChartCard>
 
       {/* 3. Tình hình chấm công */}
-      <ChartCard title="Tình hình chấm công" subtitle={overview.periodLabel}>
+      <ChartCard title="Tình hình chấm công" subtitle={overview.periodLabel} empty={attendanceData.length === 0} emptyText="Chưa có ca chấm công trong kỳ này">
         <PieChart>
           <Pie
-            data={overview.charts.attendance}
+            data={attendanceData}
             dataKey="value"
             nameKey="name"
             innerRadius={55}
@@ -94,8 +106,8 @@ export default function ReportChartsGrid({ overview }) {
             paddingAngle={2}
             stroke="none"
           >
-            {overview.charts.attendance.map((_, i) => (
-              <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+            {attendanceData.map((d, i) => (
+              <Cell key={i} fill={ATTENDANCE_COLORS[d.name] || PIE_COLORS[i % PIE_COLORS.length]} />
             ))}
           </Pie>
           <Tooltip formatter={(v, n) => [`${v} ca`, n]} />

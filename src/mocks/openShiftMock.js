@@ -3,7 +3,10 @@
  * Dữ liệu ca trực mở mẫu (Static Mock Data) + Quy tắc kiểm tra form cơ bản
  */
 
-export const ROLES = ["Pha chế", "Thu ngân", "Phục vụ"];
+import { STANDARD_ROLES } from "../services/shiftConfigService.js";
+
+// Dùng chung kho vai trò (tự cập nhật khi thêm/sửa/xóa vai trò)
+export const ROLES = STANDARD_ROLES;
 export const MAX_NEEDED = 10;
 export const MAX_NOTE = 250;
 
@@ -48,9 +51,12 @@ export const startOf = (s) => {
 
 export const statusOf = (s, now = new Date()) => {
   if (!s) return "open";
-  if (s.cancelled) return "cancelled";
-  const count = s.claims?.length || 0;
-  if (count >= s.needed) return "filled";
+  if (s.cancelled || s.status === "cancelled") return "cancelled";
+  // Chỉ tính các đăng ký đã được duyệt (approved) hoặc đã nhận (claimed), không tính pending
+  const approvedCount = s.claimed !== undefined && s.claimed !== null
+    ? Number(s.claimed)
+    : (s.claims || []).filter((c) => c.status === "approved" || c.status === "claimed").length;
+  if (approvedCount >= s.needed || s.status === "filled") return "filled";
   if (s.date && s.startTime) {
     const shiftStart = startOf(s);
     if (!isNaN(shiftStart.getTime()) && shiftStart <= now) return "closed";
@@ -59,21 +65,22 @@ export const statusOf = (s, now = new Date()) => {
 };
 
 export const getCancelRule = (s) => {
-  if (s.cancelled) return { allowed: false, reason: "Ca này đã bị hủy trước đó." };
-  if ((s.claims?.length || 0) > 0)
-    return { allowed: false, reason: "Không thể hủy ca khi đã có nhân viên đăng ký nhận." };
+  if (s.cancelled || s.status === "cancelled") return { allowed: false, reason: "Ca này đã bị hủy trước đó." };
+  const approvedCount = (s.claims || []).filter((c) => c.status === "approved" || c.status === "claimed").length;
+  if (approvedCount > 0 || (s.claimed || 0) > 0)
+    return { allowed: false, reason: "Không thể hủy ca khi đã có nhân viên được duyệt nhận ca." };
   return { allowed: true };
 };
 
 export const getEditRule = (s) => {
-  if (s.cancelled) return { allowed: false, reason: "Không thể sửa ca đã bị hủy." };
-  const count = s.claims?.length || 0;
-  if (count > 0) {
+  if (s.cancelled || s.status === "cancelled") return { allowed: false, reason: "Không thể sửa ca đã bị hủy." };
+  const approvedCount = (s.claims || []).filter((c) => c.status === "approved" || c.status === "claimed").length;
+  if (approvedCount > 0 || (s.claimed || 0) > 0) {
     return {
       allowed: true,
       locked: true,
       reason: "Đã có người nhận ca: chỉ được sửa số lượng cần tuyển và ghi chú.",
-      minNeeded: count,
+      minNeeded: Math.max(approvedCount, s.claimed || 0),
     };
   }
   return { allowed: true, locked: false };

@@ -22,6 +22,8 @@ export default function LeaveDetailModal({
   req,
   candidates,
   loading,
+  suggested,
+  onSuggest,
   onClose,
   onApprove,
   onReject,
@@ -33,7 +35,7 @@ export default function LeaveDetailModal({
   if (!req) return null;
   const { status } = req;
   const suggesting = (status === "pending" || status === "approved") && !req.openShiftCreated;
-  const canPick = status === "approved";
+  const canPick = status === "approved" || status === "pending";
 
   return (
     <div
@@ -98,6 +100,11 @@ export default function LeaveDetailModal({
                   </p>
                 )}
               </div>
+              {suggesting && suggested && !loading && (
+                <Button type="button" variant="outline" size="sm" className="shrink-0 whitespace-nowrap" onClick={onSuggest}>
+                  Gợi ý lại
+                </Button>
+              )}
               {status === "approved" && !req.openShiftCreated && (
                 <Button
                   type="button"
@@ -117,43 +124,80 @@ export default function LeaveDetailModal({
               <Notice>
                 <b>{req.replacementName}</b> đã xác nhận nhận ca lúc {req.replacementAssignedAt}.
               </Notice>
+            ) : status === "replacement_accepted" ? (
+              <div className="space-y-3 rounded-lg border border-cyan-200 bg-cyan-50/50 p-4">
+                <div className="flex items-start gap-2.5">
+                  <span className="inline-block mt-1 h-2.5 w-2.5 rounded-full bg-cyan-600 shrink-0" />
+                  <div>
+                    <p className="text-[14.5px] font-semibold text-slate-900">
+                      Nhân viên đã đồng ý nhận thay ca
+                    </p>
+                    <p className="text-[13.5px] text-slate-600 mt-1">
+                      <b>{req.replacementName}</b> ({req.replacementRole}) đã đồng ý nhận thay ca này. Ca trực sẽ chính thức được chuyển sang cho nhân viên khi bạn nhấn nút <b>&quot;Phê duyệt&quot;</b> đơn xin nghỉ.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-cyan-100">
+                  <Button type="button" variant="outline" size="sm" onClick={onCancelRequest}>
+                    Hủy lời mời, chọn người khác
+                  </Button>
+                </div>
+              </div>
             ) : status === "replacement_pending" ? (
-              <div className="space-y-3 rounded-lg border border-slate-300 p-4">
-                <p className="text-[15px] text-slate-900">
-                  Đã gửi đề nghị cho <b>{req.replacementName}</b> ({req.replacementRole}) lúc {req.replacementRequestedAt}. Ca này chưa có người thay cho tới khi {req.replacementName} xác nhận.
-                </p>
-                <div className="flex flex-wrap justify-end gap-2">
+              <div className="space-y-3 rounded-lg border border-violet-200 bg-violet-50/40 p-4">
+                <div className="flex items-start gap-2.5">
+                  <span className="inline-block mt-1 h-2.5 w-2.5 rounded-full bg-violet-600 shrink-0" />
+                  <div>
+                    <p className="text-[14.5px] font-semibold text-slate-900">
+                      Đang chờ nhân viên xác nhận nhận ca
+                    </p>
+                    <p className="text-[13.5px] text-slate-600 mt-1">
+                      Hệ thống đã gửi email thông báo cho <b>{req.replacementName}</b> ({req.replacementRole}) lúc {req.replacementRequestedAt}. Ca làm việc vẫn được giữ cho đến khi nhân viên tự xác nhận hoặc từ chối trên tài khoản cá nhân.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-violet-100">
                   <Button type="button" variant="outline" size="sm" onClick={onCancelRequest}>
                     Rút đề nghị, chọn người khác
                   </Button>
-                  <Button type="button" variant="outline" size="sm" onClick={() => onRespond(false)}>
-                    Người thay từ chối
-                  </Button>
-                  <Button type="button" size="sm" onClick={() => onRespond(true)}>
-                    Người thay đã nhận
-                  </Button>
                 </div>
-                <p className="text-[13px] text-slate-600">
-                  Hai nút “Người thay…” để giả lập phản hồi của nhân viên khi chưa có ứng dụng phía nhân viên.
-                </p>
               </div>
             ) : req.openShiftCreated ? (
               <Notice>Ca trực mở đã được đăng, đang chờ nhân viên khác nhận ca.</Notice>
             ) : loading ? (
               <Loading text="AI đang phân tích lịch rảnh và kỹ năng..." />
+            ) : suggesting && !suggested ? (
+              <div className="space-y-3 rounded-lg border border-dashed border-slate-300 bg-slate-50/60 p-5 text-center">
+                <p className="text-[14.5px] font-semibold text-slate-900">Chưa có gợi ý người thay</p>
+                <p className="text-[13.5px] text-slate-600">
+                  Bấm nút bên dưới để AI phân tích kỹ năng, lịch rảnh và giới hạn 40 giờ/tuần, sau đó đề xuất người thay phù hợp.
+                </p>
+                <Button type="button" size="md" onClick={onSuggest}>
+                  Gợi ý người thay bằng AI
+                </Button>
+              </div>
             ) : (
               <>
                 {!canPick && <Notice>Hãy phê duyệt đơn trước. Sau đó mới gửi đề nghị cho người thay.</Notice>}
-                <ul className="space-y-3">
-                  {candidates.map((c, i) => (
-                    <LeaveCandidateItem
-                      key={c.id}
-                      cand={c}
-                      best={i === 0}
-                      onPick={canPick ? onPick : undefined}
-                    />
-                  ))}
-                </ul>
+                {canPick && candidates.length === 0 ? (
+                  <Notice>Không có nhân viên phù hợp thỏa mãn các điều kiện nhận ca.</Notice>
+                ) : (
+                  <ul className="space-y-3">
+                    {candidates.map((c, i) => (
+                      <LeaveCandidateItem
+                        key={c.id}
+                        cand={c}
+                        best={i === 0}
+                        onPick={canPick ? onPick : undefined}
+                      />
+                    ))}
+                  </ul>
+                )}
+                {suggested && candidates.length > 0 && (
+                  <p className="text-center text-[11.5px] text-slate-500">
+                    AI có thể mắc lỗi. Gợi ý chỉ mang tính tham khảo, hãy kiểm tra và xác thực kỹ trước khi chọn người thay. Quyết định cuối cùng thuộc về người thực hiện.
+                  </p>
+                )}
               </>
             )}
           </div>
@@ -161,7 +205,7 @@ export default function LeaveDetailModal({
 
         {/* Chân thẻ */}
         <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-3">
-          {req.status === "pending" && (
+          {(req.status === "pending" || req.status === "replacement_accepted") && (
             <>
               <Button type="button" variant="outline" size="lg" onClick={() => onReject(req)}>
                 Từ chối

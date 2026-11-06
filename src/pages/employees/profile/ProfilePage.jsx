@@ -22,7 +22,8 @@ import { useAuth } from "../../../context/AuthContext";
 import {
   getMyProfile,
   updateMyProfile,
-  update as updateEmployee,
+  uploadMyAvatar,
+  removeMyAvatar,
 } from "../../../services/employeeService";
 import { PageHeader, PageCard } from "../../../components/PageKit";
 import { Button } from "../../../components/FormKit";
@@ -33,12 +34,17 @@ import {
   normalizeProfile,
 } from "./profileHelpers";
 import { validatePhone, validateAddress } from "../../../lib/validators";
-import { CancelEditModal, ChangePasswordModal } from "./ProfileModals";
+import { CancelEditModal, ChangePasswordModal, ChangeEmailModal } from "./ProfileModals";
 
 export default function ProfilePage() {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const isManagerView = user?.role === "manager";
+  const profilePath = isManagerView ? "/manager/profile" : "/employees/profile";
+  const crumbs = isManagerView
+    ? [{ label: "Tổng quan", to: "/manager/dashboard" }, { label: "Thông tin cá nhân" }]
+    : [{ label: "Cá nhân", to: "/employees" }, { label: "Thông tin cá nhân" }];
   const fileInputRef = useRef(null);
 
   const [profile, setProfile] = useState(null);
@@ -58,6 +64,7 @@ export default function ProfilePage() {
   const [feedback, setFeedback] = useState(null);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [showEmailModal, setShowEmailModal] = useState(false);
 
   // US07: Staff chỉ xem hồ sơ của chính mình
   const queryId = searchParams.get("id") || searchParams.get("employeeId");
@@ -156,7 +163,7 @@ export default function ProfilePage() {
       setPhoneError(phoneCheck.error);
       return;
     }
-    const addressCheck = validateAddress(address, { required: false, maxLength: 200 });
+    const addressCheck = validateAddress(address, { required: false, maxLength: 255 });
     if (!addressCheck.valid) {
       setAddressError(addressCheck.error);
       return;
@@ -164,25 +171,26 @@ export default function ProfilePage() {
 
     setSaving(true);
     try {
-      const updates = { phone: phoneCheck.value, address: addressCheck.value, avatar: avatarFile, avatar_url: avatarPreview };
-      const res = await updateMyProfile(updates, user);
-      const updated = normalizeProfile(res, user);
-      const empId = user?.employeeId || user?.id;
-      if (empId) {
-        try {
-          await updateEmployee(empId, { phone: phoneCheck.value, address: addressCheck.value, avatar: avatarPreview });
-        } catch { /* ignore */ }
+      let res = await updateMyProfile({ phone: phoneCheck.value, address: addressCheck.value });
+      // Ảnh đại diện: tải file mới lên, hoặc gỡ ảnh nếu người dùng bấm "Gỡ ảnh"
+      if (avatarFile) {
+        res = await uploadMyAvatar(avatarFile);
+      } else if (!avatarPreview && profile?.avatarUrl) {
+        res = await removeMyAvatar();
       }
+      const updated = normalizeProfile(res, user);
       setProfile(updated);
       setPhone(updated.phone);
       setAddress(updated.address);
       setAvatarPreview(updated.avatarUrl);
       setAvatarFile(null);
       setEditing(false);
+      updateUser({ avatar_url: updated.avatarUrl, avatarUrl: updated.avatarUrl, phone: updated.phone, address: updated.address });
       setFeedback({ type: "success", text: "Cập nhật thành công" });
       if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (err) {
-      setFeedback({ type: "error", text: err?.message || "Không thể cập nhật hồ sơ." });
+      const msg = err.response?.data?.message || err?.message || "Không thể cập nhật hồ sơ.";
+      setFeedback({ type: "error", text: msg });
     } finally {
       setSaving(false);
     }
@@ -193,7 +201,7 @@ export default function ProfilePage() {
       <div className={STAFF_LAYOUT.blockGap}>
         {/* ===== TIÊU ĐỀ TRANG TỪ CHỐI QUYỀN ===== */}
         <PageHeader
-          breadcrumbs={[{ label: "Cá nhân", to: "/employees" }, { label: "Thông tin cá nhân" }]}
+          breadcrumbs={crumbs}
           icon="user"
           title="Thông tin cá nhân"
           subtitle="Xem thông tin của bạn và cập nhật thông tin liên hệ."
@@ -204,7 +212,7 @@ export default function ProfilePage() {
             <AlertCircle className="mx-auto h-12 w-12 text-rose-500" />
             <h3 className="text-lg font-bold text-slate-900">Bạn không có quyền xem hồ sơ này</h3>
             <p className="text-sm text-slate-500">Bạn chỉ có thể xem và chỉnh sửa thông tin hồ sơ của chính mình.</p>
-            <Button variant="primary" size="md" className="mt-2" onClick={() => navigate("/employees/profile")}>
+            <Button variant="primary" size="md" className="mt-2" onClick={() => navigate(profilePath)}>
               Về hồ sơ của tôi
             </Button>
           </div>
@@ -245,7 +253,7 @@ export default function ProfilePage() {
 
       {/* ===== TIÊU ĐỀ TRANG VÀ NÚT THAO TÁC ===== */}
       <PageHeader
-        breadcrumbs={[{ label: "Cá nhân", to: "/employees" }, { label: "Thông tin cá nhân" }]}
+        breadcrumbs={crumbs}
         icon="user"
         title="Thông tin cá nhân"
         subtitle="Xem thông tin của bạn và cập nhật thông tin liên hệ."
@@ -261,6 +269,16 @@ export default function ProfilePage() {
                 disabled={loading || !profile}
               >
                 Đổi mật khẩu
+              </Button>
+              <Button
+                variant="outline"
+                size="md"
+                className="h-10 border-[#CBE3F0] text-slate-700 bg-white hover:bg-slate-50"
+                icon={<Mail size={16} />}
+                onClick={() => setShowEmailModal(true)}
+                disabled={loading || !profile}
+              >
+                Đổi email
               </Button>
               <Button
                 variant="primary"
@@ -344,11 +362,10 @@ export default function ProfilePage() {
               <div className="space-y-3">
                 <ReadOnlyField label="Mã nhân viên" value={profile.employeeId} icon={UserRound} />
                 <ReadOnlyField label="Họ và tên" value={profile.fullName} icon={UserRound} />
-                <ReadOnlyField label="Email" value={profile.email} icon={Mail} />
                 <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 select-none cursor-default">
-                  <p className="text-[12px] font-medium text-slate-500">Vị trí / Vai trò (Role_Tag)</p>
+                  <p className="text-[12px] font-medium text-slate-500">Vị trí</p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {(profile.roles && profile.roles.length > 0 ? profile.roles : [profile.roleTag || "Nhân viên"]).map((r) => (
+                    {(profile.roles && profile.roles.length > 0 ? profile.roles : [profile.roleTag || "Chưa cập nhật"]).map((r) => (
                       <span
                         key={r}
                         className="inline-flex items-center rounded-lg bg-[#CBE3F0] px-2.5 py-1 text-[13px] font-semibold text-[#0F172A]"
@@ -430,6 +447,8 @@ export default function ProfilePage() {
                     </div>
                   )}
                 </div>
+
+                <ReadOnlyField label="Email đăng nhập" value={profile.email} icon={Mail} />
               </div>
             </div>
           </form>
@@ -441,6 +460,17 @@ export default function ProfilePage() {
         open={showCancelModal}
         onClose={() => setShowCancelModal(false)}
         onConfirm={confirmCancel}
+      />
+
+      {/* ===== MODAL ĐỔI EMAIL ===== */}
+      <ChangeEmailModal
+        open={showEmailModal}
+        currentEmail={profile?.email}
+        onClose={() => setShowEmailModal(false)}
+        onSuccess={(res) => {
+          setShowEmailModal(false);
+          setFeedback({ type: "success", text: res?.message || "Đã gửi liên kết xác nhận tới email hiện tại của bạn." });
+        }}
       />
 
       {/* ===== MODAL ĐỔI MẬT KHẨU (US02) ===== */}

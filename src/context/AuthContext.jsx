@@ -7,6 +7,7 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import {
   getSession,
+  isSessionExpired,
   saveSession,
   clearSession,
   login as serviceLogin,
@@ -50,6 +51,25 @@ export function AuthProvider({ children }) {
     }
   }, [user]);
 
+  // Hết 3 giờ kể từ lúc đăng nhập: tự đăng xuất và chuyển về trang đăng nhập (kiểm tra mỗi 30 giây và khi quay lại tab)
+  useEffect(() => {
+    if (!user) return undefined;
+    const check = () => {
+      if (isSessionExpired()) {
+        serviceLogout();
+        setUser(null);
+        window.location.href = "/login?expired=1";
+      }
+    };
+    const id = setInterval(check, 30_000);
+    document.addEventListener("visibilitychange", check);
+    check();
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [user]);
+
   // Lưu phiên sau khi đăng nhập thành công
   const saveLogin = ({ user: newUser, token }, rememberMe = false) => {
     saveSession(newUser, token, rememberMe);
@@ -79,8 +99,26 @@ export function AuthProvider({ children }) {
     setUser((prev) => (prev ? { ...prev, mustChangePassword: false } : null));
   };
 
+  // Cập nhật thông tin hiển thị (email, ảnh đại diện...) sau khi sửa hồ sơ, đồng bộ vào phiên đã lưu
+  const updateUser = (patch) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...patch };
+      try {
+        const session = getSession();
+        if (session?.token) {
+          const remember = typeof localStorage !== "undefined" && localStorage.getItem("rememberMe") === "true";
+          saveSession(next, session.token, remember);
+        }
+      } catch {
+        // Bỏ qua lỗi lưu phiên
+      }
+      return next;
+    });
+  };
+
   return (
-    <AuthContext.Provider value={{ user, saveLogin, login, logout, completePasswordChange }}>
+    <AuthContext.Provider value={{ user, saveLogin, login, logout, completePasswordChange, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

@@ -5,6 +5,9 @@ import { SHIFT_COLORS } from "../../../lib/shiftColors";
 export const PERIODS = [
   { value: "week", label: "Tuần này" },
   { value: "month", label: "Tháng này" },
+  { value: "last_month", label: "Tháng trước" },
+  { value: "quarter", label: "Quý này" },
+  { value: "year", label: "Năm nay" },
   { value: "range", label: "Tùy chọn" },
 ];
 
