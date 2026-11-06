@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'ai_chatbox' => [
+        'url' => env('AI_CHATBOX_URL', 'http://127.0.0.1:8100'),
+        'token' => env('AI_CHATBOX_TOKEN'),
+        'timeout' => (int) env('AI_CHATBOX_TIMEOUT', 65),
+    ],
+
 ];

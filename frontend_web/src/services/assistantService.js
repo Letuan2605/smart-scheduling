@@ -3,11 +3,10 @@
 // US31 - Dịch vụ Trợ lý AI hội thoại (Manager)
 // =============================================================================
 
-import { mockAssistantReply } from "../mocks/assistantMock.js";
+import httpClient from "./httpClient.js";
 
-export const IS_MOCK = true;
-export const TIMEOUT_MS = 20000;
-
+export const IS_MOCK = false;
+export const TIMEOUT_MS = 70000;
 
 export const ROUTES = {
   dashboard: "/manager/dashboard",
@@ -35,9 +34,25 @@ const blockText = (b) =>
   : "";
 export const blocksToText = (blocks = []) => blocks.map(blockText).filter(Boolean).join(" ");
 
-export async function askAssistant(question) {
-  // BACKEND: Gọi API POST /api/assistant/chat gửi lịch sử trò chuyện và câu hỏi tới mô hình AI LLM
-  return mockAssistantReply(question);
+export async function askAssistant(question, history = []) {
+  try {
+    const response = await httpClient.post(
+      "/assistant/chat",
+      { question, history },
+      { timeout: TIMEOUT_MS },
+    );
+    return response.data?.data ?? response.data;
+  } catch (error) {
+    if (error instanceof AssistantError) throw error;
+
+    const status = error?.response?.status;
+    const code = error?.code === "ECONNABORTED"
+      ? "timeout"
+      : status === 429
+        ? "rate_limit"
+        : "unavailable";
+    throw new AssistantError(code);
+  }
 }
 
 export default {

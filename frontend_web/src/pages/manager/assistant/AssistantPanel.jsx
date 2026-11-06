@@ -81,6 +81,7 @@ export default function AssistantPanel({ suggestions = [] }) {
             <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
               Trợ lý AI
               {IS_MOCK && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-medium text-amber-800">Dữ liệu mẫu</span>}
+              {!IS_MOCK && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[12px] font-medium text-emerald-800">Gemini · ai_db</span>}
             </h2>
             <p className="text-[13px] text-slate-500">Hỏi nhanh về giờ làm, chấm công, lương hoặc xếp lịch. AI chỉ phân tích và gợi ý.</p>
           </div>

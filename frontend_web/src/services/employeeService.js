@@ -239,7 +239,7 @@ export async function getMyProfile() {
 /**
  * Cập nhật hồ sơ cá nhân
  */
-export async function updateMyProfile(data, user) {
+export async function updateMyProfile(data) {
   const id = user?.nhan_vien_id || user?.id;
   return update(id, data);
 }

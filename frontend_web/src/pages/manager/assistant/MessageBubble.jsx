@@ -6,6 +6,7 @@ import MessageBlock from "./MessageBlock";
 const ERROR_NOTE = {
   timeout: "Trợ lý phản hồi quá chậm.",
   rate_limit: "Đã vượt hạn mức sử dụng AI.",
+  unavailable: "Không kết nối được với dịch vụ AI hoặc database asset.",
 };
 const STEPS = ["Đang đọc dữ liệu hệ thống…", "Đang phân tích…", "Đang soạn câu trả lời…"];
 

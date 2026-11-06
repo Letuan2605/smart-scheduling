@@ -130,6 +130,11 @@ export default function AssistantPage() {
               Dữ liệu mẫu
             </span>
           )}
+          {!IS_MOCK && (
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[12px] font-medium text-emerald-800">
+              Gemini · ai_db
+            </span>
+          )}
         </span>
       }
       subtitle="Hỏi nhanh về nhân sự, lịch làm, chấm công và lương. AI chỉ phân tích và gợi ý, quyết định luôn thuộc về bạn."
