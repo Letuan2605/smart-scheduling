@@ -1,20 +1,10 @@
-# 1. Bỏ qua file Cai.md
-Cai.md
-cai.md
+.agents/
+.playwright-mcp/
 
-# 2. Bỏ qua các thư mục thư viện & cache
+# Bỏ qua thư viện và cache
 __pycache__/
 node_modules/
 vendor/
 
-# 3. Bỏ qua các thư mục AI/MCP
-.agents/
-.playwright-mcp/
-
-# 4. Bỏ qua tất cả các file Markdown (.md)...
-*.md
-
-# 5. ...ngoại trừ file PROMPTS_GOOGLE_STITCH_MASTER.md và .gitignore
-!PROMPTS_GOOGLE_STITCH_MASTER.md
-!PROMPTS_GOOGLE_STITCH_MASTER.MD
-!.gitignore
+# Ignore test directories
+**/tests/
