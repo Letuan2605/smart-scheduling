@@ -128,8 +128,15 @@ export default function LeavePage() {
       });
       setShifts([...new Map(allShifts.map((shift) => [String(shift.id), shift])).values()]);
       const userRequests = listFrom(leaveResponse).filter((r) => {
+        if (!currentUid) return true;
         const reqEmpId = r.employeeId || r.employee_id;
-        return String(reqEmpId) === String(currentUid);
+        const rawId = r.employee_id || r.raw_id;
+        return (
+          String(reqEmpId) === String(currentUid) ||
+          String(rawId) === String(currentUid) ||
+          String(r.employeeId) === String(user?.employeeId) ||
+          String(rawId) === String(user?.id)
+        );
       });
       setRequests(userRequests);
       setLoadError("");

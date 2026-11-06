@@ -140,8 +140,8 @@ export function CreateExchangeModal({
             </label>
             <textarea
               id="reason-textarea-input"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              value={message ?? ""}
+              onChange={(e) => setMessage?.(e.target.value.slice(0, 200))}
               rows={3}
               maxLength={200}
               placeholder="Nhập lý do đổi ca và lời nhắn gửi đồng nghiệp..."
@@ -149,7 +149,7 @@ export function CreateExchangeModal({
             />
             <div className="flex justify-between items-center mt-1">
               <span className="text-[11.5px] text-slate-400">Nêu rõ lý do để đồng nghiệp dễ đồng ý</span>
-              <span className="text-[11.5px] text-slate-400">{message.length}/200</span>
+              <span className="text-[11.5px] text-slate-400">{(message || "").length}/200</span>
             </div>
           </div>
         </div>

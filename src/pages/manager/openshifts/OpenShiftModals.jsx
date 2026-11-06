@@ -1,24 +1,42 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Modal } from "../../../components/FormKit";
 import { Button } from "../../../components/FormKit";
 import { Field, inputClass } from "../../../components/PageKit";
-import { MAX_NEEDED, MAX_NOTE, ROLES, dayLabel, getEditRule, validateOpenShift } from "../../../services/openShiftService";
-import { dayOptions } from "./openShiftData";
+import { MAX_NEEDED, MAX_NOTE, ROLES, dayLabel, getEditRule, validateOpenShift, getOpenShiftSources } from "../../../services/openShiftService.js";
+import { dayOptions, getMondayOf } from "./openShiftData.js";
 import { validateBonus, validateNote } from "../../../lib/validators";
 
 // Hai hộp thoại của trang Ca trực mở: mở/sửa ca và xác nhận hủy ca.
 
 const noteClass = "rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-[14px] text-slate-900";
 
-// Mở ca mới (shift = undefined) hoặc sửa ca. Chỉ render khi đang mở nên form luôn bắt đầu đúng dữ liệu.
-// catalog = các ca đang hoạt động ở trang Ca & ràng buộc; prefill = dữ liệu điền sẵn khi đi từ trang Tạo lịch.
-export function OpenShiftFormModal({ shift, shifts, catalog, prefill, onClose, onSubmit }) {
+// Mở ca mới (shift = undefined) hoặc sửa ca.
+// Giới hạn ngày trực theo tuần: Chỉ cho phép chọn các ngày từ Thứ Hai đến Chủ Nhật của tuần đang thao tác.
+export function OpenShiftFormModal({ shift, shifts, catalog, prefill, weekMonday, onClose, onSubmit }) {
+  const targetWeekMonday = weekMonday || (shift?.date ? getMondayOf(shift.date) : "2026-11-02");
   const rule = shift ? getEditRule(shift) : { locked: false, minNeeded: 1 };
-  const options = dayOptions(shift?.date);
+  const options = dayOptions(targetWeekMonday, shift?.date);
+
   const [form, setForm] = useState(
-    shift ?? prefill ?? { date: options[0].value, shiftCode: catalog[0]?.code ?? "", role: ROLES[0], needed: 1, bonus: 0, note: "" }
+    shift ?? prefill ?? {
+      date: options[0]?.value || targetWeekMonday,
+      shiftCode: catalog[0]?.code ?? "",
+      role: ROLES[0],
+      needed: 1,
+      bonus: 0,
+      note: "",
+    }
   );
+  const [sources, setSources] = useState({ deficient_shifts: [], leave_replacements: [] });
+  const [selectedSourceKey, setSelectedSourceKey] = useState("manual");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!shift) {
+      getOpenShiftSources({ week: targetWeekMonday }).then(setSources).catch(() => {});
+    }
+  }, [targetWeekMonday, shift]);
+
   const set = (key) => (e) => {
     setForm({ ...form, [key]: e.target.value });
     setError("");
@@ -46,6 +64,12 @@ export function OpenShiftFormModal({ shift, shifts, catalog, prefill, onClose, o
       needed: Number(form.needed),
       bonus: bonusCheck.value,
       note: noteCheck.value,
+      source_type: form.source_type,
+      ca_mau_id: form.ca_mau_id || picked?.id,
+      role_tag_id: form.role_tag_id,
+      phan_cong_ca_id: form.phan_cong_ca_id,
+      yeu_cau_nghi_id: form.yeu_cau_nghi_id,
+      week: targetWeekMonday,
     };
     const err = picked ? validateOpenShift(payload, shifts) : "Vui lòng chọn ca.";
     return err ? setError(err) : onSubmit(payload);
@@ -58,7 +82,75 @@ export function OpenShiftFormModal({ shift, shifts, catalog, prefill, onClose, o
         {rule.locked && <p className={noteClass}>{rule.reason}</p>}
         {catalog.length === 0 && !shift && <p role="alert" className={noteClass}>Chưa có ca nào đang hoạt động. Hãy bật ít nhất một ca ở trang Ca & ràng buộc.</p>}
 
-        <Field label="Ngày trực">
+        {/* Đề xuất ca cần mở từ ca thiếu hoặc nhân viên nghỉ (nếu có) */}
+        {!shift && (sources.deficient_shifts.length > 0 || sources.leave_replacements.length > 0) && (
+          <Field label="Nguồn mở ca (Tùy chọn đề xuất)">
+            <select
+              value={selectedSourceKey}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSelectedSourceKey(val);
+                if (val.startsWith("def_")) {
+                  const idx = Number(val.replace("def_", ""));
+                  const s = sources.deficient_shifts[idx];
+                  if (s) {
+                    const matchedCa = catalog.find((c) => c.id === s.ca_mau_id || c.name === s.shift_name) || catalog[0];
+                    setForm({
+                      ...form,
+                      date: s.date,
+                      shiftCode: matchedCa?.code || form.shiftCode,
+                      role: s.role_name || form.role,
+                      needed: s.missing || 1,
+                      source_type: "DEFICIENT_SCHEDULE",
+                      ca_mau_id: s.ca_mau_id,
+                      role_tag_id: s.role_tag_id,
+                    });
+                  }
+                } else if (val.startsWith("leave_")) {
+                  const idx = Number(val.replace("leave_", ""));
+                  const s = sources.leave_replacements[idx];
+                  if (s) {
+                    const matchedCa = catalog.find((c) => c.id === s.ca_mau_id || c.name === s.shift_name) || catalog[0];
+                    setForm({
+                      ...form,
+                      date: s.date,
+                      shiftCode: matchedCa?.code || form.shiftCode,
+                      role: s.role_name || form.role,
+                      needed: 1,
+                      source_type: "LEAVE_REPLACEMENT",
+                      ca_mau_id: s.ca_mau_id,
+                      phan_cong_ca_id: s.phan_cong_ca_id,
+                      yeu_cau_nghi_id: s.yeu_cau_nghi_id,
+                    });
+                  }
+                } else {
+                  setForm({
+                    ...form,
+                    source_type: "MANUAL",
+                    phan_cong_ca_id: null,
+                    yeu_cau_nghi_id: null,
+                  });
+                }
+              }}
+              className={inputClass}
+            >
+              <option value="manual">Chủ động mở ca mới</option>
+              {sources.deficient_shifts.map((d, i) => (
+                <option key={`def_${i}`} value={`def_${i}`}>
+                  [Thiếu từ lịch] {d.date} - {d.shift_name} (Thiếu {d.missing} {d.role_name})
+                </option>
+              ))}
+              {sources.leave_replacements.map((l, i) => (
+                <option key={`leave_${i}`} value={`leave_${i}`}>
+                  [Thay thế nghỉ] {l.date} - {l.shift_name} ({l.employee_name})
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+
+        {/* Ngày trực: Chỉ hiển thị các ngày trong tuần (Thứ Hai đến Chủ Nhật). Manager tự do chọn ngày */}
+        <Field label="Ngày trực (Trong tuần đang xem)">
           <select value={form.date} onChange={set("date")} disabled={rule.locked} className={inputClass}>
             {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>

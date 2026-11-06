@@ -146,24 +146,42 @@ export async function logout() {
 }
 
 /**
- * Đổi mật khẩu cho người dùng hiện tại (US02)
+ * Đổi mật khẩu cho người dùng hiện tại (US02) - Gọi API Backend Laravel
  */
 export async function changePassword(currentPassword, newPassword) {
-  // BACKEND: Xác thực mật khẩu hiện tại bằng bcrypt, băm mật khẩu mới, cập nhật bảng users, đặt must_change_password = false, ghi audit log
   const session = getSession();
   const currentUser = session?.user;
   if (!currentUser) {
     throw new AppError(ERROR_CODES.UNAUTHORIZED, "Vui lòng đăng nhập để đổi mật khẩu.", 401);
   }
 
-  const identifier = currentUser.email || currentUser.userId || currentUser.id;
-  const result = changeUserPassword(identifier, currentPassword, newPassword);
+  try {
+    const res = await httpClient.post("/auth/change-password", {
+      current_password: currentPassword,
+      currentPassword,
+      new_password: newPassword,
+      newPassword,
+      confirm_password: newPassword,
+      confirmPassword: newPassword,
+    });
 
-  // Cập nhật lại phiên với mustChangePassword = false
-  const updatedUser = { ...currentUser, mustChangePassword: false };
-  saveSession(updatedUser, session.token, true);
+    // Cập nhật lại phiên với mustChangePassword = false
+    const updatedUser = { ...currentUser, mustChangePassword: false, must_change_password: false };
+    saveSession(updatedUser, session.token, true);
 
-  return { ...result, user: updatedUser };
+    return {
+      status: true,
+      message: res.data?.message || "Đổi mật khẩu thành công.",
+      user: updatedUser,
+    };
+  } catch (err) {
+    const resData = err.response?.data;
+    const msg = resData?.message || err.message || "Lỗi khi đổi mật khẩu.";
+    const field = resData?.field;
+    const error = new AppError(ERROR_CODES.VALIDATION_ERROR, msg, err.response?.status || 400);
+    if (field) error.field = field;
+    throw error;
+  }
 }
 
 export async function getSessionAsync() {

@@ -10,6 +10,7 @@ import {
   submitLeave,
   resetMockLeaveData,
   getAIReplacementCandidates,
+  getReplacementSuggestions,
   initialLeaveRequests,
   getSavedLeaveRequests,
   subscribeLeave,
@@ -29,12 +30,26 @@ const loadSaved = () => {
 export function useLeaveRequests() {
   const [requests, setRequests] = useState(loadSaved);
 
+  const fetchLeaveList = () => {
+    getLeaveRequests({ scope: "manager" })
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setRequests(data);
+        } else {
+          setRequests(loadSaved());
+        }
+      })
+      .catch(() => setRequests(loadSaved()));
+  };
+
   useEffect(() => {
+    fetchLeaveList();
     const unsub = subscribeLeave(() => {
-      setRequests(loadSaved());
+      fetchLeaveList();
     });
     return unsub;
   }, []);
+
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
@@ -54,16 +69,6 @@ export function useLeaveRequests() {
     return () => clearTimeout(t);
   }, [notice]);
 
-  useEffect(() => {
-    let cancelled = false;
-    getLeaveRequests()
-      .then((data) => !cancelled && data && setRequests(data))
-      .catch(() => !cancelled && setRequests(initialLeaveRequests));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const handleFilterChange = (f) => {
     setFilters(f);
     setPage(1);
@@ -75,6 +80,7 @@ export function useLeaveRequests() {
   };
 
   const replace = (updated) => {
+    if (!updated) return;
     setRequests((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
     setSelected((s) => (s?.id === updated.id ? updated : s));
   };
@@ -84,6 +90,7 @@ export function useLeaveRequests() {
       const updated = await action();
       replace(updated);
       showNotice(okMsg, type);
+      fetchLeaveList();
       return updated;
     } catch (err) {
       showNotice(err.business ? err.message : errMsg, "error");
@@ -91,15 +98,24 @@ export function useLeaveRequests() {
     }
   };
 
-  const openDetail = (req) => {
+  const openDetail = async (req) => {
     setSelected(req);
     setCandidates([]);
     if (req.status === "rejected") return;
+
     setLoadingCands(true);
-    setTimeout(() => {
+    try {
+      const cands = await getReplacementSuggestions(req.id);
+      if (Array.isArray(cands) && cands.length > 0) {
+        setCandidates(cands);
+      } else {
+        setCandidates(getAIReplacementCandidates(req));
+      }
+    } catch {
       setCandidates(getAIReplacementCandidates(req));
+    } finally {
       setLoadingCands(false);
-    }, 400);
+    }
   };
 
   const approve = (id) =>
@@ -127,8 +143,8 @@ export function useLeaveRequests() {
           replacementName: c.name,
           replacementRole: c.role,
         }),
-      `Đã gửi đề nghị nhận ca cho ${c.name}. Chờ xác nhận.`,
-      "Có lỗi xảy ra khi gửi đề nghị."
+      `Đã phân công ${c.name} nhận ca thay thế thành công.`,
+      "Có lỗi xảy ra khi phân công người thay thế."
     );
 
   const answerReplacement = async (accepted) => {
@@ -138,7 +154,9 @@ export function useLeaveRequests() {
       "Có lỗi xảy ra khi cập nhật phản hồi.",
       accepted ? "success" : "warning"
     );
-    if (updated && !accepted) setCandidates(getAIReplacementCandidates(updated));
+    if (updated && !accepted) {
+      openDetail(updated);
+    }
   };
 
   const cancelRequest = () =>

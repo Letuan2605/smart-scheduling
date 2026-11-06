@@ -425,8 +425,8 @@ export default function MySchedulePage() {
         footer: (
           <>
             <span>Trạng thái:</span>
-            <span className="font-semibold text-emerald-700">
-              Đã áp dụng
+            <span className={`font-semibold ${scheduleData?.published !== false ? "text-emerald-700" : "text-amber-700"}`}>
+              {scheduleData?.published !== false ? "Đã áp dụng" : "Chưa áp dụng"}
             </span>
           </>
         ),

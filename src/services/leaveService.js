@@ -3,6 +3,7 @@
 // Tầng: Dịch Vụ Nghỉ Phép (US20, US21, US22, US23)
 // =============================================================================
 
+import httpClient from "./httpClient.js";
 import {
   getSavedLeaveRequests,
   saveLeaveRequests,
@@ -39,6 +40,26 @@ const now = () =>
 
 const businessError = (message) => Object.assign(new Error(message), { business: true });
 
+const listeners = new Set();
+
+export const subscribeLeave = (listener) => {
+  if (typeof listener === "function") {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
+  return () => {};
+};
+
+export const notifyLeaveChange = () => {
+  listeners.forEach((fn) => {
+    try {
+      fn();
+    } catch (e) {
+      console.error("Leave listener error:", e);
+    }
+  });
+};
+
 function transition(id, action, patch) {
   const list = getSavedLeaveRequests();
   const req = list.find((r) => r.id === id);
@@ -56,79 +77,129 @@ function transition(id, action, patch) {
 }
 
 export async function getLeaveRequests(params) {
-  let list = getSavedLeaveRequests();
-  if (params?.status && params.status !== "all") list = list.filter((r) => r.status === params.status);
-  if (params?.employeeId && params.employeeId !== "all")
-    list = list.filter((r) => r.employeeId === params.employeeId);
-  return list;
+  const u = getCurrentUser();
+  const isManager = u?.role === "manager" || params?.scope === "manager";
+
+  if (isManager) {
+    try {
+      const res = await httpClient.get("/manager/leave-requests", { params });
+      const list = res.data?.data ?? res.data?.items ?? res.data;
+      if (Array.isArray(list)) return list;
+    } catch {
+      // fallback
+    }
+  }
+
+  try {
+    const res = await httpClient.get("/staff/leave-requests", { params });
+    const list = res.data?.data ?? res.data?.items ?? res.data;
+    if (Array.isArray(list)) {
+      return list;
+    }
+  } catch (err) {
+    try {
+      const res = await httpClient.get("/leave-requests", { params });
+      const list = res.data?.data ?? res.data?.items ?? res.data;
+      if (Array.isArray(list)) return list;
+    } catch {
+      // ignore
+    }
+  }
+  return [];
 }
 
 export async function submitLeave(data) {
-  // BACKEND: Tạo đơn xin nghỉ phép vào bảng leave_requests, kiểm tra kỳ lương chưa chốt, gửi thông báo cho Manager
-  const list = getSavedLeaveRequests();
-  const newReq = {
-    id: `LV-2026-${String(list.length + 1).padStart(3, "0")}`,
-    status: "pending",
-    createdAt: now(),
-    managerNote: "",
-    openShiftCreated: false,
-    declinedIds: [],
-    ...NO_REPLACEMENT,
-    ...data,
+  const payload = {
+    shift_id: data.shift_id ?? data.shiftId ?? data.shift?.id,
+    shiftId: data.shift_id ?? data.shiftId ?? data.shift?.id,
+    date: data.date ?? data.isoDate ?? data.shiftDate,
+    reason: data.reason ?? data.ly_do,
+    note: data.note ?? data.ghi_chu ?? "",
+    leaveType: data.leaveType ?? data.leave_type ?? "unpaid",
   };
-  saveLeaveRequests([newReq, ...list]);
-  return newReq;
+
+  const res = await httpClient.post("/staff/leave-requests", payload);
+  notifyLeaveChange();
+  return res.data?.data ?? res.data;
 }
 
 export const createLeaveRequest = submitLeave;
 
 export async function getReplacementSuggestions(id) {
+  const cleanId = String(id).replace(/[^0-9]/g, "");
+  try {
+    const res = await httpClient.get(`/manager/leave-requests/${cleanId}/replacement-suggestions`);
+    const list = res.data?.data ?? res.data?.items ?? res.data;
+    if (Array.isArray(list)) {
+      return list;
+    }
+  } catch (e) {
+    // fallback
+  }
+
   const item = getSavedLeaveRequests().find((r) => r.id === id);
-  if (!item) throw businessError("Không tìm thấy đơn xin nghỉ.");
+  if (!item) return [];
   return getAIReplacementCandidates(item);
 }
 
 export async function approveLeave(id, managerNote = "") {
-  // BACKEND: Duyệt đơn nghỉ phép: kiểm tra kỳ lương chưa chốt, ca chưa diễn ra, chưa check-in; gỡ nhân viên khỏi lịch (schedules); tạo bản ghi vắng phép trên sổ chấm công (attendance); gửi thông báo cho nhân viên
   const u = getCurrentUser();
   if (u && u.role !== "manager") {
     throw businessError("Chỉ Quản lý mới có quyền phê duyệt đơn nghỉ phép.");
   }
-  const next = transition(id, "approve", () => ({
-    status: "approved",
-    managerNote: managerNote || "Đã duyệt đơn nghỉ.",
-  }));
-  return next;
+
+  const cleanId = String(id).replace(/[^0-9]/g, "");
+  try {
+    const res = await httpClient.post(`/manager/leave-requests/${cleanId}/approve`, {
+      note: managerNote || "Quản lý đã phê duyệt đơn xin nghỉ.",
+    });
+    notifyLeaveChange();
+    return res.data?.data ?? res.data;
+  } catch (err) {
+    const msg = err.response?.data?.message || err.message;
+    throw businessError(msg);
+  }
 }
 
 export async function rejectLeave(id, managerNote = "") {
-  // BACKEND: Từ chối đơn nghỉ phép, ghi lý do từ chối vào bảng leave_requests và gửi thông báo cho nhân viên
   const u = getCurrentUser();
   if (u && u.role !== "manager") {
     throw businessError("Chỉ Quản lý mới có quyền từ chối đơn nghỉ phép.");
   }
   if (!managerNote.trim()) throw businessError("Vui lòng nhập lý do từ chối.");
-  const next = transition(id, "reject", () => ({ status: "rejected", managerNote: managerNote.trim() }));
-  return next;
+
+  const cleanId = String(id).replace(/[^0-9]/g, "");
+  try {
+    const res = await httpClient.post(`/manager/leave-requests/${cleanId}/reject`, {
+      reason: managerNote.trim(),
+    });
+    notifyLeaveChange();
+    return res.data?.data ?? res.data;
+  } catch (err) {
+    const msg = err.response?.data?.message || err.message;
+    throw businessError(msg);
+  }
 }
 
 export async function requestReplacement(id, candidate) {
-  // BACKEND: Gửi yêu cầu tìm người làm thay ca nghỉ phép cho nhân viên được chọn
-  if (!candidate?.id) throw businessError("Chưa chọn nhân viên thay thế.");
-  const next = transition(id, "requestReplacement", (cur) => ({
-    status: "replacement_pending",
-    replacementId: candidate.id,
-    replacementName: candidate.name,
-    replacementRole: candidate.roleTag || candidate.role || "",
-    replacementRequestedAt: now(),
-    replacementAssignedAt: null,
-    declinedIds: (cur.declinedIds || []).filter((x) => x !== candidate.id),
-  }));
-  return next;
+  if (!candidate?.id && !candidate?.replacementId) throw businessError("Chưa chọn nhân viên thay thế.");
+  const candId = candidate.id || candidate.replacementId;
+  const cleanId = String(id).replace(/[^0-9]/g, "");
+
+  try {
+    const res = await httpClient.post(`/manager/leave-requests/${cleanId}/assign-replacement`, {
+      replacementId: candId,
+    });
+    notifyLeaveChange();
+    return res.data?.data ?? res.data;
+  } catch (err) {
+    const msg = err.response?.data?.message || err.message;
+    throw businessError(msg);
+  }
 }
 
 export async function respondReplacement(id, accept, note = "") {
-  // BACKEND: Nhân viên phản hồi nhận ca làm thay hoặc từ chối; nếu nhận ca làm thay thì cập nhật phân công lịch làm việc (schedules)
+  // Giả lập tương tác nếu dùng UI mockup
   if (accept) {
     return transition(id, "respond", () => ({
       status: "replacement_confirmed",
@@ -145,7 +216,6 @@ export async function respondReplacement(id, accept, note = "") {
 }
 
 export async function cancelReplacementRequest(id) {
-  // BACKEND: Hủy yêu cầu tìm người làm thay ca nghỉ
   return transition(id, "cancelRequest", () => ({
     status: "approved",
     ...NO_REPLACEMENT,
@@ -153,7 +223,6 @@ export async function cancelReplacementRequest(id) {
 }
 
 export async function createOpenShiftFromLeave(id) {
-  // BACKEND: Chuyển ca nghỉ phép thành ca trực mở (open_shifts) để toàn bộ nhân viên có thể đăng ký nhận ca
   const u = getCurrentUser();
   if (u && u.role !== "manager") {
     throw businessError("Chỉ Quản lý mới có quyền tạo ca trực mở từ đơn nghỉ.");
@@ -164,64 +233,25 @@ export async function createOpenShiftFromLeave(id) {
 }
 
 export async function cancelLeaveRequest(id) {
-  // BACKEND: Nhân viên hủy đơn xin nghỉ phép (US23)
-  // Quy tắc:
-  // - Cho phép hủy khi trạng thái "Chờ duyệt", hoặc "Đã duyệt" NHƯNG chưa có người thay thế.
-  // - Nếu đã có người thay thế (replacement_confirmed): chặn hủy với lỗi "Không thể hủy vì đã có người thay thế".
-  // - Nếu Chợ ca liên kết đã có người nhận (filled): chặn hủy với lỗi "Không thể hủy vì đã có người nhận ca".
-  // - Nếu Chợ ca còn mở (open): hủy luôn ca trên Chợ ca.
-  // - Sau khi hủy: trạng thái đơn thành 'cancelled', ca trực gốc của nhân viên được khôi phục, gửi thông báo cho Manager.
-  const list = getSavedLeaveRequests();
-  const req = list.find((r) => r.id === id);
-  if (!req) throw businessError("Không tìm thấy đơn xin nghỉ.");
+  const cleanId = String(id).replace(/[^0-9]/g, "");
+  const res = await httpClient.post(`/staff/leave-requests/${cleanId}/cancel`);
+  notifyLeaveChange();
+  return res.data?.data ?? res.data ?? { success: true };
+}
 
-  if (req.status === "replacement_confirmed") {
-    throw businessError("Không thể hủy vì đã có người thay thế");
+export async function getLeaveRequestDetail(id) {
+  const cleanId = String(id).replace(/[^0-9]/g, "");
+  try {
+    const res = await httpClient.get(`/manager/leave-requests/${cleanId}`);
+    return res.data?.data ?? res.data;
+  } catch {
+    const res = await httpClient.get(`/staff/leave-requests/${cleanId}`);
+    return res.data?.data ?? res.data;
   }
-
-  // Kiểm tra Chợ ca (Open Shift)
-  const openShifts = getSavedOpenShifts();
-  const linkedOpenShift = openShifts.find(
-    (os) => !os.cancelled && os.date === req.date && (os.shiftName === req.shiftName || os.shiftId === req.shiftId)
-  );
-
-  if (linkedOpenShift) {
-    const isFilled = linkedOpenShift.status === "filled" || (linkedOpenShift.claims && linkedOpenShift.claims.length > 0);
-    if (isFilled) {
-      throw businessError("Không thể hủy vì đã có người nhận ca");
-    }
-    linkedOpenShift.cancelled = true;
-    linkedOpenShift.status = "cancelled";
-    saveOpenShifts(openShifts);
-  }
-
-  req.status = "cancelled";
-  req.cancelledAt = now();
-  saveLeaveRequests(list);
-
-  if (req.date && req.employeeId) {
-    restoreEmployeeShiftInSchedule(req.employeeId, req.date, req.shiftId || req.shiftName);
-  }
-
-  const empName = req.employeeName || req.name || "Nhân viên";
-  const shiftInfo = req.shiftName ? `ca ${req.shiftName} ngày ${req.date}` : `ngày ${req.date}`;
-  await createNotification({
-    title: "Đơn nghỉ phép đã hủy",
-    content: `${empName} đã hủy yêu cầu nghỉ phép ${shiftInfo}. Ca trực gốc đã được khôi phục.`,
-    type: "leave",
-    link: "/manager/leave",
-    recipientRole: "manager",
-  });
-
-  return { success: true, req };
 }
 
 export const resetMockLeaveData = () => ({ success: true });
 export { getAIReplacementCandidates, initialLeaveRequests, getSavedLeaveRequests };
-
-export const subscribeLeave = () => {
-  return () => {};
-};
 
 export default {
   getLeaveRequests,
@@ -234,6 +264,7 @@ export default {
   respondReplacement,
   cancelReplacementRequest,
   cancelLeaveRequest,
+  getLeaveRequestDetail,
   resetMockLeaveData,
   getAIReplacementCandidates,
   initialLeaveRequests,
@@ -241,5 +272,3 @@ export default {
   createOpenShiftFromLeave,
   subscribeLeave,
 };
-
-

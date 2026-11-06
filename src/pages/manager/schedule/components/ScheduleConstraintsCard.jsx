@@ -47,6 +47,105 @@ export default function ScheduleConstraintsCard({
     return "bg-emerald-50";
   };
 
+  const hardConstraints = constraints.filter((c) => c.category === "hard");
+  const softConstraints = constraints.filter((c) => c.category !== "hard");
+
+  const renderItem = (c) => {
+    const isHard = c.category === "hard";
+    const isEnabled = c.enabled !== false;
+
+    return (
+      <div
+        key={c.id || c.code}
+        className={`rounded-xl border p-3 transition-colors ${
+          isEnabled
+            ? "border-slate-200 bg-white shadow-2xs"
+            : "border-slate-200 bg-slate-50/70 opacity-75"
+        }`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <div
+              className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${getBgColor(
+                c
+              )}`}
+            >
+              {renderIcon(c)}
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-xs font-bold text-slate-800">
+                  {c.name || c.title}
+                </span>
+              </div>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+                {c.desc}
+              </p>
+            </div>
+          </div>
+
+          {/* Trạng thái áp dụng */}
+          <div className="shrink-0 pt-0.5">
+            {onToggle ? (
+              <button
+                type="button"
+                onClick={() => onToggle(c.id || c.code)}
+                className="cursor-pointer"
+                title={isEnabled ? "Bấm để tắt ràng buộc" : "Bấm để bật ràng buộc"}
+              >
+                {!isEnabled ? (
+                  <span className="inline-flex items-center rounded-md border border-slate-300 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-200">
+                    Không áp dụng
+                  </span>
+                ) : isHard ? (
+                  <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100">
+                    Luôn áp dụng
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-100">
+                    Đang áp dụng
+                  </span>
+                )}
+              </button>
+            ) : (
+              <div>
+                {!isEnabled ? (
+                  <span className="inline-flex items-center rounded-md border border-slate-300 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
+                    Không áp dụng
+                  </span>
+                ) : isHard ? (
+                  <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                    Luôn áp dụng
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                    Đang áp dụng
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Mức trần quy định nếu có */}
+        {c.value !== undefined && (
+          <div className="mt-2.5 ml-10 flex items-center justify-between gap-2 rounded-lg bg-slate-100/70 px-2.5 py-1 text-xs">
+            <span className="text-[11px] font-medium text-slate-500">
+              Mức trần quy định:
+            </span>
+            <span
+              className={`font-bold tabular-nums text-xs ${
+                isEnabled ? "text-slate-800" : "text-slate-400 line-through"
+              }`}
+            >
+              {c.value} {c.unit || ""}
+            </span>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="mb-5 flex items-start gap-3">
@@ -66,86 +165,36 @@ export default function ScheduleConstraintsCard({
         </div>
       </div>
 
-      <div className="space-y-3.5 max-h-[640px] overflow-y-auto pr-1">
-        {constraints.map((c) => {
-          const isHard = c.category === "hard";
-          const isEnabled = c.enabled !== false;
-
-          return (
-            <div
-              key={c.id || c.code}
-              className={`rounded-xl border p-3 transition-colors ${
-                isEnabled
-                  ? "border-slate-200 bg-white shadow-2xs"
-                  : "border-slate-200 bg-slate-50/70 opacity-75"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-2.5">
-                  <div
-                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${getBgColor(
-                      c
-                    )}`}
-                  >
-                    {renderIcon(c)}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-xs font-bold text-slate-800">
-                        {c.name || c.title}
-                      </span>
-                      {isHard ? (
-                        <span className="rounded bg-rose-50 border border-rose-200 px-1.5 py-0.2 text-[10px] font-semibold text-rose-700">
-                          Bắt buộc
-                        </span>
-                      ) : (
-                        <span className="rounded bg-sky-50 border border-sky-200 px-1.5 py-0.2 text-[10px] font-semibold text-sky-700">
-                          Ưu tiên
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
-                      {c.desc}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Trạng thái áp dụng */}
-                <div className="shrink-0 pt-0.5">
-                  {!isEnabled ? (
-                    <span className="inline-flex items-center rounded-md border border-slate-300 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
-                      Không áp dụng
-                    </span>
-                  ) : isHard ? (
-                    <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                      Luôn áp dụng
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-                      Đang áp dụng
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Mức trần quy định nếu có */}
-              {c.value !== undefined && (
-                <div className="mt-2.5 ml-10 flex items-center justify-between gap-2 rounded-lg bg-slate-100/70 px-2.5 py-1 text-xs">
-                  <span className="text-[11px] font-medium text-slate-500">
-                    Mức trần quy định:
-                  </span>
-                  <span
-                    className={`font-bold tabular-nums text-xs ${
-                      isEnabled ? "text-slate-800" : "text-slate-400 line-through"
-                    }`}
-                  >
-                    {c.value} {c.unit || ""}
-                  </span>
-                </div>
-              )}
+      <div className="space-y-4 max-h-[640px] overflow-y-auto pr-1">
+        {/* Phân nhóm Bắt buộc (cứng) */}
+        {hardConstraints.length > 0 && (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between px-0.5 pb-0.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                Bắt buộc (cứng)
+              </h3>
+              <span className="text-[11px] font-medium text-slate-500">
+                {hardConstraints.length} quy chuẩn
+              </span>
             </div>
-          );
-        })}
+            {hardConstraints.map(renderItem)}
+          </div>
+        )}
+
+        {/* Phân nhóm Ưu tiên (mềm) */}
+        {softConstraints.length > 0 && (
+          <div className="space-y-2.5 pt-2">
+            <div className="flex items-center justify-between border-t border-slate-100 px-0.5 pt-3 pb-0.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                Ưu tiên (mềm)
+              </h3>
+              <span className="text-[11px] font-medium text-slate-500">
+                {softConstraints.length} tối ưu
+              </span>
+            </div>
+            {softConstraints.map(renderItem)}
+          </div>
+        )}
       </div>
     </div>
   );

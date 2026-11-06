@@ -34,7 +34,7 @@ const emptyAddForm = {
 /**
  * 1. Hộp thoại thêm nhân viên mới (US05 / US02)
  */
-export function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, onCreate }) {
+export function AddEmployeeModal({ open, nextId, loadingNextId, isEmailTaken, onClose, onCreate }) {
   const [form, setForm] = useState(emptyAddForm);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
@@ -44,13 +44,22 @@ export function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, onCreate
     if (open) {
       setForm({
         ...emptyAddForm,
-        id: nextId,
+        id: nextId || "",
         roles: ["Phục vụ"],
         role: "Phục vụ",
       });
       setError("");
       setFieldErrors({});
       setSubmitting(false);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (open && nextId) {
+      setForm((prev) => ({
+        ...prev,
+        id: nextId,
+      }));
     }
   }, [open, nextId]);
 
@@ -116,29 +125,23 @@ export function AddEmployeeModal({ open, nextId, isEmailTaken, onClose, onCreate
     }
 
     setSubmitting(true);
-    let tempPassword = null;
-    if (createAccount) {
-      tempPassword = generateTempPassword(10);
-    }
-
     try {
       await onCreate({
-        id: form.id,
+        id: form.id || nextId,
+        expectedId: form.id || nextId,
+        expected_code: form.id || nextId,
         name: nameCheck.value,
         phone: phoneCheck.value,
         birthDate: form.birthDate,
-        roles: form.roles,
-        role: form.roles[0],
+        role: form.role || (form.roles ? form.roles[0] : "Phục vụ"),
+        roles: [form.role || (form.roles ? form.roles[0] : "Phục vụ")],
         contract: form.contract,
         hourlyWage: wageCheck.value,
         status: "Đang làm việc",
+        createAccount,
         account: createAccount
           ? {
               email: email.trim(),
-              password: tempPassword,
-              status: "active",
-              mustChangePassword: true,
-              tempPassword,
             }
           : null,
       });
@@ -463,12 +466,15 @@ export default function EmployeeModalsContainer({
   handleUpdate,
   handleCreateAccount,
   confirmDelete,
+  nextCode,
+  loadingNextCode,
 }) {
   return (
     <>
       <AddEmployeeModal
         open={modal === "add"}
-        nextId={`NV${String(employees.length + 1).padStart(3, "0")}`}
+        nextId={nextCode || ""}
+        loadingNextId={loadingNextCode}
         isEmailTaken={isEmailTaken}
         onClose={closeModal}
         onCreate={handleAdd}

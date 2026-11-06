@@ -44,6 +44,8 @@ export default function EmployeeListPage() {
     handleCreateAccount,
     confirmDelete,
     menuItems,
+    nextCode,
+    loadingNextCode,
   } = useEmployeeList();
 
   const {
@@ -190,6 +192,8 @@ export default function EmployeeListPage() {
         handleUpdate={handleUpdate}
         handleCreateAccount={handleCreateAccount}
         confirmDelete={confirmDelete}
+        nextCode={nextCode}
+        loadingNextCode={loadingNextCode}
       />
     </>
   );
