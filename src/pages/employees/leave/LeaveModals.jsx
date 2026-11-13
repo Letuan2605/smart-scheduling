@@ -6,6 +6,7 @@
  * 3. CancelLeaveModal - Modal xác nhận hủy đơn xin nghỉ
  */
 
+import { useState } from "react";
 import { CalendarDays, AlertCircle } from "lucide-react";
 import { Modal, Button } from "../../../components/FormKit";
 import { StatusBadge } from "../../../components/TableKit";
@@ -404,6 +405,66 @@ export function CancelLeaveModal({
             onClick={() => onConfirm(confirmCancelRequest)}
           >
             {isBusy ? "Đang hủy..." : "Xác nhận hủy"}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// 4. MODAL TỪ CHỐI NHẬN THAY CA
+export function RejectReplacementModal({
+  targetRequest,
+  onClose,
+  onConfirm,
+  busy,
+}) {
+  const [reason, setReason] = useState("");
+
+  if (!targetRequest) return null;
+
+  return (
+    <Modal
+      open={Boolean(targetRequest)}
+      isOpen={Boolean(targetRequest)}
+      title="Từ chối yêu cầu nhận thay ca"
+      onClose={onClose}
+      size="sm"
+    >
+      <div className="space-y-4 text-left">
+        <p className="text-[14px] text-slate-700 leading-relaxed">
+          Bạn có chắc chắn muốn từ chối yêu cầu nhận thay ca cho đồng nghiệp <b className="text-slate-900">{targetRequest.employeeName || "nhân viên"}</b>?
+        </p>
+
+        <div>
+          <label className="mb-1.5 block text-[13px] font-semibold text-slate-700">
+            Lý do từ chối (tùy chọn)
+          </label>
+          <textarea
+            rows={3}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Nhập lý do bạn không thể nhận ca này (ví dụ: bận việc cá nhân, trùng lịch học...)"
+            className="w-full rounded-xl border border-slate-200 bg-white p-3 text-[14px] text-slate-800 outline-none focus:border-[#0F172A] focus:ring-2 focus:ring-[#CBE3F0]"
+          />
+        </div>
+
+        <p className="text-[12.5px] text-slate-500 italic">
+          Sau khi bạn từ chối, Quản lý sẽ nhận được email thông báo để lựa chọn nhân viên khác phù hợp hơn.
+        </p>
+
+        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <Button type="button" variant="outline" size="md" onClick={onClose} disabled={busy}>
+            Quay lại
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            size="md"
+            disabled={busy}
+            onClick={() => onConfirm(targetRequest, reason)}
+          >
+            {busy ? "Đang xử lý..." : "Xác nhận từ chối"}
           </Button>
         </div>
       </div>

@@ -28,9 +28,6 @@ export default function ShiftDemandCard({
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900">Thiết lập nhu cầu nhân sự</h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Điều chỉnh số lượng nhân sự cho từng ca theo từng vai trò (Phục vụ, Pha chế, Thu ngân).
-            </p>
           </div>
         </div>
 
@@ -278,15 +275,11 @@ export default function ShiftDemandCard({
       {/* Footer & Nút Lưu */}
       <div className="mt-5 border-t border-slate-100 pt-4 flex items-center justify-between gap-3">
         <div>
-          {saveSuccess ? (
+          {saveSuccess && (
             <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
               <CheckCircle2 size={15} />
               <span>Đã lưu vào MySQL thành công!</span>
             </div>
-          ) : (
-            <span className="text-[11px] text-slate-400">
-              Lưu cấu hình vào MySQL bảng nhu_cau_cas
-            </span>
           )}
         </div>
 

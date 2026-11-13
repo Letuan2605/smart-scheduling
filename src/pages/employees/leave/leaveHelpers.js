@@ -9,7 +9,8 @@ export const STATUS_LABELS = {
   pending: "Chờ duyệt",
   pending_approval: "Chờ duyệt",
   approved: "Đã duyệt",
-  replacement_confirmed: "Đã duyệt",
+  replacement_pending: "Chờ người thay xác nhận",
+  replacement_confirmed: "Đã có người thay",
   rejected: "Bị từ chối",
   cancelled: "Đã hủy",
 };
@@ -18,6 +19,7 @@ export const STATUS_TONES = {
   pending: "warning",
   pending_approval: "warning",
   approved: "success",
+  replacement_pending: "warning",
   replacement_confirmed: "success",
   rejected: "error",
   cancelled: "neutral",
@@ -25,6 +27,24 @@ export const STATUS_TONES = {
 
 export function statusOf(request) {
   return String(request?.status || "pending").toLowerCase();
+}
+
+/**
+ * Chuẩn hóa ID đơn xin nghỉ về số nguyên dương duy nhất
+ * Nhận diện đồng nhất: "LV-049", "049", 49, "49", { raw_id: 49 }, { id: "LV-049" } => 49
+ * Loại bỏ hoàn toàn sự khác biệt giữa có số 0 ở đầu ("049") và số nguyên (49)
+ * Trả về null nếu không hợp lệ hoặc rỗng (ngăn chặn việc xóa nhầm hoặc xóa hàng loạt state)
+ */
+export function normalizeLeaveId(val) {
+  if (val === null || val === undefined) return null;
+  if (typeof val === "object") {
+    val = val.yeu_cau_nghi_id ?? val.raw_id ?? val.id ?? null;
+  }
+  if (val === null || val === undefined) return null;
+  const digits = String(val).replace(/[^0-9]/g, "");
+  if (!digits) return null;
+  const num = parseInt(digits, 10);
+  return Number.isNaN(num) || num <= 0 ? null : num;
 }
 
 export function stripAccents(str) {

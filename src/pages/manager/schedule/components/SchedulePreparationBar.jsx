@@ -1,23 +1,36 @@
-import { useState, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { NoticeBar } from "../../../../components/NoticeKit";
 
 import { getWeeklyStaffAvailability } from "../../../../services/availabilityService";
 import { useLiveData } from "../../../../lib/hooks";
 
-
-export default function SchedulePreparationBar({ weekMonday, fallbackCount = 5 }) {
+export default function SchedulePreparationBar({ weekMonday, fallbackCount = 0 }) {
   const [syncKey, setSyncKey] = useState(0);
+  const [prep, setPrep] = useState(null);
+
   useLiveData(() => {
     setSyncKey((k) => k + 1);
   });
 
-  const prep = useMemo(() => {
-    // Đọc syncKey để làm mới khi kho dữ liệu cập nhật
-    if (syncKey < 0) return null;
-    return getWeeklyStaffAvailability(weekMonday);
+  useEffect(() => {
+    let active = true;
+    if (!weekMonday) return;
+    getWeeklyStaffAvailability(weekMonday)
+      .then((data) => {
+        if (active) setPrep(data);
+      })
+      .catch((err) => {
+        console.warn("Lỗi tải thông tin khả năng làm việc nhân viên:", err);
+        if (active) setPrep(null);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [weekMonday, syncKey]);
-  const total = prep?.summary?.totalEmployees || fallbackCount;
+
+  const total = prep?.summary?.totalEmployees ?? fallbackCount;
   const registered = prep?.summary?.registeredCount || 0;
   const unregistered = prep?.summary?.unregisteredCount || 0;
 

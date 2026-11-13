@@ -229,19 +229,64 @@ export async function setStatus(id, status) {
 export const setEmployeeStatus = setStatus;
 
 /**
- * Lấy hồ sơ cá nhân
+ * Lấy hồ sơ cá nhân của nhân viên đang đăng nhập (US07)
+ * Endpoint: GET /api/staff/profile
  */
 export async function getMyProfile() {
-  const res = await httpClient.get("/auth/me");
-  return res.data?.user || res.data;
+  try {
+    const res = await httpClient.get("/staff/profile");
+    return res.data?.data || res.data?.profile || res.data?.user || res.data;
+  } catch (err) {
+    // Dự phòng /auth/me nếu endpoint staff trả 404
+    if (err.response?.status === 404) {
+      const fallbackRes = await httpClient.get("/auth/me");
+      return fallbackRes.data?.user || fallbackRes.data;
+    }
+    throw err;
+  }
 }
 
 /**
- * Cập nhật hồ sơ cá nhân
+ * Cập nhật hồ sơ cá nhân của nhân viên đang đăng nhập (chỉ số điện thoại và địa chỉ)
+ * Endpoint: PUT /api/staff/profile
  */
-export async function updateMyProfile(data, user) {
-  const id = user?.nhan_vien_id || user?.id;
-  return update(id, data);
+export async function updateMyProfile(data) {
+  const payload = {
+    phone: data.phone ?? data.so_dien_thoai,
+    so_dien_thoai: data.phone ?? data.so_dien_thoai,
+    address: data.address ?? data.dia_chi,
+    dia_chi: data.address ?? data.dia_chi,
+    avatar: data.avatar,
+    avatar_url: data.avatar_url ?? data.avatarUrl,
+  };
+  const res = await httpClient.put("/staff/profile", payload);
+  notifyEmployeesChange();
+  return res.data?.data || res.data?.profile || res.data;
+}
+
+/**
+ * Đổi mật khẩu cho tài khoản nhân viên đang đăng nhập (US02)
+ * Endpoint: PUT /api/staff/change-password
+ */
+export async function changeStaffPassword(currentPassword, newPassword, confirmPassword) {
+  const payload = {
+    current_password: currentPassword,
+    currentPassword,
+    new_password: newPassword,
+    newPassword,
+    confirm_password: confirmPassword || newPassword,
+    confirmPassword: confirmPassword || newPassword,
+  };
+  try {
+    const res = await httpClient.put("/staff/change-password", payload);
+    return res.data;
+  } catch (err) {
+    if (err.response?.status === 404) {
+      const fallbackRes = await httpClient.post("/auth/change-password", payload);
+      return fallbackRes.data;
+    }
+    throw err;
+  }
 }
 
 export default {
@@ -262,6 +307,7 @@ export default {
   setEmployeeStatus,
   getMyProfile,
   updateMyProfile,
+  changeStaffPassword,
   subscribeEmployees,
   notifyEmployeesChange,
 };

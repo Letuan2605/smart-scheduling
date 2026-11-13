@@ -159,9 +159,6 @@ export default function ScheduleConstraintsCard({
               {constraints.length} ràng buộc
             </span>
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Dữ liệu đồng bộ trực tiếp từ module Ca & ràng buộc (MySQL).
-          </p>
         </div>
       </div>
 

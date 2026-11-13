@@ -1,240 +1,337 @@
 // =============================================================================
 // File: src/services/attendanceService.js
-// Tầng: Dịch vụ chấm công dùng chung cho Manager và Staff (US24, US25, US26)
+// Tầng: Dịch vụ chấm công dùng chung cho Manager và Staff (kết nối Backend Laravel)
 // =============================================================================
 
-import {
-  buildAttendance,
-  adjustRecord,
-  recordHistory,
-  createMockCheckIn,
-  createMockCheckOut,
-  getMockAttendance,
-  getMockAttendanceConfig,
-  submitExplanation as mockSubmitExplanation,
-  listMyExplanations as mockListMyExplanations,
-  cancelExplanation as mockCancelExplanation,
-  listExplanationsForManager as mockListExplanationsForManager,
-  approveExplanation as mockApproveExplanation,
-  rejectExplanation as mockRejectExplanation,
-  getAttendanceRecordHistory as mockGetAttendanceRecordHistory,
-  adjustMockAttendance as mockAdjustMockAttendance,
-  getMockAttendanceRows,
-} from "../mocks/attendanceMock.js";
+import httpClient from "./httpClient.js";
 import { getCurrentUser } from "./authService.js";
-import { getNow, toISO, toVN } from "../lib/dateUtils.js";
-import { getSavedSchedules } from "../mocks/scheduleMock.js";
-import { STANDARD_SHIFTS } from "../lib/scheduleHelpers.js";
+import { getNow, mondayOf, addDays, toISO, toVN } from "../lib/dateUtils.js";
+// Chỉ giữ re-export getMockAttendanceRows cho src/lib/calcPayroll.js (chức năng lương ngoài phạm vi)
+import { getMockAttendanceRows } from "../mocks/attendanceMock.js";
 
 export { getMockAttendanceRows };
 
-export const subscribeAttendance = () => {
-  return () => {};
-};
+const listeners = new Set();
+const DEVICE_ID_STORAGE_KEY = "smart_scheduling_device_id";
 
 /**
- * Lấy trạng thái chấm công của nhân viên trong ngày hôm nay (dùng cho Topbar chip & Thẻ Ca hôm nay)
+ * Tạo hoặc lấy mã định danh thiết bị (UUID) lưu bền vững trên trình duyệt.
  */
-export function getTodayAttendanceStatus(empId) {
-  const u = getCurrentUser();
-  const uid = empId || u?.employeeId || u?.id || "NV001";
-  const now = getNow();
-  const todayIso = toISO(now);
+export function getOrCreateDeviceId() {
+  if (typeof localStorage === "undefined") return "unknown-device";
+  let existing = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+  if (existing && existing.trim()) return existing;
 
-  const sched = getSavedSchedules("2026-10-26");
-  let todayShift = null;
+  const uuid =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (ch) => {
+          const r = (Math.random() * 16) | 0;
+          const v = ch === "x" ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
+  localStorage.setItem(DEVICE_ID_STORAGE_KEY, uuid);
+  return uuid;
+}
 
-  const DAY_IDS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-  const dayIndex = (now.getDay() + 6) % 7;
-  const currentDayId = DAY_IDS[dayIndex];
-
-  // Lấy ca phân công của nhân viên hôm nay
-  Object.values(sched).forEach((slot) => {
-    if (slot.dayId === currentDayId) {
-      const match = slot.assigned?.find((e) => e.id === uid);
-      if (match) {
-        const def = STANDARD_SHIFTS.find((d) => d.id === slot.shiftId);
-        todayShift = {
-          shiftId: slot.shiftId,
-          shiftName: def?.name || "Chiều",
-          startTime: def?.startTime || "12:00",
-          endTime: def?.endTime || "17:00",
-        };
-      }
+export function notifyAttendanceChange() {
+  listeners.forEach((fn) => {
+    try {
+      fn();
+    } catch (e) {
+      console.error(e);
     }
   });
+}
 
-  if (!todayShift) {
-    return { hasShift: false, canCheckIn: false, showChip: false };
+export const subscribeAttendance = (cb) => {
+  if (typeof cb === "function") {
+    listeners.add(cb);
+  }
+  return () => {
+    listeners.delete(cb);
+  };
+};
+
+// Bộ nhớ đệm nhẹ cho chip trạng thái chấm công trên thanh tiêu đề (EmployeeLayout / MySchedulePage)
+let cachedTodayStatus = { hasShift: false, canCheckIn: false, showChip: false };
+let lastTodayFetchAt = 0;
+
+/**
+ * Lấy trạng thái chấm công hôm nay (tương thích đồng bộ cho EmployeeLayout & MySchedulePage)
+ * và tự động làm mới ngầm từ GET /api/attendance/today.
+ */
+export function getTodayAttendanceStatus() {
+  const user = getCurrentUser();
+  const isStaff = user && (user.role === "staff" || user.role === "employee");
+
+  if (isStaff && Date.now() - lastTodayFetchAt > 15000) {
+    lastTodayFetchAt = Date.now();
+    httpClient
+      .get("/attendance/today")
+      .then((res) => {
+        const shifts = res.data?.shifts || [];
+        const active =
+          shifts.find((s) => s.can_check_out || (s.check_in_at && !s.check_out_at)) ||
+          shifts.find((s) => s.can_check_in) ||
+          shifts[0];
+
+        if (!active) {
+          cachedTodayStatus = { hasShift: false, canCheckIn: false, showChip: false };
+        } else if (active.check_out_at) {
+          cachedTodayStatus = { hasShift: true, canCheckIn: false, isCheckedIn: false, isCheckedOut: true, showChip: false };
+        } else if (active.check_in_at) {
+          cachedTodayStatus = {
+            hasShift: true,
+            canCheckIn: false,
+            isCheckedIn: true,
+            showChip: true,
+            label: `Đang làm ${active.shiftName} (${active.startTime})`,
+            tone: "success",
+          };
+        } else if (active.can_check_in) {
+          cachedTodayStatus = {
+            hasShift: true,
+            canCheckIn: true,
+            isCheckedIn: false,
+            showChip: true,
+            shiftName: active.shiftName,
+            startTime: active.startTime,
+            label: `Sẵn sàng check-in ${active.shiftName} (${active.startTime})`,
+            tone: "warning",
+          };
+        } else {
+          cachedTodayStatus = { hasShift: true, canCheckIn: false, isCheckedIn: false, showChip: false };
+        }
+        notifyAttendanceChange();
+      })
+      .catch(() => {
+        // Bỏ qua lỗi nền khi lấy chip trạng thái
+      });
   }
 
-  // Khung check-in: 15 phút trước giờ ca bắt đầu đến khi ca kết thúc
-  const [sH, sM] = todayShift.startTime.split(":").map(Number);
-  const [eH, eM] = todayShift.endTime.split(":").map(Number);
-  const startObj = new Date(now);
-  startObj.setHours(sH, sM, 0, 0);
-  const endObj = new Date(now);
-  endObj.setHours(eH, eM, 0, 0);
-  const openTime = new Date(startObj.getTime() - 15 * 60000);
+  return cachedTodayStatus;
+}
 
-  const isInWindow = now >= openTime && now <= endObj;
+/**
+ * [Staff] Lấy ca hôm nay + trạng thái check-in/out + cấu hình vị trí GPS cửa hàng.
+ * Endpoint: GET /api/attendance/today
+ */
+export async function getTodayAttendance() {
+  const res = await httpClient.get("/attendance/today");
+  return res.data;
+}
 
-  // Kiểm tra nhật ký chấm công thực tế
-  const rows = getMockAttendanceRows();
-  const attRow = rows.find((r) => r.employeeId === uid && (r.iso === todayIso || r.date === toVN(todayIso) || r.date === "31/10/2026"));
-  const isCheckedIn = Boolean(attRow?.checkIn);
-  const isCheckedOut = Boolean(attRow?.checkOut);
+/**
+ * Lấy cấu hình cửa hàng phục vụ hiển thị GPS (từ /attendance/today).
+ */
+export async function getAttendanceConfig() {
+  const data = await getTodayAttendance();
+  return data?.store_config || null;
+}
 
-  if (isCheckedOut) {
-    return {
-      hasShift: true,
-      canCheckIn: false,
-      isCheckedIn: false,
-      isCheckedOut: true,
-      showChip: false,
-    };
+/**
+ * [Staff] Thực hiện check-in ca làm việc bằng multipart/form-data kèm ảnh chụp trực tiếp & chống gian lận GPS.
+ * Endpoint: POST /api/attendance/check-in
+ */
+export async function checkIn({
+  phan_cong_ca_id,
+  shift_id,
+  lat,
+  lng,
+  latitude,
+  longitude,
+  accuracy,
+  position_timestamp,
+  device_id,
+  anh,
+} = {}) {
+  const formData = new FormData();
+  formData.append("phan_cong_ca_id", String(phan_cong_ca_id ?? shift_id ?? ""));
+  const finalLat = lat ?? latitude;
+  const finalLng = lng ?? longitude;
+  if (finalLat != null) formData.append("lat", String(finalLat));
+  if (finalLng != null) formData.append("lng", String(finalLng));
+  if (accuracy != null) formData.append("accuracy", String(accuracy));
+  if (position_timestamp != null) formData.append("position_timestamp", String(position_timestamp));
+  formData.append("device_id", device_id || getOrCreateDeviceId());
+  if (anh) {
+    formData.append("anh", anh, "check-in.jpg");
   }
 
-  if (isCheckedIn) {
-    return {
-      hasShift: true,
-      canCheckIn: false,
-      isCheckedIn: true,
-      showChip: true,
-      label: `Đang làm ca ${todayShift.shiftName} (${todayShift.startTime})`,
-      tone: "success",
-    };
+  const res = await httpClient.post("/attendance/check-in", formData);
+  lastTodayFetchAt = 0;
+  notifyAttendanceChange();
+  return res.data;
+}
+
+/**
+ * [Staff] Thực hiện check-out ca làm việc bằng tọa độ GPS (không yêu cầu ảnh).
+ * Endpoint: POST /api/attendance/check-out
+ */
+export async function checkOut({
+  phan_cong_ca_id,
+  shift_id,
+  lat,
+  lng,
+  latitude,
+  longitude,
+  accuracy,
+  position_timestamp,
+  device_id,
+} = {}) {
+  const res = await httpClient.post("/attendance/check-out", {
+    phan_cong_ca_id: phan_cong_ca_id ?? shift_id,
+    lat: lat ?? latitude ?? null,
+    lng: lng ?? longitude ?? null,
+    accuracy: accuracy ?? null,
+    position_timestamp: position_timestamp ?? null,
+    device_id: device_id || getOrCreateDeviceId(),
+  });
+  lastTodayFetchAt = 0;
+  notifyAttendanceChange();
+  return res.data;
+}
+
+/**
+ * [Manager] Tải ảnh check-in từ endpoint riêng tư qua Bearer token (axios blob) để gắn vào thẻ <img>.
+ * Người gọi tự giải phóng URL.revokeObjectURL(url) khi unmount.
+ */
+export async function fetchAttendancePhotoBlobUrl(phanCongCaId) {
+  const res = await httpClient.get(`/manager/attendance/${phanCongCaId}/photo`, {
+    responseType: "blob",
+  });
+  return URL.createObjectURL(res.data);
+}
+
+/**
+ * [Staff] Lấy lịch sử chấm công của chính nhân viên đang đăng nhập.
+ * Endpoint: GET /api/attendance/my?from&to
+ */
+export async function getAttendance(params = {}) {
+  const query = {};
+  if (params?.from) query.from = params.from;
+  if (params?.to) query.to = params.to;
+  const res = await httpClient.get("/attendance/my", { params: query });
+  return res.data;
+}
+
+/**
+ * Quy đổi bộ lọc kỳ (today / week / month / range) sang khoảng ngày from..to chuẩn ISO.
+ */
+function resolveDateRange(params = {}) {
+  const now = getNow();
+  const period = params.period || "week";
+
+  if (period === "range" && params.from && params.to) {
+    return { from: params.from, to: params.to };
+  }
+  if (period === "today") {
+    const t = params.from || toISO(now);
+    return { from: t, to: t };
+  }
+  if (period === "month") {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    return { from: toISO(start), to: toISO(end) };
   }
 
-  if (isInWindow) {
-    return {
-      hasShift: true,
-      canCheckIn: true,
-      isCheckedIn: false,
-      showChip: true,
-      shiftName: todayShift.shiftName,
-      startTime: todayShift.startTime,
-      label: `Sẵn sàng check-in ca ${todayShift.shiftName} (${todayShift.startTime})`,
-      tone: "warning",
-    };
+  // Mặc định: tuần hiện tại (Thứ 2 -> Chủ Nhật)
+  const mon = params.from ? new Date(params.from) : mondayOf(now);
+  const sun = addDays(mon, 6);
+  return { from: toISO(mon), to: toISO(sun) };
+}
+
+/**
+ * [Manager] Lấy bảng đối soát chấm công + số ca theo từng trạng thái.
+ * Endpoint: GET /api/manager/attendance?from&to&nhan_vien_id&status
+ */
+export async function getAttendanceRecords(params = {}) {
+  const { from, to } = resolveDateRange(params);
+  const query = { from, to };
+  if (params.employeeId && params.employeeId !== "all") {
+    query.nhan_vien_id = params.employeeId;
+  }
+  if (params.status && params.status !== "all") {
+    query.status = params.status;
   }
 
-  // Ngoài khung giờ thì ẩn chip theo yêu cầu
+  const res = await httpClient.get("/manager/attendance", { params: query });
+  const data = res.data || {};
   return {
-    hasShift: true,
-    canCheckIn: false,
-    isCheckedIn: false,
-    showChip: false,
+    ...data,
+    from: data.from || from,
+    to: data.to || to,
+    periodLabel: data.periodLabel || `Từ ${toVN(from)} - ${toVN(to)}`,
+    counts: data.counts || {},
+    rows: Array.isArray(data.rows) ? data.rows : [],
+    employees: Array.isArray(data.employees) ? data.employees : [],
+    roles: Array.isArray(data.roles) ? data.roles : [],
   };
 }
 
 /**
- * Thao tác check-in nhanh của nhân viên hôm nay
+ * [Manager] Điều chỉnh hoặc tạo mới bản ghi chấm công cho một ca.
+ * Endpoint: PUT /api/manager/attendance/{phan_cong_ca_id}
  */
-export async function staffCheckInToday({ employeeId, shiftName }) {
-  // BACKEND: Nhân viên check-in ca hôm nay (lưu tọa độ GPS, ảnh check-in và thời gian thực tế vào bảng attendance_logs)
-  const now = getNow();
-  const hh = String(now.getHours()).padStart(2, "0");
-  const mm = String(now.getMinutes()).padStart(2, "0");
-  const timeStr = `${hh}:${mm}`;
-  return { success: true, checkInTime: timeStr, employeeId, shiftName };
+export async function adjustAttendance(phanCongCaId, payload = {}) {
+  const res = await httpClient.put(`/manager/attendance/${phanCongCaId}`, {
+    check_in: payload.check_in ?? payload.checkIn ?? "",
+    check_out: payload.check_out ?? payload.checkOut ?? "",
+    ly_do: payload.ly_do ?? payload.reason ?? "",
+  });
+  notifyAttendanceChange();
+  return res.data;
 }
 
-// ---------- Staff (US24 - Check-in/out) ----------
-export const getAttendanceConfig = async () => {
-  return getMockAttendanceConfig();
-};
-
-export const checkIn = async (data) => {
-  // BACKEND: server kiểm tra giờ + GPS (chống giả mạo vị trí)
-  const u = getCurrentUser();
-  if (u && u.role === "staff" && u.employeeId && data?.employeeId && data.employeeId !== u.employeeId) {
-    throw new Error("Không thể chấm công hộ nhân viên khác.");
-  }
-  const empId = data?.employeeId || u?.employeeId || u?.id || "NV001";
-  return createMockCheckIn({ ...data, employeeId: empId });
-};
-
-export const checkOut = async (data) => {
-  // BACKEND: server kiểm tra giờ + GPS (chống giả mạo vị trí)
-  const u = getCurrentUser();
-  if (u && u.role === "staff" && u.employeeId && data?.employeeId && data.employeeId !== u.employeeId) {
-    throw new Error("Không thể chấm công hộ nhân viên khác.");
-  }
-  const empId = data?.employeeId || u?.employeeId || u?.id || "NV001";
-  return createMockCheckOut({ ...data, employeeId: empId });
-};
-
-export const getAttendance = async (params) => {
-  const u = getCurrentUser();
-  const empId =
-    (u?.role === "staff" ? (u.employeeId || u.id) : params?.employeeId) ||
-    (typeof params === "string" ? params : params?.employeeId);
-  return getMockAttendance({ employeeId: empId });
-};
-
-// ---------- Manager (US25 (Đối soát) & US26 (Điều chỉnh)) ----------
-
-export async function getAttendanceRecords(params) {
-  return buildAttendance(params);
+/**
+ * [Manager] Lấy lịch sử các lần chỉnh sửa chấm công của một ca.
+ * Endpoint: GET /api/manager/attendance/{phan_cong_ca_id}/history
+ */
+export async function getAttendanceHistory(phanCongCaId) {
+  const res = await httpClient.get(`/manager/attendance/${phanCongCaId}/history`);
+  const list = res.data?.history || res.data?.data || [];
+  return list.map((item) => ({
+    ...item,
+    before: `${item.inBefore || "—"} – ${item.outBefore || "—"}`,
+    after: `${item.inAfter || "—"} – ${item.outAfter || "—"}`,
+  }));
 }
 
-export async function adjustAttendance(id, payload) {
-  // BACKEND: Quản lý điều chỉnh bản ghi chấm công (lưu lịch sử điều chỉnh vào attendance_audit_logs)
-  const u = getCurrentUser();
-  if (u && u.role !== "manager") {
-    throw new Error("Chỉ Quản lý mới có quyền điều chỉnh chấm công.");
-  }
-  return adjustRecord(id, payload);
+export const getAttendanceRecordHistory = getAttendanceHistory;
+
+// ---------- Giải trình chấm công (Ngoài phạm vi hiện tại - TODO Backend) ----------
+export async function submitExplanation() {
+  return { ok: false, message: "Chức năng gửi giải trình chưa được hỗ trợ ở phiên bản hiện tại (TODO)." };
 }
 
-export async function getAttendanceHistory(id) {
-  return recordHistory(id);
+export function listMyExplanations() {
+  return [];
 }
 
-// ---------- Giải trình chấm công (Staff & Manager) ----------
-
-export async function submitExplanation(payload) {
-  // BACKEND: Nhân viên gửi đơn giải trình chấm công (quên chấm công / đi muộn có lý do) vào bảng attendance_explanations
-  return mockSubmitExplanation(payload);
+export async function cancelExplanation() {
+  return { ok: false, message: "Chức năng hủy giải trình chưa được hỗ trợ ở phiên bản hiện tại (TODO)." };
 }
 
-export function listMyExplanations(options) {
-  return mockListMyExplanations(options) || [];
+export function listExplanationsForManager() {
+  return [];
 }
 
-export async function cancelExplanation(id) {
-  // BACKEND: Nhân viên hủy đơn giải trình đang chờ duyệt
-  return mockCancelExplanation(id);
+export async function approveExplanation() {
+  return { ok: false, message: "Chức năng duyệt giải trình chưa được hỗ trợ ở phiên bản hiện tại (TODO)." };
 }
 
-export function listExplanationsForManager(options) {
-  return mockListExplanationsForManager(options) || [];
-}
-
-export async function approveExplanation(explanationId, options) {
-  // BACKEND: Quản lý duyệt giải trình: cập nhật trạng thái đơn thành approved, tự động cập nhật giờ chấm công thực tế tương ứng trong bảng attendance_logs
-  return mockApproveExplanation(explanationId, options);
-}
-
-export async function rejectExplanation(explanationId, options) {
-  // BACKEND: Quản lý từ chối giải trình, lưu lý do và thông báo cho nhân viên
-  return mockRejectExplanation(explanationId, options);
-}
-
-export function getAttendanceRecordHistory(recordId) {
-  return mockGetAttendanceRecordHistory(recordId);
-}
-
-export function adjustMockAttendance(recordId, patch) {
-  // BACKEND: Lưu điều chỉnh trực tiếp trên sổ chấm công
-  return mockAdjustMockAttendance(recordId, patch);
+export async function rejectExplanation() {
+  return { ok: false, message: "Chức năng từ chối giải trình chưa được hỗ trợ ở phiên bản hiện tại (TODO)." };
 }
 
 export default {
   subscribeAttendance,
+  notifyAttendanceChange,
+  getOrCreateDeviceId,
+  fetchAttendancePhotoBlobUrl,
   getTodayAttendanceStatus,
-  staffCheckInToday,
+  getTodayAttendance,
   getAttendanceConfig,
   checkIn,
   checkOut,
@@ -242,12 +339,11 @@ export default {
   getAttendanceRecords,
   adjustAttendance,
   getAttendanceHistory,
+  getAttendanceRecordHistory,
   submitExplanation,
   listMyExplanations,
   cancelExplanation,
   listExplanationsForManager,
   approveExplanation,
   rejectExplanation,
-  getAttendanceRecordHistory,
-  adjustMockAttendance,
 };

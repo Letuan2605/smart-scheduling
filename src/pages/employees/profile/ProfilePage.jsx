@@ -22,7 +22,6 @@ import { useAuth } from "../../../context/AuthContext";
 import {
   getMyProfile,
   updateMyProfile,
-  update as updateEmployee,
 } from "../../../services/employeeService";
 import { PageHeader, PageCard } from "../../../components/PageKit";
 import { Button } from "../../../components/FormKit";
@@ -156,7 +155,7 @@ export default function ProfilePage() {
       setPhoneError(phoneCheck.error);
       return;
     }
-    const addressCheck = validateAddress(address, { required: false, maxLength: 200 });
+    const addressCheck = validateAddress(address, { required: false, maxLength: 255 });
     if (!addressCheck.valid) {
       setAddressError(addressCheck.error);
       return;
@@ -165,14 +164,8 @@ export default function ProfilePage() {
     setSaving(true);
     try {
       const updates = { phone: phoneCheck.value, address: addressCheck.value, avatar: avatarFile, avatar_url: avatarPreview };
-      const res = await updateMyProfile(updates, user);
+      const res = await updateMyProfile(updates);
       const updated = normalizeProfile(res, user);
-      const empId = user?.employeeId || user?.id;
-      if (empId) {
-        try {
-          await updateEmployee(empId, { phone: phoneCheck.value, address: addressCheck.value, avatar: avatarPreview });
-        } catch { /* ignore */ }
-      }
       setProfile(updated);
       setPhone(updated.phone);
       setAddress(updated.address);
@@ -182,7 +175,8 @@ export default function ProfilePage() {
       setFeedback({ type: "success", text: "Cập nhật thành công" });
       if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (err) {
-      setFeedback({ type: "error", text: err?.message || "Không thể cập nhật hồ sơ." });
+      const msg = err.response?.data?.message || err?.message || "Không thể cập nhật hồ sơ.";
+      setFeedback({ type: "error", text: msg });
     } finally {
       setSaving(false);
     }
@@ -346,9 +340,9 @@ export default function ProfilePage() {
                 <ReadOnlyField label="Họ và tên" value={profile.fullName} icon={UserRound} />
                 <ReadOnlyField label="Email" value={profile.email} icon={Mail} />
                 <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 select-none cursor-default">
-                  <p className="text-[12px] font-medium text-slate-500">Vị trí / Vai trò (Role_Tag)</p>
+                  <p className="text-[12px] font-medium text-slate-500">Vị trí</p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {(profile.roles && profile.roles.length > 0 ? profile.roles : [profile.roleTag || "Nhân viên"]).map((r) => (
+                    {(profile.roles && profile.roles.length > 0 ? profile.roles : [profile.roleTag || "Chưa cập nhật"]).map((r) => (
                       <span
                         key={r}
                         className="inline-flex items-center rounded-lg bg-[#CBE3F0] px-2.5 py-1 text-[13px] font-semibold text-[#0F172A]"
