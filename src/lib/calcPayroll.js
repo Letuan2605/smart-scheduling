@@ -52,15 +52,11 @@ export function calculateSystemMetrics(targetWeekMonday = "2026-10-26") {
     // 2. Tính số giờ làm thực tế từ chấm công
     const empAttRows = attendanceRows.filter((r) => r.employeeId === emp.id);
     let actualMin = 0;
-    let nightHours = 0;
     let lateMin = 0;
     let earlyMin = 0;
 
     empAttRows.forEach((r) => {
       actualMin += r.actualMin || 0;
-      if (r.isNight && r.actualMin > 0) {
-        nightHours += Math.round((r.actualMin / 60) * 10) / 10;
-      }
       lateMin += r.lateMin || 0;
       earlyMin += r.earlyMin || 0;
     });
@@ -71,11 +67,9 @@ export function calculateSystemMetrics(targetWeekMonday = "2026-10-26") {
     // 3. Tính lương
     const hourlyWage = emp.hourlyWage || 28000;
     const basePay = Math.round(actualHours * hourlyWage);
-    // Ca đêm phụ cấp 20% lương giờ
-    const surcharge = Math.round(nightHours * (hourlyWage * 0.2));
     // Thưởng ca trực mở cho nhân viên nhận ca mở (NV001 nhận ca thưởng 50.000đ khi ca đã kết thúc / có giờ làm)
     const openShiftBonus = emp.id === "NV001" && (actualHours > 0 || targetWeekMonday === "2026-10-26") ? 50000 : 0;
-    const total = basePay + surcharge + openShiftBonus;
+    const total = basePay + openShiftBonus;
 
     return {
       id: emp.id,
@@ -89,12 +83,10 @@ export function calculateSystemMetrics(targetWeekMonday = "2026-10-26") {
       actualHours,
       shiftCount,
       diffHours,
-      nightHours,
       holidayHours: 0,
       lateMinutes: lateMin,
       earlyMinutes: earlyMin,
       basePay,
-      surcharge,
       openShiftBonus,
       total,
       netSalary: total,
@@ -105,10 +97,8 @@ export function calculateSystemMetrics(targetWeekMonday = "2026-10-26") {
     scheduledHours: Math.round(employeeRows.reduce((s, r) => s + r.scheduledHours, 0) * 10) / 10,
     actualHours: Math.round(employeeRows.reduce((s, r) => s + r.actualHours, 0) * 10) / 10,
     diffHours: Math.round(employeeRows.reduce((s, r) => s + r.diffHours, 0) * 10) / 10,
-    nightHours: Math.round(employeeRows.reduce((s, r) => s + r.nightHours, 0) * 10) / 10,
     holidayHours: 0,
     basePay: employeeRows.reduce((s, r) => s + r.basePay, 0),
-    surcharge: employeeRows.reduce((s, r) => s + r.surcharge, 0),
     openShiftBonus: employeeRows.reduce((s, r) => s + r.openShiftBonus, 0),
     total: employeeRows.reduce((s, r) => s + r.total, 0),
     payrollCost: employeeRows.reduce((s, r) => s + r.total, 0),

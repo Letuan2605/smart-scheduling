@@ -11,7 +11,6 @@ export const CONTRACTS = ["Full-time", "Part-time"];
 
 export const PAY_COLORS = {
   base: "#3b5bfd",
-  surcharge: "#f59e0b",
   bonus: "#14b8a6",
 };
 

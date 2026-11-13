@@ -11,10 +11,8 @@ export const PAYROLL_COLUMNS = [
   { key: "employeeId", label: "Mã NV", width: 10 },
   { key: "contract", label: "Loại hợp đồng", width: 16 },
   { key: "actualHours", label: "Tổng giờ thực tế", align: "right", format: "hours", width: 18 },
-  { key: "nightHours", label: "Giờ ca đêm", align: "right", format: "hours", width: 14 },
   { key: "holidayHours", label: "Giờ ngày lễ", align: "right", format: "hours", width: 14 },
   { key: "basePay", label: "Lương cơ bản", align: "right", format: "money", width: 18 },
-  { key: "surcharge", label: "Phần tăng theo hệ số", align: "right", format: "money", width: 22 },
   { key: "openShiftBonus", label: "Thưởng ca trực mở", align: "right", format: "money", width: 20 },
   { key: "total", label: "Tổng lương", align: "right", format: "money", width: 18 },
 ];
@@ -35,10 +33,8 @@ export function computeTotals(rows = []) {
   const rowList = Array.isArray(rows) ? rows : (rows?.rows || []);
   return {
     actualHours: Math.round(rowList.reduce((s, r) => s + (r.actualHours || 0), 0) * 10) / 10,
-    nightHours: Math.round(rowList.reduce((s, r) => s + (r.nightHours || 0), 0) * 10) / 10,
     holidayHours: Math.round(rowList.reduce((s, r) => s + (r.holidayHours || 0), 0) * 10) / 10,
     basePay: rowList.reduce((s, r) => s + (r.basePay || 0), 0),
-    surcharge: rowList.reduce((s, r) => s + (r.surcharge || 0), 0),
     openShiftBonus: rowList.reduce((s, r) => s + (r.openShiftBonus || 0), 0),
     total: rowList.reduce((s, r) => s + (r.total || 0), 0),
     payrollCost: rowList.reduce((s, r) => s + (r.total || 0), 0),
