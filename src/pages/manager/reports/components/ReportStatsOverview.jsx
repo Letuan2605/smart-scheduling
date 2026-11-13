@@ -1,83 +1,30 @@
-import { AlertTriangle, CalendarCheck, Clock, UserX, Wallet } from "lucide-react";
-import { StatStrip } from "../../../../components/PageKit";
-import { fmtNum, fmtMoney } from "../reportData";
+import { Activity, CalendarDays, CheckCircle2, Clock3, Gauge, TriangleAlert } from "lucide-react";
+import StatCard from "./StatCard";
 
-export default function ReportStatsOverview({ overview }) {
-  if (!overview || overview.empty) return null;
-  const c = overview.cards;
+const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
+const asNumber = (value) => number.format(value);
 
-  const items = [
-    {
-      key: "actual",
-      icon: <Clock size={16} strokeWidth={1.8} className="text-[#0F172A]" />,
-      dot: "#2B9FCF",
-      label: "Giờ làm thực tế",
-      value: `${fmtNum(c.actualHours)}h`,
-      note: `Theo lịch ${fmtNum(c.scheduledHours)}h`,
-      footer: (
-        <>
-          <span>Kế hoạch:</span>
-          <span className="font-semibold text-[#0F172A] tabular-nums">{fmtNum(c.scheduledHours)}h</span>
-        </>
-      ),
-    },
-    {
-      key: "payroll",
-      icon: <Wallet size={16} strokeWidth={1.8} className="text-[#0F172A]" />,
-      dot: "#0F172A",
-      label: "Tổng chi phí lương",
-      value: fmtMoney(c.payrollCost),
-      note: `${fmtNum(c.totalShifts)} ca đối soát`,
-      footer: (
-        <>
-          <span>Số ca:</span>
-          <span className="font-semibold text-[#0F172A] tabular-nums">{fmtNum(c.totalShifts)} ca</span>
-        </>
-      ),
-    },
-    {
-      key: "shifts",
-      icon: <CalendarCheck size={16} strokeWidth={1.8} className="text-[#0F172A]" />,
-      dot: "#2A9D8F",
-      label: "Số ca đã làm",
-      value: `${fmtNum(c.totalShifts)} ca`,
-      note: "Ca đã hoàn thành",
-      footer: (
-        <>
-          <span>Tổng ca:</span>
-          <span className="font-semibold text-emerald-700 tabular-nums">{fmtNum(c.totalShifts)} ca</span>
-        </>
-      ),
-    },
+export default function ReportStatsOverview({ summary, prev }) {
+  const cards = [
+    { key: "total", label: "Tổng lịch / task", icon: <CalendarDays size={17} />, value: summary.total, previous: prev.total, format: asNumber },
+    { key: "done", label: "Tỷ lệ hoàn thành", icon: <CheckCircle2 size={17} />, value: summary.completionRate, previous: prev.completionRate, format: (value) => `${asNumber(value)}%` },
     {
       key: "late",
-      icon: <AlertTriangle size={16} strokeWidth={1.8} className="text-[#0F172A]" />,
-      dot: "#F4A261",
-      label: "Tỷ lệ đi trễ",
-      value: `${fmtNum(c.lateRate)}%`,
-      note: `${c.lateCount}/${c.totalShifts} ca`,
-      footer: (
-        <>
-          <span>Số ca trễ:</span>
-          <span className="font-semibold text-amber-700 tabular-nums">{c.lateCount} ca</span>
-        </>
-      ),
+      label: "Quá hạn / đã hủy",
+      icon: <TriangleAlert size={17} />,
+      value: summary.overdue + summary.cancelled,
+      previous: prev.overdue + prev.cancelled,
+      format: asNumber,
+      inverse: true,
     },
-    {
-      key: "absent",
-      icon: <UserX size={16} strokeWidth={1.8} className="text-[#0F172A]" />,
-      dot: "#E76F51",
-      label: "Tỷ lệ vắng",
-      value: `${fmtNum(c.absentRate)}%`,
-      note: `${c.absentCount}/${c.totalShifts} ca`,
-      footer: (
-        <>
-          <span>Số ca vắng:</span>
-          <span className="font-semibold text-rose-700 tabular-nums">{c.absentCount} ca</span>
-        </>
-      ),
-    },
+    { key: "hours", label: "Giờ làm thực tế", icon: <Clock3 size={17} />, value: summary.actualHours, previous: prev.actualHours, format: (value) => `${asNumber(value)} giờ` },
+    { key: "usage", label: "Sử dụng nguồn lực", icon: <Activity size={17} />, value: summary.resourceUsage, previous: prev.resourceUsage, format: (value) => `${asNumber(value)}%` },
+    { key: "score", label: "Điểm hiệu suất", icon: <Gauge size={17} />, value: summary.score, previous: prev.score, format: (value) => `${asNumber(value)}/100` },
   ];
 
-  return <StatStrip items={items} />;
+  return (
+    <section className="rp-kpis" aria-label="Chỉ số tổng quan">
+      {cards.map((card) => <StatCard key={card.key} {...card} formatter={card.format} />)}
+    </section>
+  );
 }
