@@ -8,6 +8,9 @@ use App\Http\Controllers\CaMauController;
 use App\Http\Controllers\AvailabilityController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\XepLichController;
+use App\Http\Controllers\NhanVien\ChamCongController as NhanVienChamCongController;
+use App\Http\Controllers\QuanLy\ChamCongController as QuanLyChamCongController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -38,6 +41,13 @@ Route::middleware('auth:sanctum')->group(function () {
     // ==========================================
     Route::get('/availability/my', [AvailabilityController::class, 'getMyAvailability']);
     Route::post('/availability/my', [AvailabilityController::class, 'saveMyAvailability']);
+
+    // --- CHẤM CÔNG GPS CỦA NHÂN VIÊN (Staff) ---
+    Route::get('/attendance/today', [NhanVienChamCongController::class, 'today']);
+    Route::post('/attendance/check-in', [NhanVienChamCongController::class, 'checkIn']);
+    Route::post('/attendance/check-out', [NhanVienChamCongController::class, 'checkOut']);
+    Route::get('/attendance/my', [NhanVienChamCongController::class, 'myHistory']);
+
 
     // ==========================================
     // 4. CÁC ROUTE NGHIỆP VỤ CHO MANAGER 
@@ -115,5 +125,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/xep-lich/theo-tuan', [XepLichController::class, 'layLichTheoTuan']);
         Route::post('/schedule/confirm', [XepLichController::class, 'xacNhanLich']);
         Route::post('/xep-lich/xac-nhan', [XepLichController::class, 'xacNhanLich']);
+
+        // --- ĐỐI SOÁT & ĐIỀU CHỈNH CHẤM CÔNG (Manager) ---
+        Route::get('/manager/attendance', [QuanLyChamCongController::class, 'index']);
+        Route::put('/manager/attendance/{phan_cong_ca_id}', [QuanLyChamCongController::class, 'adjust']);
+        Route::get('/manager/attendance/{phan_cong_ca_id}/history', [QuanLyChamCongController::class, 'history']);
+        Route::get('/manager/attendance/{phan_cong_ca_id}/photo', [QuanLyChamCongController::class, 'photo']);
+
     });
 });
