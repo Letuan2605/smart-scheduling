@@ -57,6 +57,63 @@ export function useScheduleManagement() {
   // 2. Ràng buộc từ Backend MySQL
   const [constraints, setConstraints] = useState(initialConstraints);
 
+  // Danh sách ca mẫu ACTIVE từ Database
+  const [activeShifts, setActiveShifts] = useState([]);
+
+  // Hàm đối chiếu danh sách nhu cầu với danh sách ca mẫu ACTIVE:
+  // - Ca đã có trong cấu hình: giữ nguyên số lượng từng vai trò
+  // - Ca chưa có: bổ sung với số lượng = 0
+  // - Ca ngừng hoạt động: loại bỏ
+  const reconcileDemands = (demandsList, shiftsList) => {
+    if (!Array.isArray(shiftsList) || shiftsList.length === 0) {
+      return Array.isArray(demandsList) ? demandsList : [];
+    }
+
+    const demandsMap = new Map();
+    (demandsList || []).forEach((d) => {
+      if (d.shiftId !== undefined && d.shiftId !== null) demandsMap.set(`id_${d.shiftId}`, d);
+      if (d.id) demandsMap.set(`code_${d.id}`, d);
+    });
+
+    return shiftsList.map((s) => {
+      const shiftId = s.id;
+      const code = s.code || `shift_${shiftId}`;
+      const existing = demandsMap.get(`id_${shiftId}`) || demandsMap.get(`code_${code}`);
+
+      const timeRange = s.startTime && s.endTime ? `${s.startTime.slice(0, 5)} - ${s.endTime.slice(0, 5)}` : "";
+      const defaultName = s.name ? (timeRange ? `${s.name} (${timeRange})` : s.name) : `Ca ${shiftId}`;
+
+      if (existing) {
+        return {
+          ...existing,
+          id: code,
+          shiftId: shiftId,
+          name: existing.name || defaultName,
+          shortName: existing.shortName || s.shortName || s.name,
+          time: existing.time || timeRange,
+          phucVu: Number(existing.phucVu ?? 0),
+          phaChe: Number(existing.phaChe ?? 0),
+          thuNgan: Number(existing.thuNgan ?? 0),
+          total: Number(existing.phucVu ?? 0) + Number(existing.phaChe ?? 0) + Number(existing.thuNgan ?? 0),
+          color: existing.color || s.color || "blue",
+        };
+      }
+
+      return {
+        id: code,
+        shiftId: shiftId,
+        name: defaultName,
+        shortName: s.shortName || s.name || `Ca ${shiftId}`,
+        time: timeRange,
+        phucVu: 0,
+        phaChe: 0,
+        thuNgan: 0,
+        total: 0,
+        color: s.color || "blue",
+      };
+    });
+  };
+
   // 3. Quản lý nhu cầu nhân sự (Chế độ A - Dùng chung vs Chế độ B - Cuối tuần riêng)
   const [selectedDayId, setSelectedDayId] = useState("T2");
   const [useSameConfigForWeekend, setUseSameConfigForWeekend] = useState(true);
@@ -67,19 +124,22 @@ export function useScheduleManagement() {
   const [isSavingDemand, setIsSavingDemand] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Nhu cầu nhân sự hiển thị và điều chỉnh hiện tại
+  // Nhu cầu nhân sự hiển thị và điều chỉnh hiện tại (luôn đảm bảo đủ ca mẫu ACTIVE)
   const shiftDemands = useMemo(() => {
+    let target = weekdayDemand;
     if (useSameConfigForWeekend) {
-      return weekdayDemand;
+      target = weekdayDemand;
+    } else if (selectedDayId === "T7") {
+      target = saturdayDemand || weekendDemand || weekdayDemand;
+    } else if (selectedDayId === "CN") {
+      target = sundayDemand || weekendDemand || weekdayDemand;
     }
-    if (selectedDayId === "T7") {
-      return saturdayDemand || weekendDemand;
+
+    if (activeShifts.length > 0) {
+      return reconcileDemands(target, activeShifts);
     }
-    if (selectedDayId === "CN") {
-      return sundayDemand || weekendDemand;
-    }
-    return weekdayDemand;
-  }, [useSameConfigForWeekend, selectedDayId, weekdayDemand, weekendDemand, saturdayDemand, sundayDemand]);
+    return target;
+  }, [useSameConfigForWeekend, selectedDayId, weekdayDemand, weekendDemand, saturdayDemand, sundayDemand, activeShifts]);
 
   // Nhãn trạng thái đang điều chỉnh
   const activeTargetLabel = useMemo(() => {
@@ -101,25 +161,43 @@ export function useScheduleManagement() {
     getScheduleInputConfig(currentWeekMonday)
       .then((cfg) => {
         if (!isMounted || !cfg) return;
+
+        const shiftsList = Array.isArray(cfg.shifts) && cfg.shifts.length > 0 ? cfg.shifts : [];
+        if (shiftsList.length > 0) {
+          setActiveShifts(shiftsList);
+        }
+
         if (Array.isArray(cfg.constraints) && cfg.constraints.length > 0) {
           setConstraints(cfg.constraints);
         }
+
         if (cfg.demandConfig) {
           const dc = cfg.demandConfig;
           if (dc.useSameConfigForWeekend !== undefined) {
             setUseSameConfigForWeekend(Boolean(dc.useSameConfigForWeekend));
           }
           if (Array.isArray(dc.weekdayDemand) && dc.weekdayDemand.length > 0) {
-            setWeekdayDemand(dc.weekdayDemand);
+            setWeekdayDemand(reconcileDemands(dc.weekdayDemand, shiftsList));
+          } else if (shiftsList.length > 0) {
+            setWeekdayDemand(reconcileDemands([], shiftsList));
           }
+
           if (Array.isArray(dc.weekendDemand) && dc.weekendDemand.length > 0) {
-            setWeekendDemand(dc.weekendDemand);
+            setWeekendDemand(reconcileDemands(dc.weekendDemand, shiftsList));
+          } else if (shiftsList.length > 0) {
+            setWeekendDemand(reconcileDemands([], shiftsList));
           }
+
           if (Array.isArray(dc.saturdayDemand)) {
-            setSaturdayDemand(dc.saturdayDemand);
+            setSaturdayDemand(reconcileDemands(dc.saturdayDemand, shiftsList));
+          } else {
+            setSaturdayDemand(null);
           }
+
           if (Array.isArray(dc.sundayDemand)) {
-            setSundayDemand(dc.sundayDemand);
+            setSundayDemand(reconcileDemands(dc.sundayDemand, shiftsList));
+          } else {
+            setSundayDemand(null);
           }
         }
       })
@@ -147,11 +225,9 @@ export function useScheduleManagement() {
       setWeekdayDemand((prev) => updater(prev));
     } else {
       if (selectedDayId === "T7") {
-        setSaturdayDemand((prev) => updater(prev || weekendDemand));
-        setWeekendDemand((prev) => updater(prev));
+        setSaturdayDemand((prev) => updater(prev || weekendDemand || weekdayDemand));
       } else if (selectedDayId === "CN") {
-        setSundayDemand((prev) => updater(prev || weekendDemand));
-        setWeekendDemand((prev) => updater(prev));
+        setSundayDemand((prev) => updater(prev || weekendDemand || weekdayDemand));
       } else {
         setWeekdayDemand((prev) => updater(prev));
       }

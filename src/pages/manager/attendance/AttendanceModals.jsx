@@ -12,16 +12,14 @@ import { Loading } from "../../../components/FormKit";
 import { Table } from "../../../components/TableKit";
 import { Field, inputClass } from "../../../components/PageKit";
 import { StatusPill } from "../../../components/TableKit";
-import { initialsOf } from "../../../lib/formatters";
+import { initialsOf, formatShiftName } from "../../../lib/formatters";
 
-import { useAuth } from "../../../context/AuthContext";
 import {
   getAttendanceHistory,
   listExplanationsForManager,
   approveExplanation,
   rejectExplanation,
-  adjustMockAttendance,
-  getAttendanceRecordHistory,
+  adjustAttendance,
 } from "../../../services/attendanceService";
 import {
   STATUS_LIST,
@@ -106,12 +104,12 @@ function AttendanceShiftItem({ row: r, onAdjust, onHistory }) {
         <p className="text-[15px] font-semibold text-slate-900">
           {dayLabel(r.date)}
           <span className="ml-2 text-[14px] font-normal text-slate-600">
-            Ca {String(r.shiftName).toLowerCase()} • {r.scheduled}
+            {formatShiftName(r.shiftName)} • {r.scheduled}
           </span>
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[14px] text-slate-600">
-            Thời lượng: <b className="font-semibold text-slate-900">{a != null && b != null ? fmtDuration(b - a) : "—"}</b>
+            Thời lượng: <b className="font-semibold text-slate-900">{r.actualMin > 0 ? fmtDuration(r.actualMin) : (a != null && b != null && b > a ? fmtDuration(b - a) : "—")}</b>
           </span>
           <StatusPill hex={STATUS_HEX[r.status]}>{STATUS_VI[r.status] ?? r.status}</StatusPill>
           {r.hasExplanation && (
@@ -212,7 +210,6 @@ function AttendanceDetailStats({ stats }) {
 // 4. HỘP THOẠI ĐIỀU CHỈNH CHẤM CÔNG (US26 & GIẢI TRÌNH)
 // -----------------------------------------------------------------------------
 export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
-  const { user } = useAuth();
   const [form, setForm] = useState({
     checkIn: adjusting?.checkIn || "",
     checkOut: adjusting?.checkOut || "",
@@ -239,11 +236,25 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
     );
   }, [adjusting]);
 
-  // Lấy lịch sử điều chỉnh của ca này
-  const historyList = useMemo(() => {
-    if (!adjusting?.id) return [];
-    return getAttendanceRecordHistory(adjusting.id);
-  }, [adjusting?.id, saving]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Lấy lịch sử điều chỉnh từ Backend Laravel
+  const [historyList, setHistoryList] = useState([]);
+  useEffect(() => {
+    if (!adjusting?.id) {
+      setHistoryList([]);
+      return;
+    }
+    let cancelled = false;
+    getAttendanceHistory(adjusting.id)
+      .then((list) => {
+        if (!cancelled) setHistoryList(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        if (!cancelled) setHistoryList([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [adjusting?.id, saving]);
 
   useEffect(() => {
     if (adjusting) {
@@ -265,16 +276,16 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
     setSaving(true);
     setFormError("");
     try {
-      adjustMockAttendance(adjusting.id, {
-        checkIn: form.checkIn,
-        checkOut: form.checkOut,
-        reason: form.reason,
-        modifier: user?.name || user?.id || "Quản lý",
+      await adjustAttendance(adjusting.id, {
+        check_in: form.checkIn,
+        check_out: form.checkOut,
+        ly_do: form.reason,
       });
       onClose();
       onSaved?.("Đã lưu điều chỉnh chấm công. Số liệu tổng hợp giờ làm đã được cập nhật.");
     } catch (err) {
-      setFormError(err?.message ?? "Không lưu được điều chỉnh. Vui lòng thử lại.");
+      const msg = err?.response?.data?.message || err?.message || "Không lưu được điều chỉnh. Vui lòng thử lại.";
+      setFormError(msg);
     } finally {
       setSaving(false);
     }
@@ -346,7 +357,7 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
           </div>
           <div>
             <p className="text-[13px] text-slate-600">Ca làm việc</p>
-            <p className="font-medium text-slate-900">{adjusting.shiftName} • {adjusting.date} • {adjusting.scheduled}</p>
+            <p className="font-medium text-slate-900">{formatShiftName(adjusting.shiftName)} • {adjusting.date} • {adjusting.scheduled}</p>
           </div>
         </div>
 
@@ -509,7 +520,7 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
               {/* Giờ gốc ban đầu ở mục cuối cùng */}
               <div className="relative pt-2 text-[12.5px] text-slate-500 border-t border-slate-100">
                 <span className="font-medium text-slate-700">Giờ gốc ghi nhận ban đầu:</span>{" "}
-                Vào: {adjusting.originalCheckIn || adjusting.checkIn || "—"} – Ra: {adjusting.originalCheckOut || adjusting.checkOut || "—"}
+                Vào: {adjusting.originalCheckIn || "—"} – Ra: {adjusting.originalCheckOut || "—"}
               </div>
             </div>
           )}
@@ -610,7 +621,7 @@ export default function AttendanceDetailModal({
       counts[r.status] = (counts[r.status] ?? 0) + 1;
       const a = toMin(r.checkIn);
       const b = toMin(r.checkOut);
-      if (a != null && b != null && b > a) actualMin += b - a;
+      actualMin += r.actualMin != null ? Number(r.actualMin) : (a != null && b != null && b > a ? b - a : 0);
     });
     return { counts, actualMin };
   }, [list]);

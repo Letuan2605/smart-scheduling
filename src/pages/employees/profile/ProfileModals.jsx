@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Button, Modal } from "../../../components/FormKit";
-import { changePassword } from "../../../services/authService";
+import { changeStaffPassword } from "../../../services/employeeService";
 import { validatePassword } from "../../../lib/validators";
 
 export function CancelEditModal({ open, onClose, onConfirm }) {
@@ -83,11 +83,21 @@ export function ChangePasswordModal({ open, onClose, onSuccess }) {
     setSubmitting(true);
     try {
       // BACKEND: Xác thực mật khẩu cũ bằng bcrypt và băm lưu mật khẩu mới
-      await changePassword(currentPass, newPass);
+      await changeStaffPassword(currentPass, newPass, confirmPass);
       handleClose();
       onSuccess();
     } catch (err) {
-      setCurrentError(err?.message || "Không thể đổi mật khẩu. Vui lòng thử lại.");
+      const msg = err.response?.data?.message || err?.message || "Không thể đổi mật khẩu. Vui lòng thử lại.";
+      const field = err.response?.data?.field || err?.field;
+      if (field === "currentPassword") {
+        setCurrentError(msg);
+      } else if (field === "newPassword") {
+        setNewError(msg);
+      } else if (field === "confirmPassword") {
+        setConfirmError(msg);
+      } else {
+        setCurrentError(msg);
+      }
     } finally {
       setSubmitting(false);
     }

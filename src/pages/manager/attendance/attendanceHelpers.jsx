@@ -7,6 +7,7 @@
 
 import { Person, StatusPill, RowActions } from "../../../components/TableKit";
 import { getNow } from "../../../lib/dateUtils";
+import { formatShiftName } from "../../../lib/formatters";
 
 
 export const STATUS_META = {
@@ -135,7 +136,7 @@ export function InOut({ r }) {
       <span>{r.checkIn || "—"}</span>
       <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-400">
         <span className="w-5 border-t border-dotted border-slate-300" />
-        {a != null && b != null ? fmtDuration(b - a) : "—"}
+        {r.actualMin > 0 ? fmtDuration(r.actualMin) : (a != null && b != null && b > a ? fmtDuration(b - a) : "—")}
         <span className="w-5 border-t border-dotted border-slate-300" />
       </span>
       {r.checkOut ? (
@@ -144,6 +145,25 @@ export function InOut({ r }) {
         <span className="font-medium text-slate-900">{r.status === "In-Progress" ? "Đang làm" : "Chưa có giờ ra"}</span>
       )}
     </span>
+  );
+}
+
+/**
+ * Hiển thị danh sách cờ cảnh báo chống gian lận cho một bản ghi chấm công.
+ */
+export function WarningBadges({ warnings = [] }) {
+  if (!Array.isArray(warnings) || warnings.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1 mt-1">
+      {warnings.map((w) => (
+        <span
+          key={w}
+          className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 whitespace-nowrap"
+        >
+          {w}
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -167,7 +187,7 @@ export function getAttendanceColumns({ onOpenDetail }) {
       className: "whitespace-nowrap",
       render: (r) => (
         <>
-          {r.shiftName}
+          {formatShiftName(r.shiftName)}
           <span className="block text-[12px] text-slate-500">{r.scheduled}</span>
         </>
       ),
@@ -191,10 +211,13 @@ export function getAttendanceColumns({ onOpenDetail }) {
       key: "status",
       label: "Trạng thái",
       render: (r) => (
-        <span className="inline-flex items-center gap-2">
-          <StatusPill status={r.status} fixed>{STATUS_VI[r.status] ?? r.status}</StatusPill>
-          {r.adjusted && <span title="Đã chỉnh sửa" className="text-[12px] text-slate-500">✎ Đã sửa</span>}
-        </span>
+        <div>
+          <span className="inline-flex items-center gap-2">
+            <StatusPill status={r.status} fixed>{STATUS_VI[r.status] ?? r.status}</StatusPill>
+            {r.adjusted && <span title="Đã chỉnh sửa" className="text-[12px] text-slate-500">✎ Đã sửa</span>}
+          </span>
+          <WarningBadges warnings={r.canh_bao} />
+        </div>
       ),
     },
     {

@@ -8,38 +8,29 @@ import {
   cancelReplacementRequest,
   createOpenShiftFromLeave,
   submitLeave,
-  resetMockLeaveData,
-  getAIReplacementCandidates,
   getReplacementSuggestions,
-  initialLeaveRequests,
-  getSavedLeaveRequests,
   subscribeLeave,
 } from "../../../../services/leaveService";
 import { employeeRoster } from "../../../../services/scheduleService";
 import { DEFAULT_FILTERS, PAGE_SIZES } from "../leaveShared";
 import { matchesSearch } from "../../../../lib/searchUtils";
 
-const loadSaved = () => {
-  try {
-    return getSavedLeaveRequests();
-  } catch {
-    return initialLeaveRequests;
-  }
-};
-
 export function useLeaveRequests() {
-  const [requests, setRequests] = useState(loadSaved);
+  const [requests, setRequests] = useState([]);
 
   const fetchLeaveList = () => {
     getLeaveRequests({ scope: "manager" })
       .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           setRequests(data);
         } else {
-          setRequests(loadSaved());
+          setRequests([]);
         }
       })
-      .catch(() => setRequests(loadSaved()));
+      .catch((err) => {
+        setRequests([]);
+        showNotice(err.business ? err.message : "Không thể tải danh sách đơn xin nghỉ từ máy chủ.", "error");
+      });
   };
 
   useEffect(() => {
@@ -106,13 +97,14 @@ export function useLeaveRequests() {
     setLoadingCands(true);
     try {
       const cands = await getReplacementSuggestions(req.id);
-      if (Array.isArray(cands) && cands.length > 0) {
+      if (Array.isArray(cands)) {
         setCandidates(cands);
       } else {
-        setCandidates(getAIReplacementCandidates(req));
+        setCandidates([]);
       }
-    } catch {
-      setCandidates(getAIReplacementCandidates(req));
+    } catch (err) {
+      setCandidates([]);
+      showNotice(err.business ? err.message : "Lỗi khi tải danh sách ứng viên đề xuất từ máy chủ.", "error");
     } finally {
       setLoadingCands(false);
     }
@@ -188,10 +180,8 @@ export function useLeaveRequests() {
   };
 
   const resetData = () => {
-    const fresh = resetMockLeaveData();
-    setRequests(fresh);
-    setSelected((s) => fresh.find((r) => r.id === s?.id) ?? null);
-    showNotice("Đã đặt lại dữ liệu mẫu.", "info");
+    fetchLeaveList();
+    showNotice("Đã làm mới danh sách đơn từ hệ thống.", "info");
   };
 
   const baseFiltered = useMemo(() => {

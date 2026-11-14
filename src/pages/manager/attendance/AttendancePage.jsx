@@ -11,7 +11,7 @@ import { Loading } from "../../../components/FormKit";
 import { ErrorMessage } from "../../../components/FormKit";
 import { AttendanceGrid } from "../../../components/CalendarKit";
 
-import { Table } from "../../../components/TableKit";
+import { Table, EmptyState } from "../../../components/TableKit";
 import { Button } from "../../../components/FormKit";
 import { StatusTabs } from "../../../components/PageKit";
 import {
@@ -32,15 +32,16 @@ import {
 import { usePagination } from "../../../lib/hooks";
 
 import { getNow } from "../../../lib/dateUtils";
-import { stripAccents } from "../../../lib/formatters";
+import { stripAccents, formatShiftName } from "../../../lib/formatters";
 
-import { getEmployeeOptions } from "../../../services/workHoursService";
+
 import {
   getAttendanceRecords,
   subscribeAttendance,
   listExplanationsForManager,
 } from "../../../services/attendanceService";
 import AttendanceDetailModal from "./AttendanceModals";
+import AttendancePhotosView from "./AttendancePhotosView";
 import {
   PERIOD_OPTIONS,
   fmtDate,
@@ -52,7 +53,7 @@ import {
 import { exportAttendanceExcel } from "./exportAttendanceExcel";
 import { STANDARD_ROLES } from "../../../services/shiftConfigService";
 
-const ATTENDANCE_ROLES = STANDARD_ROLES;
+
 
 export default function AttendancePage() {
   const { user } = useAuth();
@@ -76,7 +77,7 @@ export default function AttendancePage() {
   const [search, setSearch] = useState("");
   const [view, setView] = useState("list"); // "list" | "grid"
 
-  const [employees, setEmployees] = useState([]);
+
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -93,14 +94,9 @@ export default function AttendancePage() {
     return () => clearInterval(timer);
   }, []);
 
-  // Lắng nghe thay đổi dữ liệu từ Sổ cái SSOT
+  // Lắng nghe thay đổi dữ liệu chấm công để tự làm mới
   useEffect(() => {
-    const fetchEmps = () => {
-      getEmployeeOptions().then((o) => setEmployees(o.employees ?? o ?? [])).catch(() => setEmployees([]));
-    };
-    fetchEmps();
     return subscribeAttendance(() => {
-      fetchEmps();
       setRefreshKey((k) => k + 1);
     });
   }, []);
@@ -140,6 +136,11 @@ export default function AttendancePage() {
     return `${pad(start.getDate())}/${pad(start.getMonth() + 1)} – ${fmtDate(end)}`;
   }, [currentTime]);
 
+  const employees = useMemo(() => data?.employees ?? [], [data]);
+  const attendanceRoles = useMemo(
+    () => (Array.isArray(data?.roles) && data.roles.length > 0 ? data.roles : STANDARD_ROLES),
+    [data]
+  );
   const counts = data?.counts ?? null;
   const allRows = useMemo(() => data?.rows ?? [], [data]);
 
@@ -183,6 +184,9 @@ export default function AttendancePage() {
           (r.roles ? r.roles.includes(roleTag) : (r.roleTag === roleTag || r.role === roleTag));
         if (status === "has_explanation") {
           return r.hasExplanation && matchesRole && matchSearch(r.employeeName, r.employeeId);
+        }
+        if (status === "has_warning") {
+          return Boolean(r.has_warning || r.canh_bao?.length) && matchesRole && matchSearch(r.employeeName, r.employeeId);
         }
         return (
           matchStatusFilter(r.status, status) &&
@@ -373,7 +377,7 @@ export default function AttendancePage() {
           <div>
             <div className="font-semibold text-slate-900">{r.date}</div>
             <div className="text-[12px] text-slate-500 font-medium">
-              {r.shiftName} {r.scheduled || r.shiftTime ? `(${r.scheduled || r.shiftTime})` : ""}
+              {formatShiftName(r.shiftName)} {r.scheduled || r.shiftTime ? `(${r.scheduled || r.shiftTime})` : ""}
             </div>
           </div>
         ),
@@ -571,6 +575,7 @@ export default function AttendancePage() {
                 >
                   {[
                     { value: "all", label: "Tất cả", count: counts?.total ?? 0 },
+                    { value: "has_warning", label: "Có cảnh báo", count: counts?.hasWarning ?? 0 },
                     { value: "has_explanation", label: "Có giải trình", count: pendingCount },
                     { value: "On-Time", label: "Đúng giờ", count: counts?.["On-Time"] ?? 0 },
                     { value: "late_early", label: "Đi trễ / Về sớm", count: (counts?.Late ?? 0) + (counts?.["Early-Departure"] ?? 0) },
@@ -591,7 +596,7 @@ export default function AttendancePage() {
                   className={`${inputClass} w-40`}
                 >
                   <option value="all">Tất cả vai trò</option>
-                  {ATTENDANCE_ROLES.map((r) => (
+                  {attendanceRoles.map((r) => (
                     <option key={r} value={r}>{r}</option>
                   ))}
                 </select>
@@ -601,7 +606,7 @@ export default function AttendancePage() {
             canClear={canClear}
             viewToggle={
               <div className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[13.5px]">
-                {[["list", "Danh sách"], ["grid", "Bảng chấm công"]].map(([v, label]) => (
+                {[["list", "Danh sách"], ["grid", "Bảng chấm công"], ["photos", "Ảnh check-in"]].map(([v, label]) => (
                   <button
                     key={v}
                     type="button"
@@ -635,7 +640,12 @@ export default function AttendancePage() {
             {!isLoading && !error && !rangeError && data && (
               <>
                 {counts.total === 0 ? (
-                  <p className="py-10 text-center text-[15px] text-slate-500">Chưa có dữ liệu chấm công trong khoảng đã chọn.</p>
+                  <EmptyState
+                    title="Chưa có dữ liệu chấm công"
+                    description="Không có ca làm việc nào trong khoảng thời gian đã chọn."
+                  />
+                ) : view === "photos" ? (
+                  <AttendancePhotosView rows={allRows} defaultDate={todayISO()} />
                 ) : view === "grid" ? (
                   <>
                     {(period === "today" || (data?.from && data?.to && data.from === data.to)) && (
@@ -656,7 +666,26 @@ export default function AttendancePage() {
                     />
                   </>
                 ) : rows.length === 0 ? (
-                  <p className="py-10 text-center text-[15px] text-slate-500">Không có bản ghi phù hợp với bộ lọc hiện tại.</p>
+                  search ? (
+                    <EmptyState
+                      title="Không tìm thấy kết quả phù hợp với từ khóa"
+                      description={`Không có bản ghi nào khớp với từ khóa "${search}". Thử kiểm tra lại chính tả hoặc xóa từ khóa tìm kiếm.`}
+                      canClear={true}
+                      clearLabel="Xóa tìm kiếm"
+                      onClear={() => setSearch("")}
+                    />
+                  ) : (
+                    <EmptyState
+                      title="Không có bản ghi phù hợp"
+                      description="Không có ca làm việc nào khớp với bộ lọc trạng thái hoặc vai trò hiện tại."
+                      canClear={status !== "all" || roleTag !== "all"}
+                      clearLabel="Xóa bộ lọc"
+                      onClear={() => {
+                        setStatus("all");
+                        setRoleTag("all");
+                      }}
+                    />
+                  )
                 ) : (
                   <Table variant="clean" minWidth={900} columns={columns} rows={pageRows} onRowClick={(r) => setDetail({ employeeId: r.employeeId })} />
                 )}
@@ -712,7 +741,28 @@ export default function AttendancePage() {
           {/* ===== BẢNG DANH SÁCH GIẢI TRÌNH ===== */}
           <div>
             {filteredExplanations.length === 0 ? (
-              <p className="py-10 text-center text-[15px] text-slate-500">Chưa có giải trình nào.</p>
+              search ? (
+                <EmptyState
+                  title="Không tìm thấy kết quả phù hợp với từ khóa"
+                  description={`Không có giải trình nào khớp với từ khóa "${search}". Thử kiểm tra lại chính tả hoặc xóa từ khóa tìm kiếm.`}
+                  canClear={true}
+                  clearLabel="Xóa tìm kiếm"
+                  onClear={() => setSearch("")}
+                />
+              ) : allExplanations.length === 0 ? (
+                <EmptyState
+                  title="Chưa có giải trình nào"
+                  description="Không có đơn giải trình chấm công nào cần xử lý trong khoảng thời gian này."
+                />
+              ) : (
+                <EmptyState
+                  title="Không có giải trình phù hợp"
+                  description="Không có giải trình nào khớp với bộ lọc trạng thái."
+                  canClear={expStatusFilter !== "all"}
+                  clearLabel="Xóa bộ lọc"
+                  onClear={() => setExpStatusFilter("all")}
+                />
+              )
             ) : (
               <Table
                 variant="clean"

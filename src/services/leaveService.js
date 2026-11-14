@@ -4,39 +4,7 @@
 // =============================================================================
 
 import httpClient from "./httpClient.js";
-import {
-  getSavedLeaveRequests,
-  saveLeaveRequests,
-  getAIReplacementCandidates,
-  initialLeaveRequests,
-} from "../mocks/leaveMock.js";
 import { getCurrentUser } from "./authService.js";
-import { getSavedOpenShifts, saveOpenShifts } from "./openShiftService.js";
-import { createNotification } from "./notificationService.js";
-import { restoreEmployeeShiftInSchedule } from "./scheduleService.js";
-
-const ALLOWED = {
-  approve: ["pending"],
-  reject: ["pending"],
-  requestReplacement: ["approved"],
-  respond: ["replacement_pending"],
-  cancelRequest: ["replacement_pending"],
-  openShift: ["approved"],
-};
-
-const NO_REPLACEMENT = {
-  replacementId: null,
-  replacementName: null,
-  replacementRole: null,
-  replacementRequestedAt: null,
-  replacementAssignedAt: null,
-};
-
-const now = () =>
-  `${new Date().toLocaleDateString("vi-VN")} ${new Date().toLocaleTimeString("vi-VN", {
-    hour: "2-digit",
-    minute: "2-digit",
-  })}`;
 
 const businessError = (message) => Object.assign(new Error(message), { business: true });
 
@@ -60,22 +28,6 @@ export const notifyLeaveChange = () => {
   });
 };
 
-function transition(id, action, patch) {
-  const list = getSavedLeaveRequests();
-  const req = list.find((r) => r.id === id);
-  if (!req) throw businessError("Không tìm thấy đơn xin nghỉ.");
-  if (!ALLOWED[action].includes(req.status)) {
-    throw businessError(
-      req.status === "rejected"
-        ? "Đơn này đã bị từ chối nên không thể xử lý tiếp."
-        : "Trạng thái đơn đã thay đổi, vui lòng tải lại danh sách."
-    );
-  }
-  const next = { ...req, ...patch(req) };
-  saveLeaveRequests(list.map((r) => (r.id === id ? next : r)));
-  return next;
-}
-
 export async function getLeaveRequests(params) {
   const u = getCurrentUser();
   const isManager = u?.role === "manager" || params?.scope === "manager";
@@ -85,25 +37,20 @@ export async function getLeaveRequests(params) {
       const res = await httpClient.get("/manager/leave-requests", { params });
       const list = res.data?.data ?? res.data?.items ?? res.data;
       if (Array.isArray(list)) return list;
-    } catch {
-      // fallback
+    } catch (err) {
+      console.error("Lỗi khi tải danh sách đơn nghỉ quản lý:", err);
+      throw businessError(err.response?.data?.message || "Không thể tải danh sách đơn xin nghỉ từ máy chủ.");
     }
   }
 
   try {
     const res = await httpClient.get("/staff/leave-requests", { params });
     const list = res.data?.data ?? res.data?.items ?? res.data;
-    if (Array.isArray(list)) {
-      return list;
-    }
-  } catch (err) {
-    try {
-      const res = await httpClient.get("/leave-requests", { params });
-      const list = res.data?.data ?? res.data?.items ?? res.data;
-      if (Array.isArray(list)) return list;
-    } catch {
-      // ignore
-    }
+    if (Array.isArray(list)) return list;
+  } catch {
+    const res = await httpClient.get("/leave-requests", { params });
+    const list = res.data?.data ?? res.data?.items ?? res.data;
+    if (Array.isArray(list)) return list;
   }
   return [];
 }
@@ -133,13 +80,11 @@ export async function getReplacementSuggestions(id) {
     if (Array.isArray(list)) {
       return list;
     }
-  } catch (e) {
-    // fallback
+    return [];
+  } catch (err) {
+    const msg = err.response?.data?.message || err.message;
+    throw businessError(msg);
   }
-
-  const item = getSavedLeaveRequests().find((r) => r.id === id);
-  if (!item) return [];
-  return getAIReplacementCandidates(item);
 }
 
 export async function approveLeave(id, managerNote = "") {
@@ -198,28 +143,52 @@ export async function requestReplacement(id, candidate) {
   }
 }
 
-export async function respondReplacement(id, accept, note = "") {
-  // Giả lập tương tác nếu dùng UI mockup
-  if (accept) {
-    return transition(id, "respond", () => ({
-      status: "replacement_confirmed",
-      replacementAssignedAt: now(),
-      managerNote: note ? `Người thay nhận ca: ${note}` : "Người thay đã nhận ca.",
-    }));
+export async function getReplacementRequests() {
+  try {
+    const res = await httpClient.get("/staff/leave-requests/replacement-requests");
+    const list = res.data?.data ?? res.data?.items ?? res.data;
+    if (Array.isArray(list)) return list;
+  } catch {
+    try {
+      const res = await httpClient.get("/leave-requests/replacement-requests");
+      const list = res.data?.data ?? res.data?.items ?? res.data;
+      if (Array.isArray(list)) return list;
+    } catch {
+      // ignore
+    }
   }
-  return transition(id, "respond", (cur) => ({
-    status: "approved",
-    declinedIds: [...new Set([...(cur.declinedIds || []), cur.replacementId])],
-    ...NO_REPLACEMENT,
-    managerNote: note ? `Người thay từ chối: ${note}` : "Người thay đã từ chối.",
-  }));
+  return [];
+}
+
+export async function respondReplacement(id, accept, note = "") {
+  const cleanId = parseInt(String(id).replace(/[^0-9]/g, ""), 10) || id;
+  try {
+    let res;
+    if (accept) {
+      res = await httpClient.post(`/staff/leave-requests/${cleanId}/confirm-replacement`);
+    } else {
+      res = await httpClient.post(`/staff/leave-requests/${cleanId}/reject-replacement`, {
+        reason: note || "Nhân viên không thể nhận ca thay",
+      });
+    }
+    notifyLeaveChange();
+    return res.data?.data ?? res.data;
+  } catch (err) {
+    const msg = err.response?.data?.message || err.message;
+    throw businessError(msg);
+  }
 }
 
 export async function cancelReplacementRequest(id) {
-  return transition(id, "cancelRequest", () => ({
-    status: "approved",
-    ...NO_REPLACEMENT,
-  }));
+  const cleanId = parseInt(String(id).replace(/[^0-9]/g, ""), 10) || id;
+  try {
+    const res = await httpClient.post(`/manager/leave-requests/${cleanId}/cancel-replacement`);
+    notifyLeaveChange();
+    return res.data?.data ?? res.data;
+  } catch (err) {
+    const msg = err.response?.data?.message || err.message;
+    throw businessError(msg);
+  }
 }
 
 export async function createOpenShiftFromLeave(id) {
@@ -227,9 +196,15 @@ export async function createOpenShiftFromLeave(id) {
   if (u && u.role !== "manager") {
     throw businessError("Chỉ Quản lý mới có quyền tạo ca trực mở từ đơn nghỉ.");
   }
-  return transition(id, "openShift", () => ({
-    openShiftCreated: true,
-  }));
+  const cleanId = parseInt(String(id).replace(/[^0-9]/g, ""), 10) || id;
+  try {
+    const res = await httpClient.post(`/manager/leave-requests/${cleanId}/open-shift`);
+    notifyLeaveChange();
+    return res.data?.data ?? res.data;
+  } catch (err) {
+    const msg = err.response?.data?.message || err.message;
+    throw businessError(msg);
+  }
 }
 
 export async function cancelLeaveRequest(id) {
@@ -250,11 +225,9 @@ export async function getLeaveRequestDetail(id) {
   }
 }
 
-export const resetMockLeaveData = () => ({ success: true });
-export { getAIReplacementCandidates, initialLeaveRequests, getSavedLeaveRequests };
-
 export default {
   getLeaveRequests,
+  getReplacementRequests,
   submitLeave,
   createLeaveRequest,
   getReplacementSuggestions,
@@ -265,10 +238,6 @@ export default {
   cancelReplacementRequest,
   cancelLeaveRequest,
   getLeaveRequestDetail,
-  resetMockLeaveData,
-  getAIReplacementCandidates,
-  initialLeaveRequests,
-  getSavedLeaveRequests,
   createOpenShiftFromLeave,
   subscribeLeave,
 };

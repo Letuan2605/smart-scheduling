@@ -4,10 +4,12 @@
 // US: US24 (Check-in/Check-out), US25/US26 (Lịch sử & Giải trình)
 // =============================================================================
 
-import { Clock, FileText, CheckCircle2, Info } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Camera, Clock, FileText, CheckCircle2, Info, RotateCcw, Send, AlertTriangle } from "lucide-react";
 import { Modal } from "../../../components/FormKit";
 import { Button } from "../../../components/FormKit";
 import { StatusBadge } from "../../../components/TableKit";
+import { formatShiftName } from "../../../lib/formatters";
 import { STATUS_MAP, formatClock, formatDate, formatDuration } from "./attendanceHelpers";
 
 /**
@@ -63,7 +65,7 @@ export function CreateExplanationModal({
               >
                 {eligibleShifts.map((s) => (
                   <option key={s.id || s.shift_id} value={s.id || s.shift_id}>
-                    {formatDate(s.shift?.date || s.check_in_at)} - Ca {s.shift?.shift_name || s.shiftName} (
+                    {formatDate(s.shift?.date || s.check_in_at)} - {formatShiftName(s.shift?.shift_name || s.shiftName)} (
                     {s.shift?.start_time || s.startTime || "--:--"} – {s.shift?.end_time || s.endTime || "--:--"})
                   </option>
                 ))}
@@ -192,7 +194,7 @@ export function ExplanationDetailModal({ detail, onClose }) {
           <div className="flex justify-between py-1 border-b border-[#E5ECF1]">
             <span className="text-slate-500">Ca làm việc</span>
             <span className="font-medium text-[#0F172A]">
-              {formatDate(detail.date)} · Ca {detail.shiftName}
+              {formatDate(detail.date)} · {formatShiftName(detail.shiftName)}
             </span>
           </div>
 
@@ -296,7 +298,7 @@ export function RecordDetailModal({ record, history = [], onClose }) {
           <div className="flex justify-between py-1 border-b border-[#E5ECF1]">
             <span className="text-slate-500">Ca làm việc</span>
             <span className="font-medium text-[#0F172A]">
-              Ca {record.shift?.shift_name || record.shiftName} (
+              {formatShiftName(record.shift?.shift_name || record.shiftName)} (
               {record.shift?.start_time || "--:--"} – {record.shift?.end_time || "--:--"})
             </span>
           </div>
@@ -419,6 +421,245 @@ export function ConfirmAttendanceModal({ data, onClose }) {
           <Button variant="primary" size="md" onClick={onClose} className="w-full">
             Đóng
           </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Hộp thoại chụp ảnh trực tiếp bằng camera trước khi Check-in (không cho chọn ảnh từ thư viện).
+ */
+export function CheckInCameraModal({ open, shift, busy, onClose, onConfirm }) {
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const previewUrlRef = useRef(null);
+
+  const [cameraState, setCameraState] = useState("idle"); // "idle" | "starting" | "ready" | "error"
+  const [cameraError, setCameraError] = useState("");
+  const [capturedBlob, setCapturedBlob] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+
+  // Dừng toàn bộ luồng camera đang mở
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }, []);
+
+  // Giải phóng URL ảnh xem trước
+  const revokePreview = useCallback(() => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+    setPreviewUrl("");
+  }, []);
+
+  // Mở camera trước của thiết bị
+  const startCamera = useCallback(async () => {
+    stopCamera();
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+      setCameraState("error");
+      setCameraError("Trình duyệt hoặc thiết bị không hỗ trợ truy cập camera trực tiếp.");
+      return;
+    }
+
+    setCameraState("starting");
+    setCameraError("");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user" },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+      }
+      setCameraState("ready");
+    } catch (err) {
+      setCameraState("error");
+      if (err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError") {
+        setCameraError("Bạn chưa cấp quyền camera. Hãy bấm biểu tượng ổ khóa trên thanh địa chỉ trình duyệt để cho phép Camera rồi thử lại.");
+      } else if (err?.name === "NotFoundError" || err?.name === "DevicesNotFoundError") {
+        setCameraError("Không tìm thấy camera trên thiết bị. Vui lòng kết nối hoặc bật camera để check-in.");
+      } else {
+        setCameraError("Không mở được camera. Vui lòng kiểm tra quyền camera hoặc đóng ứng dụng khác đang dùng camera.");
+      }
+    }
+  }, [stopCamera]);
+
+  useEffect(() => {
+    if (open) {
+      setCapturedBlob(null);
+      revokePreview();
+      startCamera();
+    } else {
+      stopCamera();
+      setCapturedBlob(null);
+      revokePreview();
+      setCameraState("idle");
+      setCameraError("");
+    }
+    return () => {
+      stopCamera();
+    };
+  }, [open, startCamera, stopCamera, revokePreview]);
+
+  useEffect(() => {
+    return () => {
+      revokePreview();
+    };
+  }, [revokePreview]);
+
+  // Chụp khung hình hiện tại từ video, thu nhỏ cạnh dài tối đa 640px và nén JPEG (mục tiêu <= 100 KB)
+  const handleCapture = async () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+
+    const srcW = video.videoWidth;
+    const srcH = video.videoHeight;
+    const scale = Math.min(1, 640 / Math.max(srcW, srcH));
+    const dstW = Math.max(1, Math.round(srcW * scale));
+    const dstH = Math.max(1, Math.round(srcH * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = dstW;
+    canvas.height = dstH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, dstW, dstH);
+
+    const toJpegBlob = (quality) =>
+      new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+
+    let blob = await toJpegBlob(0.7);
+    if (blob && blob.size > 100 * 1024) {
+      const compressed = await toJpegBlob(0.55);
+      if (compressed) blob = compressed;
+    }
+    if (!blob) return;
+
+    stopCamera();
+    revokePreview();
+    const url = URL.createObjectURL(blob);
+    previewUrlRef.current = url;
+    setPreviewUrl(url);
+    setCapturedBlob(blob);
+  };
+
+  const handleRetake = () => {
+    setCapturedBlob(null);
+    revokePreview();
+    startCamera();
+  };
+
+  const handleClose = () => {
+    if (busy) return;
+    stopCamera();
+    onClose?.();
+  };
+
+  const handleSubmit = () => {
+    if (!capturedBlob || busy) return;
+    onConfirm?.(capturedBlob);
+  };
+
+  return (
+    <Modal
+      open={Boolean(open)}
+      title="Chụp ảnh xác thực Check-in"
+      onClose={handleClose}
+      maxWidth="max-w-md"
+    >
+      <div className="space-y-3.5 text-left">
+        {shift && (
+          <div className="rounded-xl border border-slate-200 bg-[#F4F7F9] px-3.5 py-2 text-[13px] text-slate-700">
+            <strong className="text-[#0F172A]">{formatShiftName(shift.shiftName)}</strong> ({shift.startTime} – {shift.endTime})
+          </div>
+        )}
+
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 aspect-[4/3] flex items-center justify-center">
+          {previewUrl ? (
+            <img src={previewUrl} alt="Ảnh check-in đã chụp" className="h-full w-full object-cover" />
+          ) : cameraState === "error" ? (
+            <div className="p-5 text-center text-white space-y-3">
+              <AlertTriangle className="mx-auto h-8 w-8 text-amber-400" />
+              <p className="text-[13.5px] leading-relaxed text-slate-100">{cameraError}</p>
+              <p className="text-[12px] text-slate-300">
+                Hướng dẫn: Bấm biểu tượng cài đặt trang web cạnh thanh địa chỉ → Quyền Camera → Cho phép, sau đó bấm Thử lại.
+              </p>
+              <Button type="button" variant="secondary" size="sm" onClick={startCamera}>
+                Thử mở lại camera
+              </Button>
+            </div>
+          ) : (
+            <>
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className="h-full w-full object-cover"
+              />
+              {cameraState === "starting" && (
+                <div className="absolute inset-0 flex items-center justify-center bg-slate-900/70 text-[13px] text-white">
+                  Đang mở camera trước...
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        <p className="text-center text-[12px] text-slate-500">
+          Ảnh chỉ Manager xem và tự xóa sau 30 ngày.
+        </p>
+
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <Button type="button" variant="outline" size="md" onClick={handleClose} disabled={busy}>
+            Hủy
+          </Button>
+          {!capturedBlob ? (
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              icon={<Camera className="h-4 w-4" />}
+              disabled={cameraState !== "ready" || busy}
+              onClick={handleCapture}
+            >
+              Chụp
+            </Button>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                icon={<RotateCcw className="h-4 w-4" />}
+                disabled={busy}
+                onClick={handleRetake}
+              >
+                Chụp lại
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                icon={<Send className="h-4 w-4" />}
+                loading={busy}
+                disabled={!capturedBlob || busy}
+                onClick={handleSubmit}
+              >
+                {busy ? "Đang gửi..." : "Gửi"}
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </Modal>

@@ -357,6 +357,7 @@ export function EmptyState({
   description = "Thử thay đổi từ khóa hoặc bộ lọc",
   onClear,
   canClear = false,
+  clearLabel = "Xóa bộ lọc",
   className = "",
 }) {
   return (
@@ -376,7 +377,7 @@ export function EmptyState({
             onClick={onClear}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBE3F0] bg-white px-3.5 py-1.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
           >
-            Xóa bộ lọc
+            {clearLabel}
           </button>
         </div>
       )}

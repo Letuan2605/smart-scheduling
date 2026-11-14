@@ -23,23 +23,14 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
-import { getMySchedule } from "../../../services/scheduleService";
-import {
-  checkIn,
-  checkOut,
-  getAttendance,
-  getAttendanceConfig,
-  subscribeAttendance,
-  submitExplanation,
-  listMyExplanations,
-  cancelExplanation,
-  getAttendanceRecordHistory,
-} from "../../../services/attendanceService";
+import { getTodayAttendance, checkIn, checkOut, getAttendance, subscribeAttendance, submitExplanation, listMyExplanations, cancelExplanation } from "../../../services/attendanceService";
+
 import { checkLocationWithinRadius } from "../../../lib/geoUtils";
 import { PageCard, PageHeader, StatStrip } from "../../../components/PageKit";
 import { Button } from "../../../components/FormKit";
 import { StatusTabs } from "../../../components/PageKit";
-import { Table, StatusBadge } from "../../../components/TableKit";
+import { Table, StatusBadge, EmptyState } from "../../../components/TableKit";
+import { formatShiftName } from "../../../lib/formatters.js";
 import { getShiftColors } from "../../../lib/shiftColors.js";
 import STAFF_LAYOUT from "../../../lib/layoutTokens.js";
 import { getNow, isDemoGpsActive } from "../../../lib/dateUtils.js";
@@ -48,7 +39,6 @@ import { getAttendanceStatusInfo, isEligibleForExplanation } from "../../../lib/
 import {
   TIME_TABS,
   STATUS_MAP,
-  toIsoDate,
   getMonday,
   formatClock,
   formatDate,
@@ -60,20 +50,20 @@ import {
   ExplanationDetailModal,
   RecordDetailModal,
   ConfirmAttendanceModal,
+  CheckInCameraModal,
 } from "./AttendanceModals";
 
 export default function AttendancePage() {
-  const { user } = useAuth();
-  const currentUid = user?.employeeId || user?.id;
+  useAuth();
 
   const [now, setNow] = useState(() => getNow());
   const [shifts, setShifts] = useState([]);
   const [records, setRecords] = useState([]);
   const [myExplanations, setMyExplanations] = useState([]);
   const [config, setConfig] = useState({
-    store_latitude: 10.7769,
-    store_longitude: 106.7009,
-    allowed_radius_meters: 200,
+    store_latitude: null,
+    store_longitude: null,
+    allowed_radius_meters: 50,
     check_in_window_minutes: 15,
   });
   const [selectedShiftId, setSelectedShiftId] = useState("");
@@ -105,6 +95,7 @@ export default function AttendancePage() {
 
   const [toast, setToast] = useState(null);
   const [confirmModal, setConfirmModal] = useState(null);
+  const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const toastTimerRef = useRef(null);
   const configRef = useRef(config);
 
@@ -120,25 +111,27 @@ export default function AttendancePage() {
 
   // Định vị sơ bộ với 5 trạng thái chuẩn và hỗ trợ cờ demo ?gps=store
   const requestLocation = useCallback(() => {
-    // Nếu có cờ ?gps=store: đặt toạ độ trùng cửa hàng
+    const cfg = configRef.current;
+    if (cfg?.store_latitude == null || cfg?.store_longitude == null) {
+      setLocationStatus("no_store_config");
+      setLocationCoords(null);
+      setLocationDistance(null);
+      setLocationError("Cửa hàng chưa cấu hình vị trí chấm công");
+      return;
+    }
+
+    // Nếu có cờ ?gps=store: dùng tọa độ cửa hàng lấy từ GET /attendance/today
     if (isDemoGpsActive()) {
-      const cfg = configRef.current;
       const coords = {
-        latitude: cfg.store_latitude ?? 10.7769,
-        longitude: cfg.store_longitude ?? 106.7009,
+        latitude: cfg.store_latitude,
+        longitude: cfg.store_longitude,
         accuracy: 5,
+        timestamp: Date.now(),
       };
       setLocationCoords(coords);
       setLocationDistance(0);
       setLocationStatus("in_area");
       setLocationError("");
-      return;
-    }
-
-    const cfg = configRef.current;
-    if (cfg?.store_latitude == null || cfg?.store_longitude == null) {
-      setLocationStatus("no_store_config");
-      setLocationError("Chưa cấu hình vị trí cửa hàng.");
       return;
     }
 
@@ -155,6 +148,7 @@ export default function AttendancePage() {
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
           accuracy: pos.coords.accuracy,
+          timestamp: pos.timestamp || Date.now(),
         };
         setLocationCoords(coords);
         const geo = checkLocationWithinRadius(coords, configRef.current);
@@ -169,7 +163,7 @@ export default function AttendancePage() {
           }
         } else {
           setLocationStatus("no_store_config");
-          setLocationError("Chưa cấu hình vị trí cửa hàng.");
+          setLocationError("Cửa hàng chưa cấu hình vị trí chấm công");
         }
       },
       (err) => {
@@ -188,7 +182,18 @@ export default function AttendancePage() {
 
   // Cập nhật khoảng cách khi vị trí hoặc config thay đổi
   useEffect(() => {
+    if (config?.store_latitude == null || config?.store_longitude == null) {
+      setLocationStatus("no_store_config");
+      setLocationDistance(null);
+      setLocationError("Cửa hàng chưa cấu hình vị trí chấm công");
+      return;
+    }
     if (isDemoGpsActive()) {
+      setLocationCoords({
+        latitude: config.store_latitude,
+        longitude: config.store_longitude,
+        accuracy: 5,
+      });
       setLocationDistance(0);
       setLocationStatus("in_area");
       setLocationError("");
@@ -207,67 +212,55 @@ export default function AttendancePage() {
         }
       } else {
         setLocationStatus("no_store_config");
-        setLocationError("Chưa cấu hình vị trí cửa hàng.");
+        setLocationError("Cửa hàng chưa cấu hình vị trí chấm công");
       }
     }
   }, [config, locationCoords]);
 
-  // Tải dữ liệu ca hôm nay, lịch sử và giải trình
+  // Tải dữ liệu ca hôm nay và lịch sử chấm công từ Backend Laravel
   const loadData = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
     try {
-      const currentDate = getNow();
-      const todayIso = toIsoDate(currentDate);
-      const mondayIso = toIsoDate(getMonday(currentDate));
-      const [schedRes, attRes, cfgRes] = await Promise.all([
-        getMySchedule({ week_start: mondayIso, view: "official", employeeId: currentUid, currentUserId: currentUid }),
+      const [todayRes, attRes] = await Promise.all([
+        getTodayAttendance(),
         getAttendance(),
-        getAttendanceConfig(),
       ]);
 
+      const cfgRes = todayRes?.store_config || null;
       if (cfgRes) {
         setConfig(cfgRes);
         configRef.current = cfgRes;
       }
 
-      // Ca Official hôm nay
-      const rawShifts = schedRes?.shifts || schedRes?.data?.shifts || [];
-      const todayShifts = rawShifts
-        .filter((s) => toIsoDate(s.date) === todayIso && s.is_official !== false)
-        .map((s) => ({
-          id: s.id,
-          date: toIsoDate(s.date),
-          shiftName: s.shift_name || s.shiftName || "Ca làm việc",
-          startTime: (s.start_time || s.startTime || "00:00").slice(0, 5),
-          endTime: (s.end_time || s.endTime || "00:00").slice(0, 5),
-          roleTag: s.role_tag || s.roleTag || "Nhân viên",
-        }));
-      setShifts(todayShifts);
+      const rawShifts = Array.isArray(todayRes?.shifts) ? todayRes.shifts : [];
+      setShifts(
+        rawShifts.map((s) => ({
+          ...s,
+          id: s.phan_cong_ca_id ?? s.id,
+          shiftName: s.shiftName || "Ca làm việc",
+          startTime: String(s.startTime || "00:00").slice(0, 5),
+          endTime: String(s.endTime || "00:00").slice(0, 5),
+          roleTag: s.roleTag || "Nhân viên",
+        })),
+      );
 
-      // Lịch sử chấm công của chính mình
       const rawRecords = Array.isArray(attRes) ? attRes : attRes?.records || attRes?.data || [];
-      const myRecords = rawRecords.filter((r) => {
-        const rEmail = r.employee_email || r.employee?.email;
-        const rId = r.employee_id || r.employeeId || r.employee?.id;
-        if (rEmail && user?.email && rEmail.toLowerCase() === user.email.toLowerCase()) return true;
-        if (rId && currentUid && String(rId) === String(currentUid)) return true;
-        return false;
-      });
-      setRecords(myRecords);
+      setRecords(rawRecords);
 
-      // Giải trình của chính mình
       const exps = await listMyExplanations();
       setMyExplanations(Array.isArray(exps) ? exps : []);
     } catch (err) {
-      showToast("error", err.message || "Không thể tải dữ liệu chấm công.");
+      const msg = err?.response?.data?.message || err?.message || "Không thể tải dữ liệu chấm công.";
+      showToast("error", msg);
     } finally {
       setLoading(false);
     }
-  }, [currentUid, user?.email, showToast]);
+  }, [showToast]);
 
   useEffect(() => {
-    loadData(true);
-    requestLocation();
+    loadData(true).then(() => {
+      requestLocation();
+    });
     const clockTimer = setInterval(() => {
       setNow((prev) => new Date(prev.getTime() + 1000));
     }, 1000);
@@ -290,49 +283,30 @@ export default function AttendancePage() {
     [shifts, selectedShiftId],
   );
 
-  const selectedShiftRecord = useMemo(
-    () =>
-      selectedShift
-        ? records.find(
-            (r) =>
-              String(r.shift_id || r.shift?.id) === String(selectedShift.id) ||
-              ((r.iso === selectedShift.date || r.date === selectedShift.date) &&
-                String(r.shift?.shift_name || r.shiftName || "")
-                  .toLowerCase()
-                  .includes(String(selectedShift.shiftName || "").toLowerCase())),
-          )
-        : null,
-    [records, selectedShift],
-  );
+  const selectedShiftRecord = useMemo(() => {
+    if (!selectedShift) return null;
+    if (selectedShift.check_in_at || selectedShift.check_out_at) {
+      return selectedShift;
+    }
+    return records.find((r) => String(r.phan_cong_ca_id ?? r.id) === String(selectedShift.id)) || null;
+  }, [records, selectedShift]);
 
   const shiftColors = useMemo(
     () => getShiftColors(selectedShift?.shiftName),
     [selectedShift],
   );
 
-  // Kiểm tra khung giờ check-in
+  // Kiểm tra trạng thái cho phép bấm dựa trên dữ liệu đối soát từ Backend
   const windowCheck = useMemo(() => {
     if (!selectedShift) return { canCheckIn: false, note: "" };
-    const windowMinutes = config.check_in_window_minutes || 15;
-    const [startH, startM] = selectedShift.startTime.split(":").map(Number);
-    const [endH, endM] = selectedShift.endTime.split(":").map(Number);
-    const startObj = new Date(now);
-    startObj.setHours(startH, startM, 0, 0);
-    const endObj = new Date(now);
-    endObj.setHours(endH, endM, 0, 0);
-    if (endObj <= startObj) endObj.setDate(endObj.getDate() + 1);
-
-    const openTime = new Date(startObj.getTime() - windowMinutes * 60000);
-    const openTimeStr = openTime.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-
-    if (now < openTime) {
-      return { canCheckIn: false, note: `Check-in mở lúc ${openTimeStr} (${windowMinutes} phút trước ca).` };
+    if (selectedShift.can_check_in) {
+      return { canCheckIn: true, note: "Đang trong khung giờ cho phép check-in." };
     }
-    if (now > endObj) {
-      return { canCheckIn: false, note: "Ca làm việc đã kết thúc." };
-    }
-    return { canCheckIn: true, note: "Đang trong khung giờ cho phép check-in." };
-  }, [selectedShift, config.check_in_window_minutes, now]);
+    return {
+      canCheckIn: false,
+      note: selectedShift.disabled_reason || "Chưa đến khung giờ check-in.",
+    };
+  }, [selectedShift]);
 
   const isCheckedIn = Boolean(selectedShiftRecord?.check_in_at);
   const isCheckedOut = Boolean(selectedShiftRecord?.check_out_at);
@@ -348,83 +322,171 @@ export default function AttendancePage() {
     }
     if (isCheckedIn) {
       return {
-        label: `Check-out ca ${selectedShift.shiftName.toLowerCase()} (${selectedShift.endTime})`,
-        disabled: isOutOfArea,
+        label: `Check-out ${formatShiftName(selectedShift.shiftName).toLowerCase()} (${selectedShift.endTime})`,
+        disabled: !selectedShift.can_check_out,
         mode: "checkout",
       };
     }
     return {
-      label: `Check-in ca ${selectedShift.shiftName.toLowerCase()} (${selectedShift.startTime})`,
-      disabled: !windowCheck.canCheckIn || isOutOfArea,
+      label: `Check-in ${formatShiftName(selectedShift.shiftName).toLowerCase()} (${selectedShift.startTime})`,
+      disabled: !selectedShift.can_check_in,
       mode: "checkin",
     };
-  }, [selectedShift, isCheckedIn, isCheckedOut, selectedShiftRecord, windowCheck, isOutOfArea]);
+  }, [selectedShift, isCheckedIn, isCheckedOut, selectedShiftRecord]);
 
-  // Thực hiện Check-in / Check-out
-  // BACKEND: server kiểm tra giờ + GPS (chống giả mạo vị trí)
+  // Lấy vị trí GPS mới nhất tại thời điểm bấm chấm công (tránh lỗi vị trí cũ > 30s)
+  const getFreshPosition = useCallback(async () => {
+    const cfg = configRef.current;
+    if (isDemoGpsActive() && cfg?.store_latitude != null && cfg?.store_longitude != null) {
+      const demoCoords = {
+        latitude: cfg.store_latitude,
+        longitude: cfg.store_longitude,
+        accuracy: 5,
+        timestamp: Date.now(),
+      };
+      setLocationCoords(demoCoords);
+      return demoCoords;
+    }
+
+    if (locationCoords && locationCoords.timestamp && Date.now() - locationCoords.timestamp < 15000) {
+      return locationCoords;
+    }
+
+    if (navigator.geolocation) {
+      try {
+        const fresh = await new Promise((res, rej) => {
+          navigator.geolocation.getCurrentPosition(
+            (p) =>
+              res({
+                latitude: p.coords.latitude,
+                longitude: p.coords.longitude,
+                accuracy: p.coords.accuracy,
+                timestamp: p.timestamp || Date.now(),
+              }),
+            rej,
+            { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 },
+          );
+        });
+        setLocationCoords(fresh);
+        return fresh;
+      } catch {
+        // Fallback dùng tọa độ hiện có để backend trả mã lỗi 422 phù hợp
+      }
+    }
+    return locationCoords;
+  }, [locationCoords]);
+
+  // Bấm Check-in -> kiểm tra vị trí/bán kính/độ chính xác, hợp lệ mới mở camera; bấm Check-out -> gửi tọa độ GPS như luồng cũ
   const handleAction = async () => {
     if (buttonAction.disabled || busy || !selectedShift) return;
+
+    if (buttonAction.mode === "checkin") {
+      setBusy(true);
+      try {
+        const posCoords = await getFreshPosition();
+        if (!posCoords || posCoords.latitude == null || posCoords.longitude == null) {
+          showToast(
+            "error",
+            "Không lấy được tọa độ vị trí. Vui lòng bật GPS và cấp quyền vị trí cho trình duyệt rồi thử lại.",
+          );
+          setBusy(false);
+          return;
+        }
+
+        // Kiểm tra sai số GPS > 50m
+        if (posCoords.accuracy != null && posCoords.accuracy > 50) {
+          showToast("error", "Vị trí chưa đủ chính xác, hãy ra nơi thoáng và thử lại.");
+          setBusy(false);
+          return;
+        }
+
+        // Kiểm tra ngoài bán kính cho phép
+        const cfg = configRef.current;
+        if (cfg?.store_latitude != null && cfg?.store_longitude != null) {
+          const geo = checkLocationWithinRadius(posCoords, cfg);
+          if (!geo.allowed) {
+            showToast("error", "Bạn đang ở ngoài khu vực cho phép");
+            setBusy(false);
+            return;
+          }
+        }
+
+        // Đạt điều kiện vị trí -> mở camera chụp ảnh trực tiếp
+        setCameraModalOpen(true);
+      } catch {
+        showToast(
+          "error",
+          "Không lấy được tọa độ vị trí. Vui lòng bật GPS và cấp quyền vị trí cho trình duyệt rồi thử lại.",
+        );
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     setBusy(true);
     try {
-      let posCoords = locationCoords;
-      if (!posCoords && navigator.geolocation) {
-        try {
-          posCoords = await new Promise((res, rej) => {
-            navigator.geolocation.getCurrentPosition(
-              (p) => res({ latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy }),
-              rej,
-              { enableHighAccuracy: true, timeout: 8000 },
-            );
-          });
-          setLocationCoords(posCoords);
-        } catch {
-          // ignore
-        }
-      }
-
+      const posCoords = await getFreshPosition();
       const payload = {
-        shift_id: selectedShift.id,
-        latitude: posCoords?.latitude,
-        longitude: posCoords?.longitude,
-        accuracy: posCoords?.accuracy,
-        location: posCoords,
+        phan_cong_ca_id: selectedShift.phan_cong_ca_id ?? selectedShift.id,
+        lat: posCoords?.latitude ?? null,
+        lng: posCoords?.longitude ?? null,
+        accuracy: posCoords?.accuracy ?? null,
+        position_timestamp: posCoords?.timestamp ?? null,
       };
 
-      const res = buttonAction.mode === "checkout" ? await checkOut(payload) : await checkIn(payload);
-
-      if (res && res.ok === false) {
-        if (res.code === "OUT_OF_AREA") {
-          showToast("error", "Bạn đang ở ngoài khu vực cho phép.");
-        } else if (res.code === "OUT_OF_TIME_WINDOW") {
-          showToast("error", res.message || windowCheck.note);
-        } else if (res.code === "NO_SHIFT") {
-          showToast("error", "Hôm nay bạn không có ca làm việc.");
-        } else {
-          showToast("error", res.message || "Không thể thực hiện chấm công.");
-        }
-        return;
-      }
-
-      const sTime = res?.serverTime || formatClock(getNow());
+      const res = await checkOut(payload);
+      const sTime = res?.serverTime || formatClock(new Date());
       const wMinutes = res?.workedMinutes;
       await loadData(false);
 
-      if (buttonAction.mode === "checkout") {
-        setConfirmModal({
-          title: "Check-out thành công",
-          message: `Check-out thành công lúc ${sTime}.`,
-          duration: wMinutes ? formatDuration(wMinutes) : null,
-        });
-        showToast("success", `Check-out thành công lúc ${sTime}.`);
-      } else {
-        setConfirmModal({
-          title: "Check-in thành công",
-          message: `Check-in thành công lúc ${sTime}.`,
-        });
-        showToast("success", `Check-in thành công lúc ${sTime}.`);
-      }
+      setConfirmModal({
+        title: "Check-out thành công",
+        message: `Check-out thành công lúc ${sTime}.`,
+        duration: wMinutes ? formatDuration(wMinutes) : null,
+      });
+      showToast("success", res?.message || `Check-out thành công lúc ${sTime}.`);
     } catch (err) {
-      showToast("error", err.message || "Lỗi kết nối khi chấm công.");
+      const msg = err?.response?.data?.message || err?.message || "Lỗi kết nối khi chấm công.";
+      showToast("error", msg);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Gửi ảnh chụp trực tiếp + GPS + thông tin thiết bị để thực hiện Check-in
+  const handleConfirmCheckIn = async (photoBlob) => {
+    if (!selectedShift || busy) return;
+    if (!photoBlob) {
+      showToast("error", "Cần chụp ảnh để check-in");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const posCoords = await getFreshPosition();
+      const res = await checkIn({
+        phan_cong_ca_id: selectedShift.phan_cong_ca_id ?? selectedShift.id,
+        lat: posCoords?.latitude ?? null,
+        lng: posCoords?.longitude ?? null,
+        accuracy: posCoords?.accuracy ?? null,
+        position_timestamp: posCoords?.timestamp ?? null,
+        anh: photoBlob,
+      });
+
+      setCameraModalOpen(false);
+      const sTime = res?.serverTime || formatClock(new Date());
+      await loadData(false);
+
+      setConfirmModal({
+        title: "Check-in thành công",
+        message: `Check-in thành công lúc ${sTime}.`,
+      });
+      showToast("success", res?.message || `Check-in thành công lúc ${sTime}.`);
+    } catch (err) {
+      setCameraModalOpen(false);
+      const msg = err?.response?.data?.message || err?.message || "Lỗi kết nối khi check-in.";
+      showToast("error", msg);
     } finally {
       setBusy(false);
     }
@@ -477,7 +539,7 @@ export default function AttendancePage() {
     setSubmittingExplanation(true);
     setExplanationError("");
     try {
-      const res = submitExplanation({
+      const res = await submitExplanation({
         shiftId: explanationForm.shiftId,
         proposedIn: explanationForm.proposedIn,
         proposedOut: explanationForm.proposedOut,
@@ -499,8 +561,8 @@ export default function AttendancePage() {
   };
 
   // Hủy giải trình
-  const handleCancelExplanation = (expId) => {
-    const res = cancelExplanation(expId);
+  const handleCancelExplanation = async (expId) => {
+    const res = await cancelExplanation(expId);
     if (res && res.ok === false) {
       showToast("error", res.message || "Không thể hủy giải trình.");
       return;
@@ -512,12 +574,7 @@ export default function AttendancePage() {
   // Mở modal chi tiết bản ghi kèm lịch sử điều chỉnh (US26)
   const handleOpenRecordDetail = (row) => {
     setSelectedRecordDetail(row);
-    if (row.id) {
-      const hist = getAttendanceRecordHistory(row.id);
-      setSelectedRecordHistory(hist);
-    } else {
-      setSelectedRecordHistory([]);
-    }
+    setSelectedRecordHistory(Array.isArray(row.adjustment_history) ? row.adjustment_history : []);
   };
 
   // Bộ lọc lịch sử (tuân thủ getNow() thay cho new Date())
@@ -680,7 +737,7 @@ export default function AttendancePage() {
         width: "22%",
         align: "left",
         render: (row) => {
-          const sName = row.shift?.shift_name || row.shiftName || "Ca làm việc";
+          const sName = formatShiftName(row.shift?.shift_name || row.shiftName || "Ca làm việc");
           const sColors = getShiftColors(sName);
           const sStart = row.shift?.start_time || row.startTime || "--:--";
           const sEnd = row.shift?.end_time || row.endTime || "--:--";
@@ -806,7 +863,7 @@ export default function AttendancePage() {
         render: (row) => (
           <div>
             <span className="font-semibold text-slate-900 block">{formatDate(row.date)}</span>
-            <span className="text-[12.5px] text-slate-600">Ca {row.shiftName} ({row.scheduled})</span>
+            <span className="text-[12.5px] text-slate-600">{formatShiftName(row.shiftName)} ({row.scheduled})</span>
           </div>
         ),
       },
@@ -980,7 +1037,7 @@ export default function AttendancePage() {
         <div
           key={toast.id}
           role="status"
-          className={`fixed top-6 right-6 z-50 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-[14px] shadow-lg transition-all animate-in fade-in slide-in-from-top-2 ${
+          className={`fixed top-6 right-6 z-[60] flex items-center gap-2.5 rounded-xl border px-4 py-3 text-[14px] shadow-lg transition-all animate-in fade-in slide-in-from-top-2 ${
             toast.type === "success"
               ? "border-emerald-200 bg-emerald-50 text-emerald-900"
               : toast.type === "error"
@@ -1079,7 +1136,7 @@ export default function AttendancePage() {
                     >
                       {shifts.map((s) => (
                         <option key={s.id} value={s.id}>
-                          Ca {s.shiftName} ({s.startTime} – {s.endTime}) · {s.roleTag}
+                          {formatShiftName(s.shiftName)} ({s.startTime} – {s.endTime}) · {s.roleTag}
                         </option>
                       ))}
                     </select>
@@ -1097,7 +1154,7 @@ export default function AttendancePage() {
                     <div className="flex items-start justify-between">
                       <div>
                         <span className="text-[12px] font-semibold text-slate-500">CA ĐƯỢC PHÂN CÔNG HÔM NAY</span>
-                        <h3 className="text-[17px] font-bold text-slate-900 mt-0.5">Ca {selectedShift.shiftName}</h3>
+                        <h3 className="text-[17px] font-bold text-slate-900 mt-0.5">{formatShiftName(selectedShift.shiftName)}</h3>
                         <p className="text-[13px] font-medium text-slate-700">{selectedShift.roleTag}</p>
                       </div>
                       <span className="rounded-md bg-white/90 px-2.5 py-1 text-[13px] font-semibold text-slate-800 border border-slate-200/60 tabular-nums">
@@ -1138,7 +1195,7 @@ export default function AttendancePage() {
                             : locationStatus === "in_area"
                             ? `Trong khu vực cho phép ${locationDistance != null ? `(cách ${locationDistance} m)` : ""}`
                             : locationStatus === "out_of_area" && locationDistance != null
-                            ? `Ngoài khu vực cho phép (cách ${locationDistance} m, bán kính ${config.allowed_radius_meters || 200} m)`
+                            ? `Ngoài khu vực cho phép (cách ${locationDistance} m, bán kính ${config.allowed_radius_meters || 50} m)`
                             : "Đang lấy vị trí..."}
                         </p>
                         <button
@@ -1158,7 +1215,7 @@ export default function AttendancePage() {
                         <p className="text-[12px] text-rose-600 leading-normal">{locationError}</p>
                       ) : null}
                       <p className="text-[11.5px] text-slate-500">
-                        Bán kính hợp lệ: {config.allowed_radius_meters || 200} m quanh cửa hàng.
+                        Bán kính hợp lệ: {config.allowed_radius_meters || 50} m quanh cửa hàng.
                       </p>
                     </div>
                   </div>
@@ -1254,9 +1311,20 @@ export default function AttendancePage() {
             </div>
 
             {filteredRecords.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-[14px] text-slate-500">
-                Chưa có lịch sử chấm công phù hợp.
-              </div>
+              searchQuery ? (
+                <EmptyState
+                  title="Không tìm thấy kết quả phù hợp với từ khóa"
+                  description={`Không có lịch sử chấm công nào khớp với từ khóa "${searchQuery}".`}
+                  canClear={true}
+                  clearLabel="Xóa tìm kiếm"
+                  onClear={() => setSearchQuery("")}
+                />
+              ) : (
+                <EmptyState
+                  title="Chưa có lịch sử chấm công"
+                  description="Không có lịch sử chấm công nào trong khoảng thời gian này."
+                />
+              )
             ) : (
               <div className="space-y-3">
                 <Table
@@ -1265,7 +1333,7 @@ export default function AttendancePage() {
                   rows={filteredRecords}
                   onRowClick={(row) => handleOpenRecordDetail(row)}
                   minWidth={740}
-                  rowAriaLabel={(r) => `Xem chi tiết chấm công ca ${r.shift?.shift_name || r.shiftName}`}
+                  rowAriaLabel={(r) => `Xem chi tiết chấm công ${formatShiftName(r.shift?.shift_name || r.shiftName).toLowerCase()}`}
                 />
                 <div className="flex flex-wrap items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-2.5 text-[13.5px] font-semibold text-slate-800">
                   <span>Tổng cộng {totalSummary.count} ca:</span>
@@ -1302,9 +1370,20 @@ export default function AttendancePage() {
             </div>
 
             {filteredExplanations.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-[14px] text-slate-500">
-                Chưa có đơn giải trình chấm công nào.
-              </div>
+              searchQuery ? (
+                <EmptyState
+                  title="Không tìm thấy kết quả phù hợp với từ khóa"
+                  description={`Không có giải trình nào khớp với từ khóa "${searchQuery}".`}
+                  canClear={true}
+                  clearLabel="Xóa tìm kiếm"
+                  onClear={() => setSearchQuery("")}
+                />
+              ) : (
+                <EmptyState
+                  title="Chưa có đơn giải trình"
+                  description="Chưa có đơn giải trình chấm công nào được tạo trong khoảng thời gian này."
+                />
+              )
             ) : (
               <Table
                 variant="clean"
@@ -1312,7 +1391,7 @@ export default function AttendancePage() {
                 rows={filteredExplanations}
                 onRowClick={(row) => setSelectedExplanationDetail(row)}
                 minWidth={740}
-                rowAriaLabel={(r) => `Xem chi tiết giải trình ca ${r.shiftName}`}
+                rowAriaLabel={(r) => `Xem chi tiết giải trình ${formatShiftName(r.shiftName).toLowerCase()}`}
               />
             )}
           </div>
@@ -1346,6 +1425,14 @@ export default function AttendancePage() {
       <ConfirmAttendanceModal
         data={confirmModal}
         onClose={() => setConfirmModal(null)}
+      />
+
+      <CheckInCameraModal
+        open={cameraModalOpen}
+        shift={selectedShift}
+        busy={busy}
+        onClose={() => setCameraModalOpen(false)}
+        onConfirm={handleConfirmCheckIn}
       />
     </div>
   );
