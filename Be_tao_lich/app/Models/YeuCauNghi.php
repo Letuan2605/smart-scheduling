@@ -10,8 +10,9 @@ class YeuCauNghi extends Model
     use HasFactory;
 
     protected $table = 'yeu_cau_nghis';
+    protected $primaryKey = 'yeu_cau_nghi_id';
 
-    public $timestamps = false;
+    public $timestamps = true;
 
     protected $fillable = [
         'nhan_vien_id',
@@ -22,4 +23,22 @@ class YeuCauNghi extends Model
         'nguoi_duyet_id',
         'thoi_gian_duyet',
     ];
+
+    public function nhanVien()
+    {
+        return $this->belongsTo(NhanVien::class, 'nhan_vien_id', 'nhan_vien_id');
+    }
+
+    public function nguoiDuyet()
+    {
+        return $this->belongsTo(NhanVien::class, 'nguoi_duyet_id', 'nhan_vien_id');
+    }
+
+    /**
+     * Định dạng mã đơn xin nghỉ chuẩn LV-xxx
+     */
+    public function getMaYeuCauAttribute(): string
+    {
+        return 'LV-' . str_pad($this->yeu_cau_nghi_id, 3, '0', STR_PAD_LEFT);
+    }
 }

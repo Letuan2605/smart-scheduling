@@ -10,8 +10,8 @@ class YeuCauDoiCa extends Model
     use HasFactory;
 
     protected $table = 'yeu_cau_doi_cas';
-
-    public $timestamps = false;
+    protected $primaryKey = 'doi_ca_id';
+    public $timestamps = true;
 
     protected $fillable = [
         'nguoi_gui_id',
@@ -24,4 +24,29 @@ class YeuCauDoiCa extends Model
         'nguoi_duyet_id',
         'thoi_gian_duyet',
     ];
+
+    public function nguoiGui()
+    {
+        return $this->belongsTo(NhanVien::class, 'nguoi_gui_id', 'nhan_vien_id');
+    }
+
+    public function nguoiNhan()
+    {
+        return $this->belongsTo(NhanVien::class, 'nguoi_nhan_id', 'nhan_vien_id');
+    }
+
+    public function caGui()
+    {
+        return $this->belongsTo(PhanCongCa::class, 'ca_gui_id', 'phan_cong_ca_id');
+    }
+
+    public function caNhan()
+    {
+        return $this->belongsTo(PhanCongCa::class, 'ca_nhan_id', 'phan_cong_ca_id');
+    }
+
+    public function nguoiDuyet()
+    {
+        return $this->belongsTo(NhanVien::class, 'nguoi_duyet_id', 'nhan_vien_id');
+    }
 }

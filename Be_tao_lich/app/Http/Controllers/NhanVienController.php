@@ -14,6 +14,52 @@ use Illuminate\Support\Facades\Hash;
 class NhanVienController extends Controller
 {
     /**
+     * Lấy mã nhân viên dự kiến tiếp theo dựa trên AUTO_INCREMENT thực tế của bảng nhan_viens
+     */
+    public function getNextEmployeeCode()
+    {
+        try {
+            $dbName = config('database.connections.mysql.database');
+            $tableInfo = DB::selectOne("
+                SELECT AUTO_INCREMENT 
+                FROM information_schema.TABLES 
+                WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'nhan_viens'
+            ", [$dbName]);
+
+            $nextId = $tableInfo && $tableInfo->AUTO_INCREMENT ? (int)$tableInfo->AUTO_INCREMENT : null;
+            $maxId = (int)DB::table('nhan_viens')->max('nhan_vien_id');
+
+            // Xử lý trường hợp bảng chưa có dữ liệu hoặc AUTO_INCREMENT bị khuyết/lệch
+            if (!$nextId || $nextId <= $maxId) {
+                $nextId = $maxId + 1;
+            }
+            if ($nextId < 1) {
+                $nextId = 1;
+            }
+
+            $nextCode = 'NV' . str_pad($nextId, 3, '0', STR_PAD_LEFT);
+
+            return response()->json([
+                'status'       => true,
+                'message'      => 'Lấy mã nhân viên dự kiến thành công',
+                'data'         => [
+                    'next_id'      => $nextId,
+                    'next_code'    => $nextCode,
+                    'ma_nhan_vien' => $nextCode,
+                ],
+                'next_id'      => $nextId,
+                'next_code'    => $nextCode,
+                'ma_nhan_vien' => $nextCode,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Lỗi lấy mã nhân viên dự kiến: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
      * Lấy danh sách toàn bộ nhân viên kèm thông tin vai trò và tài khoản
      */
     public function getDataNhanVien()
@@ -97,20 +143,37 @@ class NhanVienController extends Controller
     }
 
     /**
+     * Sinh mật khẩu tạm thời ngẫu nhiên gồm chữ và số, tối thiểu 8 ký tự (US02)
+     */
+    protected function generateTemporaryPassword(int $length = 10): string
+    {
+        $letters = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
+        $numbers = '23456789';
+        $all = $letters . $numbers;
+
+        // Đảm bảo có tối thiểu 2 chữ số và 6 chữ cái
+        $partLetters = substr(str_shuffle($letters), 0, max(6, $length - 3));
+        $partNumbers = substr(str_shuffle($numbers), 0, 3);
+        $combined = str_shuffle($partLetters . $partNumbers);
+
+        return substr($combined, 0, $length);
+    }
+
+    /**
      * Thêm mới nhân viên và tự động cấp tài khoản nếu có
      */
     public function storeNhanVien(CreateNhanVienRequest $request)
     {
         DB::beginTransaction();
         try {
-            // 1. Xác định role_tag_id
+            // 1. Xác định role_tag_id (Mỗi nhân viên chỉ có 1 vai trò duy nhất)
             $roleTagId = $request->role_tag_id;
             if (!$roleTagId && !empty($request->role)) {
                 $roleTag = RoleTag::where('ten_role', $request->role)->first();
                 $roleTagId = $roleTag ? $roleTag->role_tag_id : null;
             }
             if (!$roleTagId) {
-                $firstRole = RoleTag::first();
+                $firstRole = RoleTag::where('ten_role', 'Phục vụ')->first() ?? RoleTag::first();
                 $roleTagId = $firstRole ? $firstRole->role_tag_id : 4;
             }
 
@@ -119,20 +182,38 @@ class NhanVienController extends Controller
             if ($contract === 'Toàn thời gian') $contract = 'FULL_TIME';
             if ($contract === 'Bán thời gian') $contract = 'PART_TIME';
 
-            // 3. Chuẩn hóa ngày sinh và hình ảnh (tránh lỗi MySQL Incorrect date value cho chuỗi rỗng '')
+            // 3. Chuẩn hóa ngày sinh và hình ảnh
             $rawNgaySinh = $request->ngay_sinh ?? $request->birthDate;
             $ngaySinh = (!empty($rawNgaySinh) && trim($rawNgaySinh) !== '') ? trim($rawNgaySinh) : null;
 
             $rawHinhAnh = $request->hinh_anh ?? $request->avatar;
             $hinhAnh = (!empty($rawHinhAnh) && trim($rawHinhAnh) !== '') ? trim($rawHinhAnh) : null;
 
-            // 4. Tạo tài khoản nếu có email
-            $taiKhoanId = null;
+            // 4. Xử lý cấp tài khoản nếu có yêu cầu (Tùy chọn nằm ngay trong form Thêm nhân viên)
+            $createAccount = $request->boolean('createAccount') || $request->boolean('create_account');
             $rawEmail = $request->input('email') ?? $request->input('account.email');
             $email = (!empty($rawEmail) && trim($rawEmail) !== '') ? trim($rawEmail) : null;
-            $password = $request->input('password') ?? $request->input('account.password') ?? '12345678';
 
-            if (!empty($email)) {
+            $taiKhoanId = null;
+            $tempPassword = null;
+
+            if ($createAccount || !empty($email)) {
+                if (empty($email)) {
+                    DB::rollBack();
+                    return response()->json([
+                        'status'  => false,
+                        'message' => 'Email đăng nhập là bắt buộc khi chọn cấp tài khoản.',
+                    ], 422);
+                }
+
+                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    DB::rollBack();
+                    return response()->json([
+                        'status'  => false,
+                        'message' => 'Email đăng nhập không đúng định dạng.',
+                    ], 422);
+                }
+
                 // Kiểm tra email trùng
                 if (TaiKhoan::where('email', $email)->exists()) {
                     DB::rollBack();
@@ -142,11 +223,15 @@ class NhanVienController extends Controller
                     ], 422);
                 }
 
+                // Backend tự sinh mật khẩu tạm thời ngẫu nhiên (chữ + số, tối thiểu 8 ký tự - US02)
+                $tempPassword = $this->generateTemporaryPassword(10);
+
                 $taiKhoan = TaiKhoan::create([
-                    'email'      => $email,
-                    'mat_khau'   => Hash::make($password),
-                    'vai_tro'    => 'STAFF',
-                    'trang_thai' => 'ACTIVE',
+                    'email'                => $email,
+                    'mat_khau'             => Hash::make($tempPassword),
+                    'vai_tro'              => 'STAFF',
+                    'trang_thai'           => 'ACTIVE',
+                    'must_change_password' => true,
                 ]);
                 $taiKhoanId = $taiKhoan->tai_khoan_id;
             }
@@ -173,8 +258,12 @@ class NhanVienController extends Controller
                 default     => $contract,
             };
 
+            $maNhanVien = 'NV' . str_pad($nhanVien->nhan_vien_id, 3, '0', STR_PAD_LEFT);
+            $expectedCode = $request->input('expected_code') ?? $request->input('expectedId') ?? $request->input('id');
+
             $formatted = [
-                'id'            => 'NV' . str_pad($nhanVien->nhan_vien_id, 3, '0', STR_PAD_LEFT),
+                'id'            => $maNhanVien,
+                'ma_nhan_vien'  => $maNhanVien,
                 'raw_id'        => $nhanVien->nhan_vien_id,
                 'nhan_vien_id'  => $nhanVien->nhan_vien_id,
                 'name'          => $nhanVien->ho_ten,
@@ -195,16 +284,24 @@ class NhanVienController extends Controller
                 'avatar'        => $nhanVien->hinh_anh,
                 'hinh_anh'      => $nhanVien->hinh_anh,
                 'account'       => !empty($email) ? [
-                    'email'    => $email,
-                    'status'   => 'active',
+                    'email'              => $email,
+                    'status'             => 'active',
+                    'mustChangePassword' => true,
                 ] : null,
             ];
 
+            $isCodeMatched = empty($expectedCode) || ($expectedCode === $maNhanVien);
+
             return response()->json([
-                'status'  => true,
-                'message' => 'Thêm mới nhân viên ' . $nhanVien->ho_ten . ' thành công',
-                'data'    => $formatted,
-            ]);
+                'status'                => true,
+                'message'               => 'Thêm mới nhân viên ' . $nhanVien->ho_ten . ' thành công',
+                'data'                  => $formatted,
+                'nhan_vien_id'          => $nhanVien->nhan_vien_id,
+                'ma_nhan_vien'          => $maNhanVien,
+                'expected_code_matched' => $isCodeMatched,
+                'temp_password'         => $tempPassword,
+                'tempPassword'          => $tempPassword,
+            ], 201);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json([
@@ -317,15 +414,14 @@ class NhanVienController extends Controller
                         ], 422);
                     }
 
-                    $plainPassword = (!empty($password) && is_string($password) && trim($password) !== '')
-                        ? trim($password)
-                        : '12345678';
+                    $tempPassword = $this->generateTemporaryPassword(10);
 
                     $taiKhoan = TaiKhoan::create([
-                        'email'      => $email,
-                        'mat_khau'   => Hash::make($plainPassword),
-                        'vai_tro'    => 'STAFF',
-                        'trang_thai' => 'ACTIVE',
+                        'email'                => $email,
+                        'mat_khau'             => Hash::make($tempPassword),
+                        'vai_tro'              => 'STAFF',
+                        'trang_thai'           => 'ACTIVE',
+                        'must_change_password' => true,
                     ]);
 
                     $nhanVienUpdate = ['tai_khoan_id' => $taiKhoan->tai_khoan_id];
@@ -374,21 +470,174 @@ class NhanVienController extends Controller
                 'avatar'        => $nhanVien->hinh_anh,
                 'hinh_anh'      => $nhanVien->hinh_anh,
                 'account'       => $taiKhoan ? [
-                    'email'  => $taiKhoan->email,
-                    'status' => strtolower($taiKhoan->trang_thai ?? 'active'),
+                    'email'              => $taiKhoan->email,
+                    'status'             => strtolower($taiKhoan->trang_thai ?? 'active'),
+                    'mustChangePassword' => (bool)$taiKhoan->must_change_password,
                 ] : null,
             ];
 
             return response()->json([
-                'status'  => true,
-                'message' => 'Đã cập nhật thông tin nhân viên ' . $nhanVien->ho_ten . ' thành công',
-                'data'    => $formatted,
+                'status'        => true,
+                'message'       => 'Đã cập nhật thông tin nhân viên ' . $nhanVien->ho_ten . ' thành công',
+                'data'          => $formatted,
+                'temp_password' => $tempPassword ?? null,
+                'tempPassword'  => $tempPassword ?? null,
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json([
                 'status'  => false,
                 'message' => 'Lỗi cập nhật nhân viên: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Cấp tài khoản cho nhân viên chưa có tài khoản (US02)
+     */
+    public function grantAccountNhanVien(Request $request, $id = null)
+    {
+        DB::beginTransaction();
+        try {
+            $rawId = $id ?? $request->nhan_vien_id ?? $request->id;
+            $nhanVienId = (int) preg_replace('/[^0-9]/', '', (string)$rawId);
+
+            $nhanVien = NhanVien::find($nhanVienId);
+            if (!$nhanVien) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Không tìm thấy nhân viên',
+                ], 404);
+            }
+
+            if ($nhanVien->tai_khoan_id && TaiKhoan::find($nhanVien->tai_khoan_id)) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Nhân viên này đã có tài khoản trong hệ thống.',
+                ], 422);
+            }
+
+            $rawEmail = $request->input('email') ?? $request->input('account.email');
+            $email = (!empty($rawEmail) && trim($rawEmail) !== '') ? trim($rawEmail) : null;
+
+            if (empty($email)) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Vui lòng nhập email đăng nhập.',
+                ], 422);
+            }
+
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Email không đúng định dạng.',
+                ], 422);
+            }
+
+            if (TaiKhoan::where('email', $email)->exists()) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Email ' . $email . ' đã được dùng cho tài khoản khác.',
+                ], 422);
+            }
+
+            $tempPass = $this->generateTemporaryPassword(10);
+
+            $taiKhoan = TaiKhoan::create([
+                'email'                => $email,
+                'mat_khau'             => Hash::make($tempPass),
+                'vai_tro'              => 'STAFF',
+                'trang_thai'           => 'ACTIVE',
+                'must_change_password' => true,
+            ]);
+
+            $nhanVien->update([
+                'tai_khoan_id' => $taiKhoan->tai_khoan_id,
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'status'        => true,
+                'message'       => 'Cấp tài khoản cho nhân viên ' . $nhanVien->ho_ten . ' thành công.',
+                'temp_password' => $tempPass,
+                'tempPassword'  => $tempPass,
+                'email'         => $email,
+                'name'          => $nhanVien->ho_ten,
+                'account'       => [
+                    'email'              => $email,
+                    'status'             => 'active',
+                    'mustChangePassword' => true,
+                ],
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'status'  => false,
+                'message' => 'Lỗi cấp tài khoản: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Đặt lại mật khẩu tạm thời cho nhân viên (US02)
+     */
+    public function resetPasswordNhanVien(Request $request, $id = null)
+    {
+        DB::beginTransaction();
+        try {
+            $rawId = $id ?? $request->nhan_vien_id ?? $request->id;
+            $nhanVienId = (int) preg_replace('/[^0-9]/', '', (string)$rawId);
+
+            $nhanVien = NhanVien::find($nhanVienId);
+            if (!$nhanVien) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Không tìm thấy nhân viên',
+                ], 404);
+            }
+
+            if (!$nhanVien->tai_khoan_id) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Nhân viên này chưa được cấp tài khoản.',
+                ], 400);
+            }
+
+            $taiKhoan = TaiKhoan::find($nhanVien->tai_khoan_id);
+            if (!$taiKhoan) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Tài khoản không tồn tại',
+                ], 404);
+            }
+
+            $tempPass = $this->generateTemporaryPassword(10);
+
+            $taiKhoan->update([
+                'mat_khau'             => Hash::make($tempPass),
+                'must_change_password' => true,
+                'trang_thai'           => 'ACTIVE',
+            ]);
+
+            // Thu hồi các token cũ của tài khoản
+            $taiKhoan->tokens()->delete();
+
+            DB::commit();
+
+            return response()->json([
+                'status'        => true,
+                'message'       => 'Đặt lại mật khẩu tạm thời thành công.',
+                'temp_password' => $tempPass,
+                'tempPassword'  => $tempPass,
+                'email'         => $taiKhoan->email,
+                'name'          => $nhanVien->ho_ten,
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'status'  => false,
+                'message' => 'Lỗi đặt lại mật khẩu: ' . $e->getMessage(),
             ], 500);
         }
     }

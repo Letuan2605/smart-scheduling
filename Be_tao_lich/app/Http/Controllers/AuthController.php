@@ -108,10 +108,19 @@ class AuthController extends Controller
         // 6. Tạo Sanctum Bearer Token
         $token = $taiKhoan->createToken('token_auth')->plainTextToken;
         $role = strtoupper($taiKhoan->vai_tro) === 'MANAGER' ? 'manager' : 'staff';
+        if ($taiKhoan->nhanVien) {
+            $taiKhoan->nhanVien->loadMissing('roleTag');
+        }
         $nhanVien = $taiKhoan->nhanVien;
 
         $employeeCode = $nhanVien ? 'NV' . str_pad($nhanVien->nhan_vien_id, 3, '0', STR_PAD_LEFT) : null;
         $displayName = $nhanVien ? $nhanVien->ho_ten : ($role === 'manager' ? 'Quản lý' : 'Nhân viên');
+        $roleTagName = ($nhanVien && $nhanVien->roleTag) ? $nhanVien->roleTag->ten_role : ($role === 'manager' ? 'Quản lý' : 'Nhân viên');
+        $contractTypeDisplay = $nhanVien ? match(strtoupper(trim($nhanVien->loai_hop_dong ?? ''))) {
+            'PART_TIME', 'BAN_THOI_GIAN', 'BÁN THỜI GIAN' => 'Bán thời gian',
+            'FULL_TIME', 'TOAN_THOI_GIAN', 'TOÀN THỜI GIAN' => 'Toàn thời gian',
+            default => $nhanVien->loai_hop_dong ?: 'Chưa cập nhật',
+        } : 'Chưa cập nhật';
 
         $userData = [
             'id'            => $employeeCode ?? ('USR' . $taiKhoan->tai_khoan_id),
@@ -124,7 +133,21 @@ class AuthController extends Controller
             'email'         => $taiKhoan->email,
             'role'          => $role,
             'vai_tro'       => $taiKhoan->vai_tro,
+            'role_tag'      => $roleTagName,
+            'roleTag'       => $roleTagName,
+            'role_name'     => $roleTagName,
+            'roles'         => [$roleTagName],
+            'position'      => $roleTagName,
+            'contract_type' => $contractTypeDisplay,
+            'contractType'  => $contractTypeDisplay,
+            'loai_hop_dong' => $contractTypeDisplay,
+            'so_dien_thoai' => $nhanVien?->so_dien_thoai,
+            'phone'         => $nhanVien?->so_dien_thoai,
+            'dia_chi'       => $nhanVien?->dia_chi,
+            'address'       => $nhanVien?->dia_chi,
             'status'        => $taiKhoan->trang_thai,
+            'mustChangePassword' => (bool)$taiKhoan->must_change_password,
+            'must_change_password' => (bool)$taiKhoan->must_change_password,
         ];
 
         return response()->json([
@@ -154,6 +177,9 @@ class AuthController extends Controller
         }
 
         $taiKhoan->loadMissing('nhanVien');
+        if ($taiKhoan->nhanVien) {
+            $taiKhoan->nhanVien->loadMissing('roleTag');
+        }
 
         if ($taiKhoan->trang_thai === 'LOCKED') {
             if ($taiKhoan->currentAccessToken()) {
@@ -179,6 +205,12 @@ class AuthController extends Controller
         $nhanVien = $taiKhoan->nhanVien;
         $employeeCode = $nhanVien ? 'NV' . str_pad($nhanVien->nhan_vien_id, 3, '0', STR_PAD_LEFT) : null;
         $displayName = $nhanVien ? $nhanVien->ho_ten : ($role === 'manager' ? 'Quản lý' : 'Nhân viên');
+        $roleTagName = ($nhanVien && $nhanVien->roleTag) ? $nhanVien->roleTag->ten_role : ($role === 'manager' ? 'Quản lý' : 'Nhân viên');
+        $contractTypeDisplay = $nhanVien ? match(strtoupper(trim($nhanVien->loai_hop_dong ?? ''))) {
+            'PART_TIME', 'BAN_THOI_GIAN', 'BÁN THỜI GIAN' => 'Bán thời gian',
+            'FULL_TIME', 'TOAN_THOI_GIAN', 'TOÀN THỜI GIAN' => 'Toàn thời gian',
+            default => $nhanVien->loai_hop_dong ?: 'Chưa cập nhật',
+        } : 'Chưa cập nhật';
 
         $userData = [
             'id'            => $employeeCode ?? ('USR' . $taiKhoan->tai_khoan_id),
@@ -191,7 +223,21 @@ class AuthController extends Controller
             'email'         => $taiKhoan->email,
             'role'          => $role,
             'vai_tro'       => $taiKhoan->vai_tro,
+            'role_tag'      => $roleTagName,
+            'roleTag'       => $roleTagName,
+            'role_name'     => $roleTagName,
+            'roles'         => [$roleTagName],
+            'position'      => $roleTagName,
+            'contract_type' => $contractTypeDisplay,
+            'contractType'  => $contractTypeDisplay,
+            'loai_hop_dong' => $contractTypeDisplay,
+            'so_dien_thoai' => $nhanVien?->so_dien_thoai,
+            'phone'         => $nhanVien?->so_dien_thoai,
+            'dia_chi'       => $nhanVien?->dia_chi,
+            'address'       => $nhanVien?->dia_chi,
             'status'        => $taiKhoan->trang_thai,
+            'mustChangePassword' => (bool)$taiKhoan->must_change_password,
+            'must_change_password' => (bool)$taiKhoan->must_change_password,
         ];
 
         return response()->json([
@@ -200,6 +246,82 @@ class AuthController extends Controller
             'data'   => [
                 'user' => $userData,
             ],
+        ]);
+    }
+
+    /**
+     * Đổi mật khẩu cho người dùng hiện tại (US02)
+     */
+    public function changePassword(Request $request)
+    {
+        $user = $request->user();
+
+        if (!$user) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Chưa đăng nhập hoặc phiên làm việc đã hết hạn.',
+            ], 401);
+        }
+
+        $currentPass = $request->input('current_password') ?? $request->input('currentPass') ?? $request->input('currentPassword');
+        $newPass = $request->input('new_password') ?? $request->input('newPass') ?? $request->input('newPassword');
+        $confirmPass = $request->input('confirm_password') ?? $request->input('confirmPass') ?? $request->input('confirmPassword') ?? $request->input('new_password_confirmation');
+
+        if (empty($currentPass)) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Vui lòng nhập mật khẩu hiện tại.',
+                'field'   => 'currentPassword',
+            ], 422);
+        }
+
+        if (empty($newPass)) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Vui lòng nhập mật khẩu mới.',
+                'field'   => 'newPassword',
+            ], 422);
+        }
+
+        if (strlen($newPass) < 8 || !preg_match('/[A-Za-z]/', $newPass) || !preg_match('/\d/', $newPass)) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Mật khẩu mới phải có tối thiểu 8 ký tự, bao gồm cả chữ và số.',
+                'field'   => 'newPassword',
+            ], 422);
+        }
+
+        if ($newPass === $currentPass) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Mật khẩu mới phải khác mật khẩu hiện tại.',
+                'field'   => 'newPassword',
+            ], 422);
+        }
+
+        if (!empty($confirmPass) && $newPass !== $confirmPass) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Mật khẩu xác nhận không khớp.',
+                'field'   => 'confirmPassword',
+            ], 422);
+        }
+
+        if (!Hash::check($currentPass, $user->mat_khau)) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Mật khẩu hiện tại không đúng.',
+                'field'   => 'currentPassword',
+            ], 422);
+        }
+
+        $user->mat_khau = Hash::make($newPass);
+        $user->must_change_password = false;
+        $user->save();
+
+        return response()->json([
+            'status'  => true,
+            'message' => 'Đổi mật khẩu thành công.',
         ]);
     }
 

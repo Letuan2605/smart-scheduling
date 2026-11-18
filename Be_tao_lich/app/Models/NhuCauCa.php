@@ -27,4 +27,9 @@ class NhuCauCa extends Model
     {
         return $this->belongsTo(CaMau::class, 'ca_mau_id', 'ca_mau_id');
     }
+
+    public function roleTag()
+    {
+        return $this->belongsTo(RoleTag::class, 'role_tag_id', 'role_tag_id');
+    }
 }

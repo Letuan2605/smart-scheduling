@@ -244,6 +244,102 @@ class ScheduleController extends Controller
     }
 
     /**
+     * Đối chiếu danh sách nhu cầu đã lưu với danh sách ca mẫu ACTIVE trong Database:
+     * - Ca đã có trong cấu hình: giữ nguyên toàn bộ số lượng nhân viên theo từng vai trò.
+     * - Ca chưa có: tự động bổ sung vào cấu hình với số lượng mặc định bằng 0 cho tất cả vai trò.
+     * - Ca đã ngừng hoạt động (không nằm trong activeShifts): loại bỏ.
+     * - Đối chiếu bằng ca_mau_id / shiftId hoặc code ca, không phụ thuộc vào tên ca.
+     */
+    protected function reconcileDemandWithActiveShifts(array $activeShifts, ?array $savedDemandList, array $roles): ?array
+    {
+        if ($savedDemandList === null) {
+            return null;
+        }
+
+        // Xây dựng map tra cứu từ cấu hình đã lưu
+        $savedMap = [];
+        foreach ($savedDemandList as $item) {
+            $sId = $item['shiftId'] ?? null;
+            if ($sId) {
+                $savedMap['id_' . $sId] = $item;
+            }
+            $code = $item['id'] ?? null;
+            if ($code) {
+                $savedMap['code_' . $code] = $item;
+            }
+        }
+
+        $reconciled = [];
+        foreach ($activeShifts as $s) {
+            $shiftId = $s['id'];
+            $code = $s['code'] ?? "shift_{$shiftId}";
+            $shortName = $s['shortName'] ?? $s['name'];
+            $timeRange = substr($s['startTime'], 0, 5) . ' - ' . substr($s['endTime'], 0, 5);
+            $fullName = $s['name'] . ' (' . $timeRange . ')';
+
+            $existing = $savedMap['id_' . $shiftId] ?? ($savedMap['code_' . $code] ?? null);
+
+            if ($existing) {
+                // Ca đã có trong cấu hình: giữ nguyên toàn bộ số lượng nhân viên theo từng vai trò
+                $phucVu = (int)($existing['phucVu'] ?? 0);
+                $phaChe = (int)($existing['phaChe'] ?? 0);
+                $thuNgan = (int)($existing['thuNgan'] ?? 0);
+                $total = (int)($existing['total'] ?? ($phucVu + $phaChe + $thuNgan));
+
+                $rolesData = $existing['roles'] ?? [];
+                if (empty($rolesData)) {
+                    foreach ($roles as $r) {
+                        $rName = strtolower(str_replace(' ', '', $r['name']));
+                        if (str_contains($rName, 'phucvu')) $val = $phucVu;
+                        elseif (str_contains($rName, 'phache')) $val = $phaChe;
+                        elseif (str_contains($rName, 'thungan')) $val = $thuNgan;
+                        else $val = 0;
+                        $rolesData[$r['id']] = $val;
+                        $rolesData[$rName] = $val;
+                    }
+                }
+
+                $reconciled[] = [
+                    'id'        => $code,
+                    'shiftId'   => $shiftId,
+                    'name'      => $fullName,
+                    'shortName' => $shortName,
+                    'time'      => $timeRange,
+                    'phucVu'    => $phucVu,
+                    'phaChe'    => $phaChe,
+                    'thuNgan'   => $thuNgan,
+                    'roles'     => $rolesData,
+                    'total'     => $total,
+                    'color'     => $s['color'] ?? ($existing['color'] ?? 'blue'),
+                ];
+            } else {
+                // Ca chưa có: tự động bổ sung vào cấu hình với số lượng mặc định bằng 0 cho tất cả vai trò
+                $rolesData = [];
+                foreach ($roles as $r) {
+                    $rolesData[$r['id']] = 0;
+                    $rolesData[strtolower(str_replace(' ', '', $r['name']))] = 0;
+                }
+
+                $reconciled[] = [
+                    'id'        => $code,
+                    'shiftId'   => $shiftId,
+                    'name'      => $fullName,
+                    'shortName' => $shortName,
+                    'time'      => $timeRange,
+                    'phucVu'    => 0,
+                    'phaChe'    => 0,
+                    'thuNgan'   => 0,
+                    'roles'     => $rolesData,
+                    'total'     => 0,
+                    'color'     => $s['color'] ?? 'blue',
+                ];
+            }
+        }
+
+        return $reconciled;
+    }
+
+    /**
      * 1. GET /api/schedule/input-config
      * Cung cấp toàn bộ dữ liệu đầu vào: Ràng buộc, Ca mẫu, RoleTag, Nhu cầu nhân sự tuần
      */
@@ -280,7 +376,7 @@ class ScheduleController extends Controller
                     return [
                         'id'         => $s->ca_mau_id,
                         'code'       => $code,
-                        'name'       => $s->ten_ca,
+                        'name'       => trim($s->ten_ca),
                         'shortName'  => $shortName,
                         'startTime'  => $s->gio_bat_dau,
                         'endTime'    => $s->gio_ket_thuc,
@@ -324,12 +420,28 @@ class ScheduleController extends Controller
                 $sundayDemand = $val['sundayDemand'] ?? null;
             }
 
-            // Nếu chưa có, khởi tạo mặc định
-            if (!$weekdayDemand) {
+            // Đối chiếu (Reconcile) danh sách nhu cầu với danh sách ca mẫu ACTIVE:
+            // - Ca đã có trong cấu hình: giữ nguyên toàn bộ số lượng từng vai trò
+            // - Ca chưa có: bổ sung với số lượng = 0
+            // - Ca ngừng hoạt động: tự động loại bỏ
+            if (is_array($weekdayDemand)) {
+                $weekdayDemand = $this->reconcileDemandWithActiveShifts($shifts, $weekdayDemand, $roles);
+            } else {
                 $weekdayDemand = $this->getDefaultDemand($shifts, $roles, false);
             }
-            if (!$weekendDemand) {
+
+            if (is_array($weekendDemand)) {
+                $weekendDemand = $this->reconcileDemandWithActiveShifts($shifts, $weekendDemand, $roles);
+            } else {
                 $weekendDemand = $this->getDefaultDemand($shifts, $roles, true);
+            }
+
+            if (is_array($saturdayDemand)) {
+                $saturdayDemand = $this->reconcileDemandWithActiveShifts($shifts, $saturdayDemand, $roles);
+            }
+
+            if (is_array($sundayDemand)) {
+                $sundayDemand = $this->reconcileDemandWithActiveShifts($shifts, $sundayDemand, $roles);
             }
 
             return response()->json([
@@ -367,18 +479,7 @@ class ScheduleController extends Controller
                 $weekMonday = Carbon::now()->startOfWeek(Carbon::MONDAY)->format('Y-m-d');
             }
 
-            $demandKey = "WEEKLY_DEMAND_{$weekMonday}";
-            $savedDemandMeta = RangBuoc::where('ma_rang_buoc', $demandKey)->first();
-
-            if ($savedDemandMeta && !empty($savedDemandMeta->gia_tri)) {
-                $val = is_array($savedDemandMeta->gia_tri) ? $savedDemandMeta->gia_tri : json_decode($savedDemandMeta->gia_tri, true);
-                return response()->json([
-                    'status' => true,
-                    'data'   => array_merge(['weekMonday' => $weekMonday], $val),
-                ]);
-            }
-
-            // Nếu chưa lưu ở meta, trả về cấu hình mặc định
+            // Sử dụng getInputConfig để đảm bảo đồng nhất cơ chế đối chiếu ca mẫu ACTIVE
             $inputResp = $this->getInputConfig($request);
             $data = $inputResp->getData(true);
 

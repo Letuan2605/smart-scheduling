@@ -160,8 +160,8 @@ class MoHinhXepLich:
             # sum(x_role) + slack == so_luong_can
             self.model.Add(sum(bien_gan) + slack_var == so_luong_can)
 
-            # Phạt nặng cho mỗi nhân sự còn thiếu (Ưu tiên số 1 của bài toán)
-            HE_SO_PHAT_THIEU_NGUOI = 10000
+            # Phạt nặng cho mỗi nhân sự còn thiếu (Ưu tiên số 1 tuyệt đối của bài toán)
+            HE_SO_PHAT_THIEU_NGUOI = 100000
             self.muc_tieu_phat.append(slack_var * HE_SO_PHAT_THIEU_NGUOI)
 
         # Nếu vai trò r không có nhu cầu trong ca (d, s), ép x_role = 0
@@ -295,7 +295,7 @@ class MoHinhXepLich:
     def thietLapRangBuocGioTuanVaCongBang(self):
         """
         12. Giới hạn số giờ làm việc tối đa trong tuần (MAX_HOURS_PER_WEEK - Hard)
-        13. Phân bổ giờ làm công bằng giữa các nhân viên (FAIR_WORKING_HOURS - Soft)
+        13. Phân bổ giờ làm và số ca công bằng theo từng vai trò (FAIR_WORKING_HOURS - Soft)
         14. Chia đều ca cuối tuần (BALANCE_WEEKEND_SHIFTS - Soft)
         """
         max_hours_week_enabled = self.kiemTraRangBuocBat("MAX_HOURS_PER_WEEK")
@@ -303,39 +303,100 @@ class MoHinhXepLich:
         max_minutes_week_val = int(round(max_hours_week_val * 60))
 
         tong_phut_nv: Dict[int, Any] = {}
+        tong_ca_nv: Dict[int, Any] = {}
 
         for nv in self.nhan_viens:
             danh_sach_phut = []
+            danh_sach_ca = []
             for d in self.cac_ngay:
                 for c in self.ca_maus:
-                    danh_sach_phut.append(self.x_shift[(nv.id, d, c.id)] * self.thoi_luong_ca_phut[c.id])
+                    x_var = self.x_shift[(nv.id, d, c.id)]
+                    danh_sach_ca.append(x_var)
+                    danh_sach_phut.append(x_var * self.thoi_luong_ca_phut[c.id])
 
             tong_phut = sum(danh_sach_phut)
+            tong_ca = sum(danh_sach_ca)
             tong_phut_nv[nv.id] = tong_phut
+            tong_ca_nv[nv.id] = tong_ca
 
             # Giới hạn giờ tối đa mỗi tuần (Hard constraint)
             if max_hours_week_enabled:
                 gio_tran_nv = min(max_minutes_week_val, int(round((nv.max_hours_week or 40.0) * 60)))
                 self.model.Add(tong_phut <= gio_tran_nv)
 
-        # Phân bổ giờ làm công bằng (Soft constraint)
+        # Phân bổ công bằng theo từng nhóm VAI TRÒ (Role-based Fairness - Soft constraint)
         fair_hours_enabled = self.kiemTraRangBuocBat("FAIR_WORKING_HOURS")
-        if fair_hours_enabled and len(self.nhan_viens) > 1:
-            tong_phut_nhu_cau = 0
+        if fair_hours_enabled:
+            # Nhóm nhân viên theo role_tag_id
+            nv_theo_role: Dict[int, List[NhanVienDauVao]] = {}
+            for nv in self.nhan_viens:
+                nv_theo_role.setdefault(nv.role_tag_id, []).append(nv)
+
+            # Tổng nhu cầu ca và phút theo role_tag_id
+            ca_can_theo_role: Dict[int, int] = {}
+            phut_can_theo_role: Dict[int, int] = {}
             for nc in self.du_lieu.demands:
                 thoi_luong = self.thoi_luong_ca_phut.get(nc.shift_id, 300)
-                tong_phut_nhu_cau += thoi_luong * nc.required_count
+                ca_can_theo_role[nc.role_tag_id] = ca_can_theo_role.get(nc.role_tag_id, 0) + nc.required_count
+                phut_can_theo_role[nc.role_tag_id] = phut_can_theo_role.get(nc.role_tag_id, 0) + thoi_luong * nc.required_count
 
-            muc_tieu_tb_phut = int(tong_phut_nhu_cau / len(self.nhan_viens))
+            for r_id, role_emps in nv_theo_role.items():
+                so_nv_role = len(role_emps)
+                if so_nv_role <= 1:
+                    continue
 
-            for nv in self.nhan_viens:
-                do_lech_duong = self.model.NewIntVar(0, 1000000, f"dev_pos_nv{nv.id}")
-                do_lech_am = self.model.NewIntVar(0, 1000000, f"dev_neg_nv{nv.id}")
+                tong_ca_role = ca_can_theo_role.get(r_id, 0)
+                tong_phut_role = phut_can_theo_role.get(r_id, 0)
 
-                self.model.Add(tong_phut_nv[nv.id] - muc_tieu_tb_phut == do_lech_duong - do_lech_am)
+                target_shifts_floor = tong_ca_role // so_nv_role
+                target_shifts_ceil = (tong_ca_role + so_nv_role - 1) // so_nv_role
+                target_phut_tb = tong_phut_role // so_nv_role
 
-                HE_SO_DO_LECH_GIO = 1
-                self.muc_tieu_phat.append((do_lech_duong + do_lech_am) * HE_SO_DO_LECH_GIO)
+                # Biến max và min số ca trong nhóm vai trò để phạt chênh lệch (Disparity)
+                max_shifts_var = self.model.NewIntVar(0, 14, f"max_s_r{r_id}")
+                min_shifts_var = self.model.NewIntVar(0, 14, f"min_s_r{r_id}")
+
+                for nv in role_emps:
+                    # Đếm số ca khả dụng thực tế của nhân viên (không trùng đơn nghỉ phép, không đánh dấu BUSY)
+                    so_ca_kha_dung = sum(
+                        1 for d in self.cac_ngay
+                        if not (self.kiemTraRangBuocBat("NO_SHIFT_ON_APPROVED_LEAVE") and self.map_ngay_iso.get(d) and self.map_nghi_phep.get((nv.id, self.map_ngay_iso.get(d)), False))
+                        for c in self.ca_maus
+                        if self.map_kha_dung.get((nv.id, d, c.id), "NONE") != "BUSY"
+                    )
+
+                    # 1. Ràng buộc min/max disparity cho nhân viên có đủ khả dụng
+                    if so_ca_kha_dung >= target_shifts_floor:
+                        self.model.Add(tong_ca_nv[nv.id] <= max_shifts_var)
+                        self.model.Add(tong_ca_nv[nv.id] >= min_shifts_var)
+
+                    # 2. Phạt nếu nhân viên có khả dụng nhưng bị gán 0 ca (Tránh bỏ sót nhân viên, chống 0 ca)
+                    if so_ca_kha_dung > 0:
+                        is_zero = self.model.NewBoolVar(f"zero_s_nv{nv.id}")
+                        self.model.Add(tong_ca_nv[nv.id] == 0).OnlyEnforceIf(is_zero)
+                        self.model.Add(tong_ca_nv[nv.id] >= 1).OnlyEnforceIf(is_zero.Not())
+                        HE_SO_PHAT_KHONG_CA = 5000
+                        self.muc_tieu_phat.append(is_zero * HE_SO_PHAT_KHONG_CA)
+
+                    # 3. Phạt lệch số ca so với target_shifts [floor, ceil]
+                    dev_over = self.model.NewIntVar(0, 14, f"dev_over_nv{nv.id}")
+                    dev_under = self.model.NewIntVar(0, 14, f"dev_under_nv{nv.id}")
+                    self.model.Add(tong_ca_nv[nv.id] - target_shifts_ceil <= dev_over)
+                    self.model.Add(target_shifts_floor - tong_ca_nv[nv.id] <= dev_under)
+                    HE_SO_LECH_CA = 300
+                    self.muc_tieu_phat.append((dev_over + dev_under) * HE_SO_LECH_CA)
+
+                    # 4. Phạt lệch phút làm việc so với giờ trung bình nhóm vai trò
+                    dev_phut = self.model.NewIntVar(0, 100000, f"dev_phut_nv{nv.id}")
+                    self.model.AddAbsEquality(dev_phut, tong_phut_nv[nv.id] - target_phut_tb)
+                    HE_SO_LECH_PHUT = 2
+                    self.muc_tieu_phat.append(dev_phut * HE_SO_LECH_PHUT)
+
+                # Phạt chênh lệch Max - Min giữa các nhân viên trong cùng vai trò
+                chênh_lech = self.model.NewIntVar(0, 14, f"disparity_r{r_id}")
+                self.model.Add(chênh_lech == max_shifts_var - min_shifts_var)
+                HE_SO_DISPARITY = 800
+                self.muc_tieu_phat.append(chênh_lech * HE_SO_DISPARITY)
 
         # Chia đều ca cuối tuần (T7 d=5, CN d=6) (Soft constraint)
         fair_weekend_enabled = self.kiemTraRangBuocBat("BALANCE_WEEKEND_SHIFTS")

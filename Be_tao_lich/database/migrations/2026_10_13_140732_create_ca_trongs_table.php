@@ -13,11 +13,11 @@ return new class extends Migration
     {
         Schema::create('ca_trongs', function (Blueprint $table) {
             $table->id('ca_trong_id');
-            $table->unsignedBigInteger('phan_cong_ca_id');
-            $table->dateTime('han_dang_ky');
+            $table->unsignedBigInteger('phan_cong_ca_id')->nullable();
+            $table->dateTime('han_dang_ky')->nullable();
             $table->text('mo_ta')->nullable();
             $table->string('trang_thai', 30);
-            $table->unsignedBigInteger('nguoi_mo_id');
+            $table->unsignedBigInteger('nguoi_mo_id')->nullable();
             $table->timestamps();
         });
     }

@@ -22,19 +22,3 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
-
-# Local database
-/database/*.sqlite
-/database/*.sqlite-*
-
-# Runtime logs and generated cache
-/storage/logs/*
-/storage/framework/cache/data/*
-/storage/framework/sessions/*
-/storage/framework/views/*
-/bootstrap/cache/*.php
-
-# Local environment
-.env
-.env.*
-!.env.example

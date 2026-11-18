@@ -22,6 +22,11 @@ class TaiKhoan extends Authenticatable
         'mat_khau',
         'vai_tro',
         'trang_thai',
+        'must_change_password',
+    ];
+
+    protected $casts = [
+        'must_change_password' => 'boolean',
     ];
 
     public function nhanVien()

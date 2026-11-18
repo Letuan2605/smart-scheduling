@@ -14,6 +14,7 @@ use App\Models\NhuCauCa;
 use App\Models\TuanDangKy;
 use App\Models\DangKyCaKhaDung;
 use App\Models\YeuCauNghi;
+use App\Services\ThongBaoService;
 use App\Models\RangBuoc;
 use App\Models\LichLamViec;
 use App\Models\PhanCongCa;
@@ -386,6 +387,13 @@ class XepLichController extends Controller
 
             DB::commit();
 
+            ThongBaoService::guiChoQuanLy(
+                'Tạo lịch làm việc thành công',
+                "Bản nháp lịch tuần {$mon->format('d/m/Y')} - {$sun->format('d/m/Y')} đã được tạo (" . count($assignments) . " phân công). Vui lòng kiểm tra và xác nhận lịch.",
+                'schedule',
+                '/manager/schedule'
+            );
+
             // D. Tạo ma trận đầy đủ 21 ô schedules kèm demand từ MySQL để React hiển thị tức thì
             $dayKeys = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
             $shiftKeys = ['morning', 'afternoon', 'evening'];
@@ -755,13 +763,24 @@ class XepLichController extends Controller
     public function xacNhanLich(Request $request)
     {
         try {
-            $weekMonday = $request->input('weekMonday');
+            $weekMonday = $request->input('weekMonday') ?? $request->input('week_monday');
             if (!$weekMonday) {
                 return response()->json(['status' => false, 'message' => 'Thiếu weekMonday.'], 422);
             }
 
-            $monDate = Carbon::parse($weekMonday)->format('Y-m-d');
-            $lich = LichLamViec::where('tu_ngay', $monDate)->orderBy('phien_ban', 'desc')->first();
+            $mon = Carbon::parse($weekMonday)->startOfWeek(Carbon::MONDAY);
+            $sun = $mon->copy()->addDays(6);
+            $monDate = $mon->format('Y-m-d');
+            $sunDate = $sun->format('Y-m-d');
+
+            $lich = LichLamViec::where(function ($q) use ($monDate, $sunDate) {
+                    $q->where('tu_ngay', $monDate)
+                      ->orWhere(function ($sub) use ($monDate, $sunDate) {
+                          $sub->where('tu_ngay', '<=', $monDate)->where('den_ngay', '>=', $sunDate);
+                      });
+                })
+                ->orderBy('phien_ban', 'desc')
+                ->first();
 
             if (!$lich) {
                 return response()->json(['status' => false, 'message' => 'Không tìm thấy lịch tuần để xác nhận.'], 404);
@@ -772,6 +791,30 @@ class XepLichController extends Controller
                 'updated_at' => Carbon::now(),
             ]);
 
+            // Đồng bộ trạng thái toàn bộ các phân công ca thuộc lịch sang CONFIRMED
+            PhanCongCa::where('lich_id', $lich->lich_id)->update([
+                'trang_thai' => 'CONFIRMED',
+                'xac_nhan'   => 1,
+                'updated_at' => Carbon::now(),
+            ]);
+
+            $tuNgay = Carbon::parse($lich->tu_ngay)->format('d/m/Y');
+            $denNgay = Carbon::parse($lich->den_ngay)->format('d/m/Y');
+            $nvIds = PhanCongCa::where('lich_id', $lich->lich_id)->pluck('nhan_vien_id')->unique();
+            ThongBaoService::guiChoNhanVien(
+                $nvIds,
+                'Lịch làm việc đã được công bố',
+                "Quản lý đã xác nhận lịch làm việc chính thức tuần {$tuNgay} - {$denNgay}. Vui lòng xem ca của bạn.",
+                'schedule',
+                '/employees/schedule'
+            );
+            ThongBaoService::guiChoQuanLy(
+                'Đã xác nhận lịch làm việc',
+                "Lịch tuần {$tuNgay} - {$denNgay} đã được xác nhận và gửi tới nhân viên.",
+                'schedule',
+                '/manager/schedule'
+            );
+
             return response()->json([
                 'status'  => true,
                 'message' => 'Lịch làm việc tuần đã được xác nhận chính thức (CONFIRMED).',
@@ -781,5 +824,5 @@ class XepLichController extends Controller
             return response()->json(['status' => false, 'message' => 'Lỗi xác nhận lịch: ' . $e->getMessage()], 500);
         }
     }
-}
 
+}

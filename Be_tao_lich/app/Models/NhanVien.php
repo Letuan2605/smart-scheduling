@@ -21,6 +21,7 @@ class NhanVien extends Model
         'tai_khoan_id',
         'ho_ten',
         'so_dien_thoai',
+        'dia_chi',
         'ngay_sinh',
         'loai_hop_dong',
         'muc_luong_gio',
@@ -40,5 +41,21 @@ class NhanVien extends Model
     public function tuanDangKys()
     {
         return $this->hasMany(TuanDangKy::class, 'nhan_vien_id', 'nhan_vien_id');
+    }
+
+    /**
+     * Định dạng mã nhân viên chuẩn NVxxx từ ID tự tăng của Database
+     */
+    public function getMaNhanVienAttribute(): string
+    {
+        return 'NV' . str_pad($this->nhan_vien_id, 3, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Lấy địa chỉ email từ tài khoản liên kết (do bảng nhan_viens không có cột email)
+     */
+    public function getEmailAttribute(): ?string
+    {
+        return $this->taiKhoan?->email ?? TaiKhoan::where('tai_khoan_id', $this->tai_khoan_id)->value('email');
     }
 }

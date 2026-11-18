@@ -62,6 +62,16 @@ class UpdateNhanVienRequest extends FormRequest
             $merges['trang_thai'] = $this->input('status');
         }
 
+        if ($this->has('role') || $this->has('roles') || $this->has('role_tag_id')) {
+            $roleVal = $this->input('role');
+            if (empty($roleVal) && is_array($this->input('roles')) && count($this->input('roles')) > 0) {
+                $roleVal = $this->input('roles')[0];
+            }
+            if (!empty($roleVal)) {
+                $merges['role'] = $roleVal;
+            }
+        }
+
         // Đồng bộ email và mật khẩu từ object account nếu có
         if (!$this->has('email') && $this->input('account.email')) {
             $merges['email'] = $this->input('account.email');
