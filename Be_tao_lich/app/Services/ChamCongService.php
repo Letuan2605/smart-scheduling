@@ -1272,7 +1272,7 @@ class ChamCongService
             ->orderBy('nhan_vien_id')
             ->get()
             ->map(fn($nv) => [
-                'id'           => $nv->ma_nhan_vien,
+                'id'           => $nv->ma_nhan_vien ?? ('NV' . str_pad($nv->nhan_vien_id, 3, '0', STR_PAD_LEFT)),
                 'nhan_vien_id' => $nv->nhan_vien_id,
                 'name'         => $nv->ho_ten,
                 'roleTag'      => $nv->roleTag?->ten_role ?? 'Nhân viên',
