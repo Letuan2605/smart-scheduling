@@ -145,6 +145,9 @@ class BangLuongController extends Controller
             ]);
 
             $records = $this->queryRows($validated['from'], $validated['to']);
+            if ($records->isEmpty() && $this->bangLuongService) {
+                return $this->summary($request);
+            }
             $bonuses = $this->bonusRows($validated['from'], $validated['to'])
                 ->groupBy('nhan_vien_id');
             $shiftCounts = $this->workedShiftCounts($validated['from'], $validated['to']);
@@ -217,6 +220,9 @@ class BangLuongController extends Controller
             ->firstWhere('nhan_vien_id', $employeeId);
 
         if (!$record) {
+            if ($this->bangLuongService) {
+                return $this->payslip($request, $employeeId);
+            }
             return response()->json(['status' => false, 'message' => 'Không tìm thấy bảng lương của nhân viên trong kỳ này.'], 404);
         }
 
