@@ -17,6 +17,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -358,48 +359,54 @@ class ChamCongService
         $dates = $phanCongs->map(fn($pc) => substr((string)$pc->ngay_lam, 0, 10))->unique()->values()->all();
         $empIds = $phanCongs->pluck('nhan_vien_id')->unique()->values()->all();
 
+        $hasDeviceCols = Schema::hasColumn('cham_congs', 'device_id_vao');
+
         // 1. Gom nhóm thiết bị dùng chung theo từng ngày: (ngay_lam, device_id) -> tập nhan_vien_id
         $sharedMap = [];
-        $sameDayRows = DB::table('cham_congs as cc')
-            ->join('phan_cong_cas as pc', 'pc.phan_cong_ca_id', '=', 'cc.phan_cong_ca_id')
-            ->whereIn('pc.ngay_lam', $dates)
-            ->where(function ($q) {
-                $q->whereNotNull('cc.device_id_vao')->orWhereNotNull('cc.device_id_ra');
-            })
-            ->select('pc.ngay_lam', 'pc.nhan_vien_id', 'cc.device_id_vao', 'cc.device_id_ra')
-            ->get();
+        if ($hasDeviceCols) {
+            $sameDayRows = DB::table('cham_congs as cc')
+                ->join('phan_cong_cas as pc', 'pc.phan_cong_ca_id', '=', 'cc.phan_cong_ca_id')
+                ->whereIn('pc.ngay_lam', $dates)
+                ->where(function ($q) {
+                    $q->whereNotNull('cc.device_id_vao')->orWhereNotNull('cc.device_id_ra');
+                })
+                ->select('pc.ngay_lam', 'pc.nhan_vien_id', 'cc.device_id_vao', 'cc.device_id_ra')
+                ->get();
 
-        foreach ($sameDayRows as $r) {
-            $d = substr((string)$r->ngay_lam, 0, 10);
-            foreach ([$r->device_id_vao, $r->device_id_ra] as $dev) {
-                if (!empty($dev)) {
-                    $sharedMap[$d][$dev][$r->nhan_vien_id] = true;
+            foreach ($sameDayRows as $r) {
+                $d = substr((string)$r->ngay_lam, 0, 10);
+                foreach ([$r->device_id_vao, $r->device_id_ra] as $dev) {
+                    if (!empty($dev)) {
+                        $sharedMap[$d][$dev][$r->nhan_vien_id] = true;
+                    }
                 }
             }
         }
 
         // 2. Lấy lịch sử chấm công có ghi nhận thiết bị của các nhân viên để phát hiện thiết bị mới
         $empHistory = [];
-        $histRows = DB::table('cham_congs as cc')
-            ->join('phan_cong_cas as pc', 'pc.phan_cong_ca_id', '=', 'cc.phan_cong_ca_id')
-            ->whereIn('pc.nhan_vien_id', $empIds)
-            ->where(function ($q) {
-                $q->whereNotNull('cc.device_id_vao')->orWhereNotNull('cc.device_id_ra');
-            })
-            ->orderBy('pc.ngay_lam', 'asc')
-            ->orderBy('cc.gio_vao', 'asc')
-            ->orderBy('pc.phan_cong_ca_id', 'asc')
-            ->select('pc.nhan_vien_id', 'pc.phan_cong_ca_id', 'pc.ngay_lam', 'cc.gio_vao', 'cc.device_id_vao', 'cc.device_id_ra')
-            ->get();
+        if ($hasDeviceCols) {
+            $histRows = DB::table('cham_congs as cc')
+                ->join('phan_cong_cas as pc', 'pc.phan_cong_ca_id', '=', 'cc.phan_cong_ca_id')
+                ->whereIn('pc.nhan_vien_id', $empIds)
+                ->where(function ($q) {
+                    $q->whereNotNull('cc.device_id_vao')->orWhereNotNull('cc.device_id_ra');
+                })
+                ->orderBy('pc.ngay_lam', 'asc')
+                ->orderBy('cc.gio_vao', 'asc')
+                ->orderBy('pc.phan_cong_ca_id', 'asc')
+                ->select('pc.nhan_vien_id', 'pc.phan_cong_ca_id', 'pc.ngay_lam', 'cc.gio_vao', 'cc.device_id_vao', 'cc.device_id_ra')
+                ->get();
 
-        foreach ($histRows as $hr) {
-            $empHistory[$hr->nhan_vien_id][] = [
-                'pc_id'    => (int)$hr->phan_cong_ca_id,
-                'ngay_lam' => substr((string)$hr->ngay_lam, 0, 10),
-                'gio_vao'  => (string)($hr->gio_vao ?? ''),
-                'dev_in'   => $hr->device_id_vao,
-                'dev_out'  => $hr->device_id_ra,
-            ];
+            foreach ($histRows as $hr) {
+                $empHistory[$hr->nhan_vien_id][] = [
+                    'pc_id'    => (int)$hr->phan_cong_ca_id,
+                    'ngay_lam' => substr((string)$hr->ngay_lam, 0, 10),
+                    'gio_vao'  => (string)($hr->gio_vao ?? ''),
+                    'dev_in'   => $hr->device_id_vao,
+                    'dev_out'  => $hr->device_id_ra,
+                ];
+            }
         }
 
         $result = [];
