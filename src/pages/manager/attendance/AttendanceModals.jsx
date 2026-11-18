@@ -6,11 +6,8 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { Modal } from "../../../components/FormKit";
-import { Button } from "../../../components/FormKit";
-import { Loading } from "../../../components/FormKit";
+import { Modal, Button, Loading, FormField, fieldClass } from "../../../components/FormKit";
 import { Table } from "../../../components/TableKit";
-import { Field, inputClass } from "../../../components/PageKit";
 import { StatusPill } from "../../../components/TableKit";
 import { initialsOf, formatShiftName } from "../../../lib/formatters";
 
@@ -20,6 +17,7 @@ import {
   approveExplanation,
   rejectExplanation,
   adjustAttendance,
+  fetchAttendancePhotoBlobUrl,
 } from "../../../services/attendanceService";
 import {
   STATUS_LIST,
@@ -93,6 +91,44 @@ function DayBar({ row }) {
 // -----------------------------------------------------------------------------
 // 2. TỪNG DÒNG CA LÀM VIỆC TRONG CHI TIẾT
 // -----------------------------------------------------------------------------
+function ShiftPhotoThumbnail({ phanCongCaId, employeeName }) {
+  const [blobUrl, setBlobUrl] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAttendancePhotoBlobUrl(phanCongCaId)
+      .then((url) => {
+        if (!cancelled) setBlobUrl(url);
+        else URL.revokeObjectURL(url);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      });
+    return () => {
+      cancelled = true;
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
+  }, [phanCongCaId]);
+
+  if (loadError) return null;
+  if (!blobUrl) return <span className="text-[12px] text-slate-400">Đang tải ảnh...</span>;
+
+  return (
+    <div className="mt-3 flex items-center gap-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-2.5">
+      <img
+        src={blobUrl}
+        alt={`Ảnh check-in ${employeeName || ""}`}
+        className="h-16 w-16 rounded-lg object-cover border border-slate-200 shadow-2xs modal-photo-thumb"
+      />
+      <div className="text-[12px] text-slate-600">
+        <p className="font-semibold text-slate-800">Ảnh check-in đối soát</p>
+        <p className="text-slate-500">Đã xác thực qua camera máy chủ</p>
+      </div>
+    </div>
+  );
+}
+
 function AttendanceShiftItem({ row: r, onAdjust, onHistory }) {
   const [s, e] = schedParts(r);
   const a = toMin(r.checkIn);
@@ -159,6 +195,10 @@ function AttendanceShiftItem({ row: r, onAdjust, onHistory }) {
           </Button>
         </div>
       </div>
+
+      {(r.has_photo || r.photo_url || r.photo_status === "available") && (
+        <ShiftPhotoThumbnail phanCongCaId={r.phan_cong_ca_id || r.id} employeeName={r.employeeName} />
+      )}
     </li>
   );
 }
@@ -384,37 +424,37 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
 
         {/* Form nhập giờ vào / ra */}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Giờ vào">
+          <FormField label="Giờ vào">
             <input
               type="time"
               value={form.checkIn}
               disabled={adjusting.locked || saving}
               onChange={(e) => setForm({ ...form, checkIn: e.target.value })}
-              className={inputClass}
+              className={fieldClass}
             />
-          </Field>
-          <Field label="Giờ ra">
+          </FormField>
+          <FormField label="Giờ ra">
             <input
               type="time"
               value={form.checkOut}
               disabled={adjusting.locked || saving}
               onChange={(e) => setForm({ ...form, checkOut: e.target.value })}
-              className={inputClass}
+              className={fieldClass}
             />
-          </Field>
+          </FormField>
         </div>
 
         {/* Lý do điều chỉnh */}
-        <Field label="Lý do điều chỉnh (bắt buộc)">
+        <FormField label="Lý do điều chỉnh (bắt buộc)">
           <textarea
             rows={2}
             value={form.reason}
             disabled={adjusting.locked || saving}
             onChange={(e) => setForm({ ...form, reason: e.target.value })}
             placeholder="Ví dụ: nhân viên quên chấm công ra, đã xác nhận với quản lý ca"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[14px] text-slate-900 focus:border-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/20"
+            className={fieldClass}
           />
-        </Field>
+        </FormField>
 
         {/* Form lý do từ chối nếu bấm từ chối giải trình */}
         {showRejectInput && pendingExp && (
@@ -427,7 +467,7 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               placeholder="Nhập lý do từ chối để thông báo cho nhân viên..."
-              className="w-full rounded-lg border border-rose-300 bg-white px-3 py-2 text-[13.5px] text-slate-900 focus:border-rose-600 focus:outline-none"
+              className={fieldClass}
             />
             <div className="flex justify-end gap-2 pt-1">
               <Button type="button" variant="outline" size="sm" onClick={() => setShowRejectInput(false)}>
@@ -443,8 +483,8 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
         {formError && <p className="text-[13px] text-rose-700">{formError}</p>}
 
         {/* Nút hành động */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-100">
-          <Button type="button" variant="outline" size="md" onClick={onClose} disabled={saving}>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+          <Button type="button" variant="outline" size="lg" onClick={onClose} disabled={saving}>
             Đóng
           </Button>
 
@@ -455,7 +495,7 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
                   <Button
                     type="button"
                     variant="outline"
-                    size="md"
+                    size="lg"
                     onClick={() => setShowRejectInput(true)}
                     disabled={adjusting.locked || saving}
                     className="text-rose-700 hover:bg-rose-50"
@@ -466,7 +506,7 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
                 <Button
                   type="button"
                   variant="primary"
-                  size="md"
+                  size="lg"
                   onClick={handleApprove}
                   disabled={adjusting.locked || saving}
                   loading={saving}
@@ -478,7 +518,7 @@ export function AttendanceAdjustModal({ adjusting, onClose, onSaved }) {
               <Button
                 type="button"
                 variant="primary"
-                size="md"
+                size="lg"
                 onClick={handleSave}
                 disabled={adjusting.locked || saving}
                 loading={saving}
@@ -644,7 +684,7 @@ export default function AttendanceDetailModal({
         className="fixed inset-0 z-[45] flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 sm:items-center"
         onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}
       >
-        <div role="dialog" aria-modal="true" aria-label={`Chi tiết chấm công - ${name}`} className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-white shadow-xl">
+        <div role="dialog" aria-modal="true" aria-label={`Chi tiết chấm công - ${name}`} className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xl">
           {/* Tiêu đề & Điều hướng */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
             <div className="flex min-w-0 items-center gap-3">
@@ -660,7 +700,7 @@ export default function AttendanceDetailModal({
             <div className="flex items-center gap-2">
               <button type="button" aria-label="Nhân viên trước" onClick={() => go(-1)} disabled={employees.length <= 1} className={navBtn}><ChevronLeft size={18} /></button>
               <button type="button" aria-label="Nhân viên tiếp theo" onClick={() => go(1)} disabled={employees.length <= 1} className={navBtn}><ChevronRight size={18} /></button>
-              <button type="button" aria-label="Đóng" onClick={onClose} className="ml-2 grid h-9 w-9 place-items-center rounded-md text-slate-500 hover:bg-slate-100"><X size={20} /></button>
+              <button type="button" aria-label="Đóng" onClick={onClose} className="ml-2 grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"><X size={16} /></button>
             </div>
           </div>
 

@@ -5,3 +5,11 @@ node_modules/
 vendor/
 dist/
 *.log
+
+*.pem
+*.key
+*.sqlite
+storage/
+*.sqlite3
+*.xlsx
+

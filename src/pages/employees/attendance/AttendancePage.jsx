@@ -135,6 +135,19 @@ export default function AttendancePage() {
       return;
     }
 
+    // Cảnh báo môi trường HTTP không an toàn (trình duyệt chặn Geolocation và Camera)
+    const isSecureOrigin =
+      typeof window !== "undefined" &&
+      (window.location.protocol === "https:" ||
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1");
+
+    if (!isSecureOrigin) {
+      setLocationStatus("denied");
+      setLocationError("Trình duyệt chỉ cho phép truy cập GPS và Camera trên kết nối bảo mật HTTPS (hoặc localhost).");
+      return;
+    }
+
     if (!navigator.geolocation) {
       setLocationStatus("denied");
       setLocationError("Trình duyệt không hỗ trợ định vị GPS.");
@@ -320,19 +333,29 @@ export default function AttendancePage() {
         : "";
       return { label: `Đã hoàn tất ca (${dur})`, disabled: true, mode: "done" };
     }
+
+    // Khóa nút nếu chưa đạt điều kiện vị trí GPS (ngoài bán kính, chưa có GPS, từ chối quyền, lỗi GPS)
+    const isLocationInvalid =
+      locationStatus === "out_of_area" ||
+      locationStatus === "denied" ||
+      locationStatus === "no_store_config" ||
+      !locationCoords ||
+      locationCoords.latitude == null ||
+      locationCoords.longitude == null;
+
     if (isCheckedIn) {
       return {
         label: `Check-out ${formatShiftName(selectedShift.shiftName).toLowerCase()} (${selectedShift.endTime})`,
-        disabled: !selectedShift.can_check_out,
+        disabled: !selectedShift.can_check_out || isLocationInvalid,
         mode: "checkout",
       };
     }
     return {
       label: `Check-in ${formatShiftName(selectedShift.shiftName).toLowerCase()} (${selectedShift.startTime})`,
-      disabled: !selectedShift.can_check_in,
+      disabled: !selectedShift.can_check_in || isLocationInvalid,
       mode: "checkin",
     };
-  }, [selectedShift, isCheckedIn, isCheckedOut, selectedShiftRecord]);
+  }, [selectedShift, isCheckedIn, isCheckedOut, selectedShiftRecord, locationStatus, locationCoords]);
 
   // Lấy vị trí GPS mới nhất tại thời điểm bấm chấm công (tránh lỗi vị trí cũ > 30s)
   const getFreshPosition = useCallback(async () => {
