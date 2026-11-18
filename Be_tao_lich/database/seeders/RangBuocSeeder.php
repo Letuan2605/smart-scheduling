@@ -98,9 +98,9 @@ class RangBuocSeeder extends Seeder
             'availabilityDeadlineTime' => '23:59',
             'gracePeriodMin'           => 5,
             'checkInWindowMin'         => 15,
-            'storeAddress'             => '120 Hoàng Minh Thảo, Hòa Khánh, Đà Nẵng',
-            'storeLat'                 => 16.049580283205977,
-            'storeLng'                 => 108.16012878201452,
+            'storeAddress'             => '25X6+P2 Hòa Khánh, Đà Nẵng, Việt Nam',
+            'storeLat'                 => 16.0493125,
+            'storeLng'                 => 108.1600625,
             'allowedRadiusMeters'      => 50,
             'holidayMultiplier'        => 1.5,
             'holidays'                 => [
