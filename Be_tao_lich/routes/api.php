@@ -330,13 +330,17 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::prefix('manager/payroll')->group(function () {
             Route::get('/', [QuanLyBangLuongController::class, 'index']);
             Route::get('/summary', [QuanLyBangLuongController::class, 'summary']);
+            Route::get('/{employeeId}', [QuanLyBangLuongController::class, 'show'])->whereNumber('employeeId');
             Route::get('/{id}/payslip', [QuanLyBangLuongController::class, 'payslip']);
             Route::post('/lock', [QuanLyBangLuongController::class, 'lock']);
+            Route::post('/unlock', [QuanLyBangLuongController::class, 'setStatus'])->defaults('status', 'DRAFT');
         });
         Route::get('/payroll', [QuanLyBangLuongController::class, 'index']);
         Route::get('/payroll/summary', [QuanLyBangLuongController::class, 'summary']);
+        Route::get('/payroll/{employeeId}', [QuanLyBangLuongController::class, 'show'])->whereNumber('employeeId');
         Route::get('/payroll/{id}/payslip', [QuanLyBangLuongController::class, 'payslip']);
         Route::post('/payroll/lock', [QuanLyBangLuongController::class, 'lock']);
+        Route::post('/payroll/unlock', [QuanLyBangLuongController::class, 'setStatus'])->defaults('status', 'DRAFT');
 
         // --- L. TRỢ LÝ AI CHATBOT CHO MANAGER (US31) ---
         Route::prefix('manager/assistant')->group(function () {

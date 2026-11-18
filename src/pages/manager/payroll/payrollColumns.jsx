@@ -27,10 +27,8 @@ export function getPayrollColumns({ onOpenDetail }) {
     },
     { key: "contract", label: "Hợp đồng", render: (r) => <ContractPill value={r.contract} /> },
     { key: "actual", label: "Giờ thực tế", align: "right", className: num, render: (r) => fmtHours(r.actualHours) },
-    { key: "night", label: "Giờ ca đêm", align: "right", className: num, render: (r) => fmtHours(r.nightHours) },
     { key: "holiday", label: "Giờ ngày lễ", align: "right", className: num, render: (r) => fmtHours(r.holidayHours) },
     { key: "base", label: "Lương cơ bản", align: "right", className: num, render: (r) => formatMoney(r.basePay) },
-    { key: "sur", label: "Tăng theo hệ số", align: "right", className: num, render: (r) => formatMoney(r.surcharge) },
     { key: "bonus", label: "Thưởng ca trực mở", align: "right", className: num, render: (r) => formatMoney(r.openShiftBonus) },
     { key: "total", label: "Tổng lương", align: "right", className: `${num} font-semibold`, render: (r) => formatMoney(r.total) },
     {
@@ -54,10 +52,8 @@ export function getPayrollFooter(totals) {
   return {
     employee: `Tổng cộng (${totals.employeeCount} nhân viên)`,
     actual: fmtHours(totals.actualHours),
-    night: fmtHours(totals.nightHours),
     holiday: fmtHours(totals.holidayHours),
     base: formatMoney(totals.basePay),
-    sur: formatMoney(totals.surcharge),
     bonus: formatMoney(totals.openShiftBonus),
     total: formatMoney(totals.total),
   };

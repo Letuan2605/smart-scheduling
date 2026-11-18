@@ -161,20 +161,6 @@ export default function PayrollPage() {
             ),
           },
           {
-            key: "sur",
-            icon: <Icon d={I.trend} />,
-            dot: PAY_COLORS.surcharge,
-            label: "Tăng theo hệ số",
-            value: formatMoney(totals.surcharge || 0),
-            note: `${share(totals.surcharge || 0)}% tổng quỹ`,
-            footer: (
-              <>
-                <span className="whitespace-nowrap">Tỷ trọng:</span>
-                <span className="font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">{share(totals.surcharge || 0)}% tổng quỹ</span>
-              </>
-            ),
-          },
-          {
             key: "bonus",
             icon: <Icon d={I.gift} />,
             dot: PAY_COLORS.bonus,
@@ -234,10 +220,10 @@ export default function PayrollPage() {
     setLockLoading(true);
     try {
       if (confirmModal === "lock") {
-        await lockPayrollPeriod(data.periodKey);
+        await lockPayrollPeriod(data);
         setNotice(`Đã chốt sổ kỳ lương ${data.periodLabel} thành công.`);
       } else {
-        await unlockPayrollPeriod(data.periodKey);
+        await unlockPayrollPeriod(data);
         setNotice(`Đã mở chốt kỳ lương ${data.periodLabel}. Bảng lương sẽ được tính lại.`);
       }
       setConfirmModal(null);
@@ -272,7 +258,7 @@ export default function PayrollPage() {
       icon="wallet"
       breadcrumb={["Chấm công & Giờ làm", "Tính lương"]}
       title="Tính lương"
-      subtitle="Tính lương theo giờ thực tế đã đối soát và hệ số ca"
+      subtitle="Tính lương theo giờ thực tế đã đối soát"
       actions={
         <PeriodControl label="Kiểu chọn kỳ lương" options={PERIOD_OPTIONS} value={period} onChange={setPeriod}>
           {period === "month" ? (
@@ -398,7 +384,7 @@ export default function PayrollPage() {
           (data.rows.length === 0 ? (
             <EmptyState
               title="Chưa có dữ liệu trong kỳ đã chọn"
-              description="Chưa có ca làm việc nào kết thúc để tính lương trong kỳ này."
+              description="Database chưa có bản ghi bảng lương khớp chính xác với khoảng ngày đã chọn."
             />
           ) : rows.length === 0 ? (
             <EmptyState

@@ -69,7 +69,6 @@ export default function PayrollDetailModal({ open, employeeId, query, periodLabe
   const s = detail && {
     actualHours: detail.totalHours,
     basePay: baseSum,
-    surcharge: detail.totalSalary - baseSum, // phần tăng theo hệ số
     openShiftBonus: detail.openShiftBonus,
     total: detail.netPay,
   };
@@ -89,11 +88,11 @@ export default function PayrollDetailModal({ open, employeeId, query, periodLabe
             <div className="grid gap-3 sm:grid-cols-2">
               <Tile label="Giờ thực tế" value={`${fmtHours(s.actualHours)} giờ`} />
               <Tile label="Lương cơ bản" value={formatMoney(s.basePay)} color={PAY_COLORS.base} />
-              <Tile label="Tăng theo hệ số + thưởng ca trực mở" value={formatMoney(s.surcharge + s.openShiftBonus)} color={PAY_COLORS.surcharge} />
+              <Tile label="Thưởng ca trực mở" value={formatMoney(s.openShiftBonus)} color={PAY_COLORS.bonus} />
               <Tile label="Tổng lương" value={formatMoney(s.total)} />
             </div>
 
-            <h3 className="mb-2 mt-6 text-[15px] font-semibold text-slate-900">Lương từng ca</h3>
+            <h3 className="mb-2 mt-6 text-[15px] font-semibold text-slate-900">Lương tổng hợp theo kỳ</h3>
             <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full min-w-[760px] text-[14px]">
                 <thead>
@@ -102,7 +101,6 @@ export default function PayrollDetailModal({ open, employeeId, query, periodLabe
                     <th className={th}>Ca</th>
                     <th className={th}>Giờ vào – ra</th>
                     <th className={`${th} text-right`}>Giờ tính lương</th>
-                    <th className={`${th} text-right`}>Hệ số</th>
                     <th className={`${th} text-right`}>Thành tiền</th>
                   </tr>
                 </thead>
@@ -128,15 +126,13 @@ export default function PayrollDetailModal({ open, employeeId, query, periodLabe
                         {r.adjusted && <span className="ml-2 text-[12px] text-slate-500">✎ Đã sửa</span>}
                       </td>
                       <td className="px-4 py-2.5 text-right tabular-nums">{fmtHours(r.hours)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">× {r.coefficient.toLocaleString("vi-VN", { minimumFractionDigits: 1 })}</td>
                       <td className="px-4 py-2.5 text-right font-medium tabular-nums">{formatMoney(r.totalPay)}</td>
                     </tr>
                   ))}
                   <tr className="border-t border-slate-200 bg-slate-50 font-semibold text-slate-900">
                     <td className="px-4 py-2.5" colSpan={3}>Cộng lương theo ca</td>
                     <td className="px-4 py-2.5 text-right tabular-nums">{fmtHours(s.actualHours)}</td>
-                    <td />
-                    <td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(s.basePay + s.surcharge)}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(s.basePay)}</td>
                   </tr>
                 </tbody>
               </table>
