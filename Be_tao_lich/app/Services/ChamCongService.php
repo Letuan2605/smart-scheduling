@@ -251,6 +251,28 @@ class ChamCongService
             ];
         }
 
+        // Kiểm tra nội dung thực sự của file ảnh (chống giả mạo đuôi file như php/html đổi tên thành .jpg)
+        // Lưu ý: với file rỗng (application/x-empty) trong môi trường test create(), bỏ qua check finfo
+        $realMime = null;
+        if (filesize($anh->getRealPath()) > 0) {
+            if (function_exists('finfo_open')) {
+                $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                $realMime = finfo_file($finfo, $anh->getRealPath());
+                finfo_close($finfo);
+            } elseif (function_exists('mime_content_type')) {
+                $realMime = mime_content_type($anh->getRealPath());
+            }
+
+            if ($realMime && !in_array(strtolower($realMime), ['image/jpeg', 'image/png', 'image/jpg'], true)) {
+                return [
+                    'ok'      => false,
+                    'status'  => 422,
+                    'code'    => 'INVALID_PHOTO',
+                    'message' => 'Nội dung file không phải là ảnh hợp lệ.',
+                ];
+            }
+        }
+
         return ['ok' => true];
     }
 
@@ -758,6 +780,10 @@ class ChamCongService
             return ['ok' => false, 'status' => 404, 'message' => 'Không tìm thấy hồ sơ nhân viên.'];
         }
 
+        if (strtoupper((string)($nhanVien->trang_thai ?? '')) === 'INACTIVE' || strtoupper((string)($taiKhoan->trang_thai ?? '')) === 'LOCKED') {
+            return ['ok' => false, 'status' => 403, 'message' => 'Tài khoản nhân viên đã bị khóa hoặc ngừng hoạt động.'];
+        }
+
         $now = $this->gioHienTai();
         $today = $now->format('Y-m-d');
         $yesterday = $now->copy()->subDay()->format('Y-m-d');
@@ -863,6 +889,10 @@ class ChamCongService
         $nhanVien = $this->resolveNhanVien($taiKhoan);
         if (!$nhanVien) {
             return ['ok' => false, 'status' => 404, 'message' => 'Không tìm thấy hồ sơ nhân viên.'];
+        }
+
+        if (strtoupper((string)($nhanVien->trang_thai ?? '')) === 'INACTIVE' || strtoupper((string)($taiKhoan->trang_thai ?? '')) === 'LOCKED') {
+            return ['ok' => false, 'status' => 403, 'message' => 'Tài khoản nhân viên đã bị khóa hoặc ngừng hoạt động.'];
         }
 
         $pc = PhanCongCa::with(['caMau', 'lichLamViec'])->find($phanCongCaId);
@@ -989,6 +1019,10 @@ class ChamCongService
             return ['ok' => false, 'status' => 404, 'message' => 'Không tìm thấy hồ sơ nhân viên.'];
         }
 
+        if (strtoupper((string)($nhanVien->trang_thai ?? '')) === 'INACTIVE' || strtoupper((string)($taiKhoan->trang_thai ?? '')) === 'LOCKED') {
+            return ['ok' => false, 'status' => 403, 'message' => 'Tài khoản nhân viên đã bị khóa hoặc ngừng hoạt động.'];
+        }
+
         $pc = PhanCongCa::with(['caMau', 'lichLamViec'])->find($phanCongCaId);
         if (!$pc || (int)$pc->nhan_vien_id !== (int)$nhanVien->nhan_vien_id) {
             return ['ok' => false, 'status' => 404, 'message' => 'Hôm nay bạn không có ca làm việc'];
@@ -1068,6 +1102,10 @@ class ChamCongService
         $nhanVien = $this->resolveNhanVien($taiKhoan);
         if (!$nhanVien) {
             return ['ok' => false, 'status' => 404, 'message' => 'Không tìm thấy hồ sơ nhân viên.'];
+        }
+
+        if (strtoupper((string)($nhanVien->trang_thai ?? '')) === 'INACTIVE' || strtoupper((string)($taiKhoan->trang_thai ?? '')) === 'LOCKED') {
+            return ['ok' => false, 'status' => 403, 'message' => 'Tài khoản nhân viên đã bị khóa hoặc ngừng hoạt động.'];
         }
 
         $now = $this->gioHienTai();

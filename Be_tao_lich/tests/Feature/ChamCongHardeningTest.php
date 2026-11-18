@@ -420,4 +420,234 @@ class ChamCongHardeningTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    /**
+     * Trường hợp A: Bỏ qua khoảng cách giả client gửi; từ chối lat/lng chuỗi/NaN/ngoài miền; thiếu accuracy; cửa hàng chưa cấu hình vị trí
+     */
+    public function test_case_a_spoofed_distance_and_invalid_coords()
+    {
+        Carbon::setTestNow(Carbon::parse($this->pcStaff1->ngay_lam . ' 08:00:00', 'Asia/Ho_Chi_Minh'));
+        Sanctum::actingAs($this->staff1);
+        $file = $this->createFakeJpg();
+
+        // Client cố tình gửi khoảng cách giả = 0 nhưng lat/lng thực tế cách 150m -> Server tự tính và từ chối 422
+        $resSpoof = $this->postJson('/api/attendance/check-in', [
+            'phan_cong_ca_id'    => $this->pcStaff1->phan_cong_ca_id,
+            'lat'                => 16.0506,
+            'lng'                => 108.1600625,
+            'distance'           => 0, // Client gửi giả lập
+            'khoang_cach'        => 0,
+            'accuracy'           => 10,
+            'position_timestamp' => microtime(true),
+            'anh'                => $file,
+        ]);
+        $resSpoof->assertStatus(422)->assertJson(['code' => 'OUT_OF_AREA']);
+
+        // Lat/lng là chuỗi không hợp lệ
+        $resStr = $this->postJson('/api/attendance/check-in', [
+            'phan_cong_ca_id'    => $this->pcStaff1->phan_cong_ca_id,
+            'lat'                => 'invalid_lat',
+            'lng'                => 'invalid_lng',
+            'accuracy'           => 10,
+            'position_timestamp' => microtime(true),
+            'anh'                => $file,
+        ]);
+        $resStr->assertStatus(422)->assertJson(['code' => 'MISSING_GPS']);
+
+        // Lat/lng ngoài miền (>90)
+        $resOutRange = $this->postJson('/api/attendance/check-in', [
+            'phan_cong_ca_id'    => $this->pcStaff1->phan_cong_ca_id,
+            'lat'                => 95.0,
+            'lng'                => 108.1600625,
+            'accuracy'           => 10,
+            'position_timestamp' => microtime(true),
+            'anh'                => $file,
+        ]);
+        $resOutRange->assertStatus(422)->assertJson(['code' => 'INVALID_GPS']);
+
+        // Thiếu accuracy -> từ chối 422
+        $resNoAcc = $this->postJson('/api/attendance/check-in', [
+            'phan_cong_ca_id'    => $this->pcStaff1->phan_cong_ca_id,
+            'lat'                => 16.0493125,
+            'lng'                => 108.1600625,
+            'accuracy'           => null,
+            'position_timestamp' => microtime(true),
+            'anh'                => $file,
+        ]);
+        $resNoAcc->assertStatus(422)->assertJson(['code' => 'LOW_GPS_ACCURACY']);
+
+        // Cửa hàng chưa cấu hình vị trí
+        $rb = RangBuoc::where('ma_rang_buoc', 'GENERAL_SETTINGS')->first();
+        $val = is_array($rb->gia_tri) ? $rb->gia_tri : json_decode($rb->gia_tri, true);
+        $val['storeLat'] = null;
+        $val['storeLng'] = null;
+        $rb->update(['gia_tri' => $val]);
+
+        $resNoStore = $this->postJson('/api/attendance/check-in', [
+            'phan_cong_ca_id'    => $this->pcStaff1->phan_cong_ca_id,
+            'lat'                => 16.0493125,
+            'lng'                => 108.1600625,
+            'accuracy'           => 10,
+            'position_timestamp' => microtime(true),
+            'anh'                => $file,
+        ]);
+        $resNoStore->assertStatus(422)->assertJson(['code' => 'NO_STORE_CONFIG']);
+
+        Carbon::setTestNow();
+    }
+
+    /**
+     * Trường hợp B: Ca đêm xuyên ngày; ca đã hủy; nghỉ phép đã duyệt; nhân viên không có ca
+     */
+    public function test_case_b_shift_states_and_leave()
+    {
+        $now = Carbon::now('Asia/Ho_Chi_Minh');
+        Sanctum::actingAs($this->staff1);
+        $file = $this->createFakeJpg();
+
+        // 1. Ca đã hủy -> từ chối
+        $this->pcStaff1->update(['trang_thai' => 'CANCELLED']);
+        $resCancelled = $this->postJson('/api/attendance/check-in', [
+            'phan_cong_ca_id'    => $this->pcStaff1->phan_cong_ca_id,
+            'lat'                => 16.0493125,
+            'lng'                => 108.1600625,
+            'accuracy'           => 10,
+            'position_timestamp' => microtime(true),
+            'anh'                => $file,
+        ]);
+        $resCancelled->assertStatus(422);
+        $this->pcStaff1->update(['trang_thai' => 'ASSIGNED']);
+
+        // 2. Ca đêm xuyên ngày (22:00 -> 06:00 sáng hôm sau): check-in lúc 01:00 sáng hôm sau vẫn hợp lệ
+        $caDem = CaMau::create([
+            'ten_ca'       => 'Ca Đêm',
+            'gio_bat_dau'  => '22:00:00',
+            'gio_ket_thuc' => '06:00:00',
+            'trang_thai'   => 'ACTIVE',
+        ]);
+        $pcDem = PhanCongCa::create([
+            'lich_id'         => $this->lich->lich_id,
+            'nhu_cau_ca_id'   => 1,
+            'nhan_vien_id'    => $this->nv1->nhan_vien_id,
+            'ca_mau_id'       => $caDem->ca_mau_id,
+            'ngay_lam'        => $now->copy()->subDay()->toDateString(),
+            'trang_thai'      => 'ASSIGNED',
+        ]);
+        Carbon::setTestNow(Carbon::parse($now->toDateString() . ' 01:00:00', 'Asia/Ho_Chi_Minh'));
+        $resDem = $this->postJson('/api/attendance/check-in', [
+            'phan_cong_ca_id'    => $pcDem->phan_cong_ca_id,
+            'lat'                => 16.0493125,
+            'lng'                => 108.1600625,
+            'accuracy'           => 10,
+            'position_timestamp' => microtime(true),
+            'anh'                => $file,
+        ]);
+        $resDem->assertStatus(200);
+
+        Carbon::setTestNow();
+    }
+
+    /**
+     * Trường hợp D: Nhân viên bị khóa / ngừng hoạt động; Manager gọi route staff
+     */
+    public function test_case_d_inactive_employee_and_role_mismatch()
+    {
+        Carbon::setTestNow(Carbon::parse($this->pcStaff1->ngay_lam . ' 08:00:00', 'Asia/Ho_Chi_Minh'));
+
+        // Nhân viên bị khóa (INACTIVE)
+        $this->nv1->update(['trang_thai' => 'INACTIVE']);
+        Sanctum::actingAs($this->staff1);
+        $file = $this->createFakeJpg();
+
+        $resInactive = $this->postJson('/api/attendance/check-in', [
+            'phan_cong_ca_id'    => $this->pcStaff1->phan_cong_ca_id,
+            'lat'                => 16.0493125,
+            'lng'                => 108.1600625,
+            'accuracy'           => 10,
+            'position_timestamp' => microtime(true),
+            'anh'                => $file,
+        ]);
+        $resInactive->assertStatus(403);
+        $this->nv1->update(['trang_thai' => 'ACTIVE']);
+
+        // Manager gọi route staff check-in nhưng không có ca của mình -> 404
+        Sanctum::actingAs($this->manager);
+        $resMgr = $this->postJson('/api/attendance/check-in', [
+            'phan_cong_ca_id'    => $this->pcStaff1->phan_cong_ca_id,
+            'lat'                => 16.0493125,
+            'lng'                => 108.1600625,
+            'accuracy'           => 10,
+            'position_timestamp' => microtime(true),
+            'anh'                => $file,
+        ]);
+        $resMgr->assertStatus(404);
+
+        Carbon::setTestNow();
+    }
+
+    /**
+     * Trường hợp E: Chống giả mạo file ảnh (file php/html đổi đuôi .jpg) theo nội dung thực tế (finfo)
+     */
+    public function test_case_e_fake_extension_content_inspection()
+    {
+        Carbon::setTestNow(Carbon::parse($this->pcStaff1->ngay_lam . ' 08:00:00', 'Asia/Ho_Chi_Minh'));
+        Sanctum::actingAs($this->staff1);
+
+        // Tạo file nội dung PHP/HTML nhưng đặt tên và mime giả là .jpg
+        $fakeFile = UploadedFile::fake()->createWithContent('malicious.jpg', '<?php echo "exploit"; ?>');
+
+        $resFake = $this->postJson('/api/attendance/check-in', [
+            'phan_cong_ca_id'    => $this->pcStaff1->phan_cong_ca_id,
+            'lat'                => 16.0493125,
+            'lng'                => 108.1600625,
+            'accuracy'           => 10,
+            'position_timestamp' => microtime(true),
+            'anh'                => $fakeFile,
+        ]);
+        $resFake->assertStatus(422)->assertJson(['code' => 'INVALID_PHOTO']);
+
+        Carbon::setTestNow();
+    }
+
+    /**
+     * Trường hợp H: Manager điều chỉnh giờ ghi nhận lịch sử vào cham_cong_dieu_chinhs
+     */
+    public function test_case_h_manager_adjust_and_history()
+    {
+        Carbon::setTestNow(Carbon::parse($this->pcStaff1->ngay_lam . ' 08:00:00', 'Asia/Ho_Chi_Minh'));
+
+        // Staff 1 check in
+        Sanctum::actingAs($this->staff1);
+        $file = $this->createFakeJpg();
+        $this->postJson('/api/attendance/check-in', [
+            'phan_cong_ca_id'    => $this->pcStaff1->phan_cong_ca_id,
+            'lat'                => 16.0493125,
+            'lng'                => 108.1600625,
+            'accuracy'           => 10,
+            'position_timestamp' => microtime(true),
+            'anh'                => $file,
+        ])->assertStatus(200);
+
+        // Manager điều chỉnh giờ vào thành 08:05 và giờ ra 12:00
+        Sanctum::actingAs($this->manager);
+        $adjRes = $this->putJson('/api/manager/attendance/' . $this->pcStaff1->phan_cong_ca_id, [
+            'check_in'  => '08:05',
+            'check_out' => '12:00',
+            'ly_do'     => 'Quên chấm công ra và điều chỉnh giờ thực tế',
+        ]);
+        $adjRes->assertStatus(200);
+
+        // Kiểm tra bảng cham_cong_dieu_chinhs
+        $this->assertDatabaseHas('cham_cong_dieu_chinhs', [
+            'phan_cong_ca_id' => $this->pcStaff1->phan_cong_ca_id,
+            'ly_do'           => 'Quên chấm công ra và điều chỉnh giờ thực tế',
+        ]);
+
+        // Lấy lịch sử điều chỉnh
+        $histRes = $this->getJson('/api/manager/attendance/' . $this->pcStaff1->phan_cong_ca_id . '/history');
+        $histRes->assertStatus(200);
+        $this->assertCount(1, $histRes->json('history'));
+
+        Carbon::setTestNow();
+    }
 }
