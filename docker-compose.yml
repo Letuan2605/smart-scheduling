@@ -1,0 +1,139 @@
+services:
+  scheduling-service:
+    image: smart-scheduling/scheduling-service:local
+    build:
+      context: ./scheduling-service
+    expose:
+      - "8001"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  database-asset:
+    image: smart-scheduling/database-asset:local
+    build:
+      context: ./database-asset
+    env_file:
+      - ./database-asset/.env
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  ai-chatbox:
+    image: smart-scheduling/ai-chatbox:local
+    build:
+      context: ./AI_chatbox-service
+    env_file:
+      - ./AI_chatbox-service/.env
+    environment:
+      DATABASE_ASSET_URL: http://database-asset:8001
+    ports:
+      - "127.0.0.1:8100:8000"
+    depends_on:
+      database-asset:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  ai-db-sync:
+    image: smart-scheduling/ai-db-sync:local
+    build:
+      context: ./database-asset
+    command: ["python", "sync_ai_db.py", "--interval", "900"]
+    env_file:
+      - ./database-asset/.env.sync
+    restart: unless-stopped
+
+  backend:
+    image: smart-scheduling/backend:local
+    build:
+      context: ./backend
+    env_file:
+      - ./backend/.env
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: http://localhost:5173
+      DB_HOST: ${DB_HOST:-host.docker.internal}
+      DB_PORT: ${DB_PORT:-3306}
+      PYTHON_SCHEDULING_URL: http://scheduling-service:8001/api/v1/xep-lich
+      PYTHON_SCHEDULING_TIMEOUT: "30"
+      AI_CHATBOX_URL: http://ai-chatbox:8000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8002}:80"
+    volumes:
+      - backend_storage:/var/www/html/storage
+    depends_on:
+      scheduling-service:
+        condition: service_healthy
+      ai-chatbox:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - php
+        - -r
+        - "exit(@file_get_contents('http://127.0.0.1/up') === false ? 1 : 0);"
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  frontend-web:
+    image: smart-scheduling/frontend-web:local
+    build:
+      context: ./frontend_web
+      args:
+        VITE_API_URL: /api
+        VITE_STORE_LATITUDE: ${VITE_STORE_LATITUDE:-10.7769}
+        VITE_STORE_LONGITUDE: ${VITE_STORE_LONGITUDE:-106.7009}
+        VITE_STORE_RADIUS_METERS: ${VITE_STORE_RADIUS_METERS:-200}
+        VITE_CHECK_IN_WINDOW_MINUTES: ${VITE_CHECK_IN_WINDOW_MINUTES:-15}
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - --spider
+        - http://127.0.0.1/
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  backend_storage:
+
+  
