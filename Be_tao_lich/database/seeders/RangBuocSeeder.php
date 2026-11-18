@@ -91,5 +91,45 @@ class RangBuocSeeder extends Seeder
                 ]
             );
         }
+
+        // Seed cấu hình chung mặc định (gồm vị trí cửa hàng tạm, bán kính, ân hạn và khung check-in)
+        $defaultGeneral = [
+            'availabilityDeadlineDay'  => 'friday',
+            'availabilityDeadlineTime' => '23:59',
+            'gracePeriodMin'           => 5,
+            'checkInWindowMin'         => 15,
+            'storeAddress'             => '120 Hoàng Minh Thảo, Hòa Khánh, Đà Nẵng',
+            'storeLat'                 => 16.049580283205977,
+            'storeLng'                 => 108.16012878201452,
+            'allowedRadiusMeters'      => 50,
+            'holidayMultiplier'        => 1.5,
+            'holidays'                 => [
+                ['id' => 'h1', 'date' => '2026-01-01', 'name' => 'Tết Dương Lịch', 'multiplier' => 1.5],
+                ['id' => 'h2', 'date' => '2026-04-30', 'name' => 'Ngày Giải phóng miền Nam', 'multiplier' => 1.5],
+                ['id' => 'h3', 'date' => '2026-05-01', 'name' => 'Ngày Quốc tế Lao động', 'multiplier' => 1.5],
+                ['id' => 'h4', 'date' => '2026-09-02', 'name' => 'Quốc khánh', 'multiplier' => 1.5],
+            ],
+        ];
+
+        $existingGeneral = DB::table('rang_buoc')
+            ->where('ma_rang_buoc', 'GENERAL_SETTINGS')
+            ->first();
+
+        $mergedGeneral = $defaultGeneral;
+        if ($existingGeneral && !empty($existingGeneral->gia_tri)) {
+            $oldVal = json_decode($existingGeneral->gia_tri, true);
+            if (is_array($oldVal)) {
+                $mergedGeneral = array_merge($defaultGeneral, $oldVal);
+            }
+        }
+
+        DB::table('rang_buoc')->updateOrInsert(
+            ['ma_rang_buoc' => 'GENERAL_SETTINGS'],
+            [
+                'ten_rang_buoc'  => 'Cấu hình chung hệ thống',
+                'loai_rang_buoc' => 'SOFT',
+                'gia_tri'        => json_encode($mergedGeneral, JSON_UNESCAPED_UNICODE),
+            ]
+        );
     }
 }

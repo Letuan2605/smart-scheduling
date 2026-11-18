@@ -23,6 +23,8 @@ use App\Http\Controllers\QuanLy\BangLuongController as QuanLyBangLuongController
 use App\Http\Controllers\QuanLy\ChatbotController as QuanLyChatbotController;
 use App\Http\Controllers\QuanLy\BaoCaoController;
 use App\Http\Controllers\QuanLy\DashboardController as QuanLyDashboardController;
+use App\Http\Controllers\NhanVien\ChamCongController as NhanVienChamCongController;
+use App\Http\Controllers\QuanLy\ChamCongController as QuanLyChamCongController;
 
 /*
 |--------------------------------------------------------------------------
@@ -70,6 +72,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/schedule/my', [LichNhanVienController::class, 'getLichCuaToi']);
         Route::get('/schedule/my-schedule', [LichNhanVienController::class, 'getLichCuaToi']);
         Route::get('/xep-lich/ca-nhan', [LichNhanVienController::class, 'getLichCuaToi']);
+
+        // --- CHẤM CÔNG GPS CỦA NHÂN VIÊN (Staff) ---
+        Route::get('/attendance/today', [NhanVienChamCongController::class, 'today']);
+        Route::post('/attendance/check-in', [NhanVienChamCongController::class, 'checkIn']);
+        Route::post('/attendance/check-out', [NhanVienChamCongController::class, 'checkOut']);
+        Route::get('/attendance/my', [NhanVienChamCongController::class, 'myHistory']);
 
         // ==========================================
         // 3.B. CA TRỰC MỞ CHO NHÂN VIÊN (Staff - US18, US19)
@@ -359,6 +367,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/dashboard/overview', [QuanLyDashboardController::class, 'overview']);
         Route::get('/dashboard/weekly-schedule', [QuanLyDashboardController::class, 'weeklySchedule']);
         Route::get('/dashboard/understaffed-shifts', [QuanLyDashboardController::class, 'understaffedShifts']);
+
+        // --- ĐỐI SOÁT & ĐIỀU CHỈNH CHẤM CÔNG (Manager) ---
+        Route::get('/manager/attendance', [QuanLyChamCongController::class, 'index']);
+        Route::put('/manager/attendance/{phan_cong_ca_id}', [QuanLyChamCongController::class, 'adjust']);
+        Route::get('/manager/attendance/{phan_cong_ca_id}/history', [QuanLyChamCongController::class, 'history']);
+        Route::get('/manager/attendance/{phan_cong_ca_id}/photo', [QuanLyChamCongController::class, 'photo']);
     });
-    });
+});
 });
