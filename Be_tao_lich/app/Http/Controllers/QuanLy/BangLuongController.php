@@ -12,7 +12,7 @@ class BangLuongController extends Controller
 {
     protected ?BangLuongService $bangLuongService = null;
 
-    public function __construct(?BangLuongService $bangLuongService = null)
+    public function __construct(BangLuongService $bangLuongService)
     {
         $this->bangLuongService = $bangLuongService;
     }
