@@ -134,7 +134,7 @@ class ChamCongService
         $latF = (float)$lat;
         $lngF = (float)$lng;
 
-        if ($latF < -90 || $latF > 90 || $lngF < -180 || $lngF > 180) {
+        if ($latF < -90 || $latF > 90 || $lngF < -180 || $lngF > 180 || (abs($latF) < 1e-6 && abs($lngF) < 1e-6)) {
             return [
                 'ok'      => false,
                 'status'  => 422,
@@ -143,14 +143,16 @@ class ChamCongService
             ];
         }
 
-        $khoangCach = (int)round($this->tinhKhoangCachHaversine(
+        $rawKhoangCach = $this->tinhKhoangCachHaversine(
             $latF,
             $lngF,
             $cfg['store_latitude'],
             $cfg['store_longitude']
-        ));
+        );
+        $khoangCach = (int)round($rawKhoangCach);
 
-        if ($khoangCach > $cfg['allowed_radius_meters']) {
+        // Quy tắc nghiêm ngặt: ngoài bán kính cho phép (kể cả 50.1m) bị từ chối; đúng biên 50.0m được chấp nhận
+        if ($rawKhoangCach > (float)$cfg['allowed_radius_meters']) {
             return [
                 'ok'       => false,
                 'status'   => 422,
@@ -426,6 +428,16 @@ class ChamCongService
                 ($cc->do_chinh_xac_ra !== null && (float)$cc->do_chinh_xac_ra > $warnAcc)
             ) {
                 $warnings[] = 'Sai số GPS cao';
+            }
+
+            // Cờ bổ sung: Sát biên (khoảng cách chấm công từ 40m đến 50m)
+            $allowedRad = (float)($cfg['allowed_radius_meters'] ?? 50.0);
+            $edgeMin = max(1.0, $allowedRad - 10.0); // 40m trở lên
+            if (
+                ($cc->khoang_cach_vao !== null && (float)$cc->khoang_cach_vao >= $edgeMin && (float)$cc->khoang_cach_vao <= $allowedRad) ||
+                ($cc->khoang_cach_ra !== null && (float)$cc->khoang_cach_ra >= $edgeMin && (float)$cc->khoang_cach_ra <= $allowedRad)
+            ) {
+                $warnings[] = 'Sát biên';
             }
 
             // Cờ 2: Thiết bị dùng chung (cùng device_id cho >= 2 nhân viên khác nhau trong cùng ngày)
