@@ -11,8 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::hasTable('cham_cong_dieu_chinhs')) {
-            Schema::create('cham_cong_dieu_chinhs', function (Blueprint $table) {
+        if (Schema::hasTable('cham_cong_dieu_chinhs')) {
+            return;
+        }
+
+        Schema::create('cham_cong_dieu_chinhs', function (Blueprint $table) {
                 $table->id('dieu_chinh_id');
                 $table->unsignedBigInteger('cham_cong_id')->nullable()->index();
                 $table->unsignedBigInteger('phan_cong_ca_id')->index();
@@ -24,8 +27,7 @@ return new class extends Migration
                 $table->text('ly_do');
                 $table->dateTime('thoi_diem_chinh');
                 $table->timestamps();
-            });
-        }
+        });
     }
 
     /**

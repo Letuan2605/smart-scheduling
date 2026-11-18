@@ -12,13 +12,27 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('cham_congs', function (Blueprint $table) {
-            $table->string('anh_vao')->nullable()->after('vi_tri_ra');
-            $table->unsignedInteger('khoang_cach_vao')->nullable()->after('anh_vao');
-            $table->unsignedInteger('khoang_cach_ra')->nullable()->after('khoang_cach_vao');
-            $table->float('do_chinh_xac_vao')->nullable()->after('khoang_cach_ra');
-            $table->float('do_chinh_xac_ra')->nullable()->after('do_chinh_xac_vao');
-            $table->string('device_id_vao', 100)->nullable()->after('do_chinh_xac_ra');
-            $table->string('device_id_ra', 100)->nullable()->after('device_id_vao');
+            if (!Schema::hasColumn('cham_congs', 'anh_vao')) {
+                $table->string('anh_vao')->nullable()->after('vi_tri_ra');
+            }
+            if (!Schema::hasColumn('cham_congs', 'khoang_cach_vao')) {
+                $table->unsignedInteger('khoang_cach_vao')->nullable()->after('anh_vao');
+            }
+            if (!Schema::hasColumn('cham_congs', 'khoang_cach_ra')) {
+                $table->unsignedInteger('khoang_cach_ra')->nullable()->after('khoang_cach_vao');
+            }
+            if (!Schema::hasColumn('cham_congs', 'do_chinh_xac_vao')) {
+                $table->float('do_chinh_xac_vao')->nullable()->after('khoang_cach_ra');
+            }
+            if (!Schema::hasColumn('cham_congs', 'do_chinh_xac_ra')) {
+                $table->float('do_chinh_xac_ra')->nullable()->after('do_chinh_xac_vao');
+            }
+            if (!Schema::hasColumn('cham_congs', 'device_id_vao')) {
+                $table->string('device_id_vao', 100)->nullable()->after('do_chinh_xac_ra');
+            }
+            if (!Schema::hasColumn('cham_congs', 'device_id_ra')) {
+                $table->string('device_id_ra', 100)->nullable()->after('device_id_vao');
+            }
         });
     }
 
