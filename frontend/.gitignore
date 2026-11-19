@@ -44,8 +44,3 @@ tests/e2e/downloads/
 *.njsproj
 *.sln
 *.sw?
-
-# Additional files excluded from public repository
-.env.production
-scripts/after/
-scripts/baseline/
