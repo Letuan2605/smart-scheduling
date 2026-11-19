@@ -11,7 +11,9 @@ class ChamCong extends Model
 
     protected $table = 'cham_congs';
 
-    public $timestamps = false;
+    protected $primaryKey = 'cham_cong_id';
+
+    public $timestamps = true;
 
     protected $fillable = [
         'phan_cong_ca_id',
@@ -20,5 +22,28 @@ class ChamCong extends Model
         'vi_tri_vao',
         'vi_tri_ra',
         'trang_thai',
+        'anh_vao',
+        'khoang_cach_vao',
+        'khoang_cach_ra',
+        'do_chinh_xac_vao',
+        'do_chinh_xac_ra',
+        'device_id_vao',
+        'device_id_ra',
     ];
+
+    /**
+     * Ca phân công gắn với bản ghi chấm công.
+     */
+    public function phanCongCa()
+    {
+        return $this->belongsTo(PhanCongCa::class, 'phan_cong_ca_id', 'phan_cong_ca_id');
+    }
+
+    /**
+     * Danh sách lịch sử chỉnh sửa của bản ghi chấm công.
+     */
+    public function dieuChinhs()
+    {
+        return $this->hasMany(ChamCongDieuChinh::class, 'cham_cong_id', 'cham_cong_id');
+    }
 }

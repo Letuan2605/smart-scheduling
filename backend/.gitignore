@@ -18,7 +18,11 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/storage/backups/
 /vendor
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Local SQLite database file without extension
+/smart_scheduling
