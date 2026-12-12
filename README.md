@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 
 # Smart Scheduling
 
@@ -424,3 +425,7 @@ scripts/                 script tiện ích (đưa lên Firebase, thử trên đ
 ---
 
 © 2026 Smart Scheduling. Dự án nghiên cứu và ứng dụng thực tiễn.
+=======
+# smart-scheduling
+Smart Scheduling - Automated Staff Scheduling and Shift Assignment
+>>>>>>> origin/main
